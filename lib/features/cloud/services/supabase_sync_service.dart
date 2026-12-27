@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import '../../data_io/domain/export_backup_models.dart';
+import '../../data_io/services/data_io_service.dart';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -109,251 +113,260 @@ class SupabaseSyncService {
       throw StateError('Sign in first to sync with the cloud.');
     }
 
-    var uploadedRecords = 0;
-    var downloadedRecords = 0;
-    var uploadedImages = 0;
-    var downloadedImages = 0;
+    final owner = await (_db.select(
+      _db.settings,
+    )..where((s) => s.key.equals('cloud_owner_v2'))).getSingleOrNull();
+    if (owner != null && owner.value != userId) {
+      throw StateError(
+        'This local journal belongs to a different cloud account.',
+      );
+    }
+    final table = client.from('journal_records');
+    final metadata = <String, DateTime>{};
+    for (int offset = 0; ; offset += 500) {
+      final page = await table
+          .select('record_key,updated_at')
+          .eq('user_id', userId)
+          .order('record_key')
+          .range(offset, offset + 499);
+      for (final r in page) {
+        metadata[r['record_key'] as String] = DateTime.parse(
+          r['updated_at'] as String,
+        );
+      }
+      if (page.length < 500) break;
+    }
+    await _db
+        .into(_db.settings)
+        .insertOnConflictUpdate(
+          SettingsCompanion.insert(
+            key: 'cloud_owner_v2',
+            value: userId,
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+    final remotePrefs = await fetchUserPreferences();
+    if (remotePrefs == null ||
+        jsonEncode(remotePrefs.toJson()) != jsonEncode(prefs.toJson())) {
+      await saveUserPreferences(prefs);
+    }
+
+    final io = DataIoService(_db);
+    final local = await io.snapshot();
+    final records = packJournal(local.data);
+    final incoming = <String, Map<String, dynamic>>{};
+    final outgoing = <Map<String, dynamic>>[];
+    final downloads = <String>[];
     var conflicts = 0;
-
-    String? iso(DateTime? d) => d?.toUtc().toIso8601String();
-    DateTime? parseOptDt(Object? v) =>
-        v == null ? null : DateTime.tryParse(v.toString())?.toUtc();
-    DateTime parseDt(Object? v) => parseOptDt(v) ?? DateTime.now().toUtc();
-    double parseD(Object? v, [double fallback = 0]) => v is num
-        ? v.toDouble()
-        : (double.tryParse(v?.toString() ?? '') ?? fallback);
-    double? parseOptD(Object? v) => v == null
-        ? null
-        : (v is num ? v.toDouble() : double.tryParse(v.toString()));
-    int? parseOptI(Object? v) =>
-        v == null ? null : (v is num ? v.toInt() : int.tryParse(v.toString()));
-
-    await saveUserPreferences(prefs);
-
-    // 1. Accounts (push local then pull remote LWW).
-    final localAccounts = await _db.select(_db.accounts).get();
-    final localAccById = {for (final r in localAccounts) r.id: r};
-    final remoteAccounts = await client
-        .from('accounts')
-        .select()
-        .eq('user_id', userId);
-    final remoteAccById = {
-      for (final r in remoteAccounts) r['id'].toString(): r,
-    };
-
-    for (final r in localAccounts) {
-      final rem = remoteAccById[r.id];
-      final remUpdated = parseOptDt(rem?['updated_at']);
-      if (rem == null ||
-          !SyncConflictEngine.remoteWins(
-            localUpdatedAt: r.updatedAt,
-            remoteUpdatedAt: remUpdated,
-          )) {
-        await client.from('accounts').upsert({
-          'id': r.id,
-          'user_id': userId,
-          'name': r.name,
-          'broker': r.broker,
-          'market_type': r.marketType,
-          'currency': r.currency,
-          'starting_balance': r.startingBalance,
-          'daily_loss_limit': r.dailyLossLimit,
-          'daily_loss_limit_pct': r.dailyLossLimitPct,
-          'max_trades_per_day': r.maxTradesPerDay,
-          'default_risk_pct': r.defaultRiskPct,
-          'is_archived': r.isArchived,
-          'created_at': iso(r.createdAt),
-          'updated_at': iso(r.updatedAt),
-          'deleted_at': iso(r.deletedAt),
-        });
-        uploadedRecords++;
+    DateTime stamp(Map<String, dynamic> record) =>
+        DateTime.parse(record['updatedAt'] as String);
+    for (final entry in metadata.entries) {
+      final row = records[entry.key];
+      if (row == null || entry.value.isAfter(stamp(row))) {
+        downloads.add(entry.key);
+        if (row != null) conflicts++;
       }
     }
-    for (final rem in remoteAccounts) {
-      final id = rem['id'].toString();
-      final loc = localAccById[id];
-      if (SyncConflictEngine.remoteWins(
-        localUpdatedAt: loc?.updatedAt,
-        remoteUpdatedAt: parseOptDt(rem['updated_at']),
-      )) {
-        if (loc != null) conflicts++;
-        await _db
-            .into(_db.accounts)
-            .insertOnConflictUpdate(
-              AccountsCompanion.insert(
-                id: id,
-                name: rem['name']?.toString() ?? 'Account',
-                broker: Value(rem['broker']?.toString()),
-                marketType: Value(rem['market_type']?.toString() ?? 'mixed'),
-                currency: Value(rem['currency']?.toString() ?? 'INR'),
-                startingBalance: Value(parseD(rem['starting_balance'])),
-                dailyLossLimit: Value(parseOptD(rem['daily_loss_limit'])),
-                dailyLossLimitPct: Value(
-                  parseOptD(rem['daily_loss_limit_pct']),
-                ),
-                maxTradesPerDay: Value(parseOptI(rem['max_trades_per_day'])),
-                defaultRiskPct: Value(parseD(rem['default_risk_pct'], 1.0)),
-                isArchived: Value(rem['is_archived'] == true),
-                createdAt: parseDt(rem['created_at']),
-                updatedAt: parseDt(rem['updated_at']),
-                deletedAt: Value(parseOptDt(rem['deleted_at'])),
-              ),
-            );
-        downloadedRecords++;
+    for (var i = 0; i < downloads.length; i += 100) {
+      final page = await table
+          .select('record_key,payload')
+          .eq('user_id', userId)
+          .inFilter('record_key', downloads.skip(i).take(100).toList());
+      for (final row in page) {
+        incoming[row['record_key'] as String] = Map<String, dynamic>.from(
+          row['payload'] as Map,
+        );
       }
     }
 
-    // 2. Trades (push local then pull remote LWW).
-    final localTrades = await _db.select(_db.trades).get();
-    final localTradeById = {for (final r in localTrades) r.id: r};
-    final remoteTrades = await client
-        .from('trades')
-        .select()
-        .eq('user_id', userId);
-    final remoteTradeById = {
-      for (final r in remoteTrades) r['id'].toString(): r,
-    };
-
-    for (final r in localTrades) {
-      final rem = remoteTradeById[r.id];
-      if (rem == null ||
-          !SyncConflictEngine.remoteWins(
-            localUpdatedAt: r.updatedAt,
-            remoteUpdatedAt: parseOptDt(rem['updated_at']),
-          )) {
-        await client.from('trades').upsert({
-          'id': r.id,
-          'user_id': userId,
-          'account_id': r.accountId,
-          'playbook_id': r.playbookId,
-          'symbol': r.symbol,
-          'market': r.market,
-          'sector': r.sector,
-          'direction': r.direction,
-          'status': r.status,
-          'entry_price': r.entryPrice,
-          'exit_price': r.exitPrice,
-          'quantity': r.quantity,
-          'lot_size': r.lotSize,
-          'stop_loss': r.stopLoss,
-          'take_profit': r.takeProfit,
-          'entry_at': iso(r.entryAt),
-          'exit_at': iso(r.exitAt),
-          'brokerage': r.brokerage,
-          'stt': r.stt,
-          'gst': r.gst,
-          'other_charges': r.otherCharges,
-          'slippage': r.slippage,
-          'gross_pnl': r.grossPnl,
-          'net_pnl': r.netPnl,
-          'r_multiple': r.rMultiple,
-          'pre_mood': r.preMood,
-          'post_mood': r.postMood,
-          'discipline_score': r.disciplineScore,
-          'rationale': r.rationale,
-          'notes': r.notes,
-          'external_ref': r.externalRef,
-          'created_at': iso(r.createdAt),
-          'updated_at': iso(r.updatedAt),
-          'deleted_at': iso(r.deletedAt),
-        });
-        uploadedRecords++;
-      }
-    }
-    for (final rem in remoteTrades) {
-      final id = rem['id'].toString();
-      final loc = localTradeById[id];
-      if (SyncConflictEngine.remoteWins(
-        localUpdatedAt: loc?.updatedAt,
-        remoteUpdatedAt: parseOptDt(rem['updated_at']),
-      )) {
-        if (loc != null) conflicts++;
-        await _db
-            .into(_db.trades)
-            .insertOnConflictUpdate(
-              TradesCompanion.insert(
-                id: id,
-                accountId: rem['account_id'].toString(),
-                playbookId: Value(rem['playbook_id']?.toString()),
-                symbol: rem['symbol']?.toString() ?? '',
-                market: rem['market']?.toString() ?? 'equity',
-                sector: Value(rem['sector']?.toString()),
-                direction: rem['direction']?.toString() ?? 'long',
-                status: Value(rem['status']?.toString() ?? 'closed'),
-                entryPrice: parseD(rem['entry_price']),
-                exitPrice: Value(parseOptD(rem['exit_price'])),
-                quantity: parseD(rem['quantity']),
-                lotSize: Value(parseOptD(rem['lot_size'])),
-                stopLoss: Value(parseOptD(rem['stop_loss'])),
-                takeProfit: Value(parseOptD(rem['take_profit'])),
-                entryAt: parseDt(rem['entry_at']),
-                exitAt: Value(parseOptDt(rem['exit_at'])),
-                brokerage: Value(parseD(rem['brokerage'])),
-                stt: Value(parseD(rem['stt'])),
-                gst: Value(parseD(rem['gst'])),
-                otherCharges: Value(parseD(rem['other_charges'])),
-                slippage: Value(parseD(rem['slippage'])),
-                grossPnl: Value(parseD(rem['gross_pnl'])),
-                netPnl: Value(parseD(rem['net_pnl'])),
-                rMultiple: Value(parseOptD(rem['r_multiple'])),
-                preMood: Value(rem['pre_mood']?.toString()),
-                postMood: Value(rem['post_mood']?.toString()),
-                disciplineScore: Value(parseOptI(rem['discipline_score'])),
-                rationale: Value(rem['rationale']?.toString()),
-                notes: Value(rem['notes']?.toString()),
-                externalRef: Value(rem['external_ref']?.toString()),
-                createdAt: parseDt(rem['created_at']),
-                updatedAt: parseDt(rem['updated_at']),
-                deletedAt: Value(parseOptDt(rem['deleted_at'])),
-              ),
-            );
-        downloadedRecords++;
+    // Read old installations once. Keep their source tables unchanged.
+    if (metadata.isEmpty) {
+      for (final name in [
+        'accounts',
+        'account_transactions',
+        'playbooks',
+        'trades',
+      ]) {
+        for (int offset = 0; ; offset += 500) {
+          final rows = await client
+              .from(name)
+              .select()
+              .eq('user_id', userId)
+              .order('id')
+              .range(offset, offset + 499);
+          for (final raw in rows) {
+            final kind = name == 'account_transactions'
+                ? 'accountTransactions'
+                : name;
+            final key = '$kind/${raw["id"]}';
+            final row = {
+              for (final field in raw.entries)
+                field.key.replaceAllMapped(
+                  RegExp('_([a-z])'),
+                  (m) => m[1]!.toUpperCase(),
+                ): field.value,
+            };
+            row.remove('userId');
+            if (!records.containsKey(key) ||
+                stamp(row).isAfter(stamp(records[key]!))) {
+              incoming[key] = row;
+            }
+          }
+          if (rows.length < 500) break;
+        }
       }
     }
 
-    // 3. Screenshots upload/download to Supabase Storage (`screenshots` bucket).
-    final attachments = await (_db.select(
-      _db.attachments,
-    )..where((a) => a.deletedAt.isNull())).get();
     final bucket = client.storage.from('screenshots');
-    for (final att in attachments) {
-      final file = File(att.filePath);
-      final remotePath = '$userId/${p.basename(att.filePath)}';
-      if (file.existsSync()) {
-        try {
+    final root = await getApplicationDocumentsDirectory();
+    final folder = await Directory(
+      p.join(root.path, 'screenshots'),
+    ).create(recursive: true);
+    int sent = 0, received = 0;
+    for (final entry in records.entries) {
+      final remote = metadata[entry.key];
+      if (incoming.containsKey(entry.key) ||
+          (remote != null && !stamp(entry.value).isAfter(remote)))
+        continue;
+      for (final image in _images(entry.key, entry.value)) {
+        final path = image['filePath'] as String;
+        final file = File(path);
+        if (!await file.exists())
+          throw StateError(
+            'Missing local screenshot. Restore it or remove its link before syncing.',
+          );
+        final actual = await file.resolveSymbolicLinks();
+        if (!p.isWithin(await root.resolveSymbolicLinks(), actual))
+          throw StateError('Invalid screenshot path.');
+        final name = p.basename(actual);
+        final key = 'cloud_image_v2/$userId/$name';
+        final marker = await (_db.select(
+          _db.settings,
+        )..where((s) => s.key.equals(key))).getSingleOrNull();
+        final stat = await file.stat();
+        final version = '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+        if (marker?.value != version) {
           await bucket.upload(
-            remotePath,
+            '$userId/$name',
             file,
             fileOptions: const FileOptions(upsert: true),
           );
-          uploadedImages++;
-        } catch (_) {
-          // Non-fatal: individual image upload may retry on next sync.
+          await _db
+              .into(_db.settings)
+              .insertOnConflictUpdate(
+                SettingsCompanion.insert(
+                  key: key,
+                  value: version,
+                  updatedAt: DateTime.now().toUtc(),
+                ),
+              );
+          sent++;
         }
-      } else {
-        try {
-          final bytes = await bucket.download(remotePath);
-          final docs = await getApplicationDocumentsDirectory();
-          final shotDir = Directory(p.join(docs.path, 'screenshots'));
-          if (!shotDir.existsSync()) {
-            await shotDir.create(recursive: true);
-          }
-          final target = File(p.join(shotDir.path, p.basename(att.filePath)));
-          await target.writeAsBytes(bytes);
-          downloadedImages++;
-        } catch (_) {
-          // Missing remote object ignored safely.
-        }
+        image['filePath'] = name;
       }
+      outgoing.add({
+        'user_id': userId,
+        'record_key': entry.key,
+        'updated_at': entry.value['updatedAt'],
+        'payload': entry.value,
+      });
     }
 
+    final delta = <String, List<Map<String, dynamic>>>{};
+    for (final entry in incoming.entries) {
+      final kind = entry.key.split('/').first;
+      final row = entry.value;
+      for (final image in _images(entry.key, row)) {
+        final name = p.basename(image['filePath'] as String);
+        if (name.isEmpty || name == '.' || name == '..')
+          throw const FormatException('Invalid image name');
+        final dest = File(p.join(folder.path, name));
+        if (!await dest.exists()) {
+          final bytes = await bucket.download('$userId/$name');
+          final temp = File('${dest.path}.part');
+          await temp.writeAsBytes(bytes, flush: true);
+          await temp.rename(dest.path);
+          received++;
+        }
+        image['filePath'] = dest.path;
+      }
+      for (final child in children.keys) {
+        final parts = row.remove(child);
+        if (parts is List)
+          (delta[child] ??= []).addAll(parts.cast<Map<String, dynamic>>());
+      }
+      (delta[kind] ??= []).add(row);
+    }
+    if (delta.isNotEmpty) {
+      final payload = BackupEnvelope(
+        schemaVersion: kBackupSchemaVersion,
+        exportedAt: local.exportedAt,
+        appVersion: local.appVersion,
+        data: delta,
+      );
+      await io.restoreFromBackupBytes(
+        bytes: Uint8List.fromList(
+          utf8.encode(ExportEngine.encodeBackup(payload)),
+        ),
+        fileName: 'cloud.json',
+        syncMerge: true,
+      );
+    }
+    for (var i = 0; i < outgoing.length; i += 100) {
+      await table.upsert(
+        outgoing.skip(i).take(100).toList(),
+        onConflict: 'user_id,record_key',
+      );
+    }
     return SyncResultSummary(
-      uploadedRecords: uploadedRecords,
-      downloadedRecords: downloadedRecords,
-      uploadedImages: uploadedImages,
-      downloadedImages: downloadedImages,
+      uploadedRecords: outgoing.length,
+      downloadedRecords: incoming.length,
+      uploadedImages: sent,
+      downloadedImages: received,
       conflictsResolved: conflicts,
     );
+  }
+
+  static const children = {
+    'tradeExecutions': ('trades', 'tradeId'),
+    'attachments': ('trades', 'tradeId'),
+    'tradeTags': ('trades', 'tradeId'),
+    'tradeMistakes': ('trades', 'tradeId'),
+    'tradeChecklistItems': ('trades', 'tradeId'),
+    'checklistTemplateItems': ('checklistTemplates', 'templateId'),
+  };
+
+  static Map<String, Map<String, dynamic>> packJournal(
+    Map<String, dynamic> data,
+  ) {
+    final result = <String, Map<String, dynamic>>{};
+    for (final kind in data.keys) {
+      if (kind == 'settings' || children.containsKey(kind)) continue;
+      for (final row in (data[kind] as List).cast<Map<String, dynamic>>()) {
+        result['$kind/${row["id"]}'] = Map<String, dynamic>.of(row);
+      }
+    }
+    for (final child in children.entries) {
+      final (kind, id) = child.value;
+      for (final row
+          in ((data[child.key] as List?) ?? []).cast<Map<String, dynamic>>()) {
+        final parent = result['$kind/${row[id]}'];
+        if (parent != null)
+          (parent[child.key] ??= <Map<String, dynamic>>[]).add(
+            Map<String, dynamic>.of(row),
+          );
+      }
+    }
+    return result;
+  }
+
+  static Iterable<Map<String, dynamic>> _images(
+    String key,
+    Map<String, dynamic> row,
+  ) sync* {
+    if (key.startsWith('playbookExamples/')) yield row;
+    if (row['attachments'] is List)
+      yield* (row['attachments'] as List).cast<Map<String, dynamic>>();
   }
 
   /// Requests deletion of the user's cloud rows and signs out.
@@ -362,6 +375,7 @@ class SupabaseSyncService {
     final client = _requireClient();
     final userId = currentUser?.id;
     if (userId != null) {
+      await client.from('journal_records').delete().eq('user_id', userId);
       await client.from('trades').delete().eq('user_id', userId);
       await client.from('accounts').delete().eq('user_id', userId);
       await client.from('user_profiles').delete().eq('id', userId);
@@ -383,8 +397,8 @@ class SupabaseSyncService {
       await _db.delete(_db.checklistTemplates).go();
       await _db.delete(_db.playbooks).go();
       await _db.delete(_db.accountTransactions).go();
-      await _db.delete(_db.accounts).go();
       await _db.delete(_db.dailyReviews).go();
+      await _db.delete(_db.accounts).go();
       await _db.delete(_db.tags).go();
       await _db.delete(_db.mistakes).go();
       await _db.delete(_db.settings).go();

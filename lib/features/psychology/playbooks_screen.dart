@@ -271,6 +271,12 @@ class PlaybooksScreen extends ConsumerWidget {
                                           child: file.existsSync()
                                               ? Image.file(
                                                   file,
+                                                  cacheWidth: 480,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Icon(
+                                                        Icons
+                                                            .broken_image_outlined,
+                                                      ),
                                                   fit: BoxFit.cover,
                                                 )
                                               : const Icon(
@@ -510,7 +516,13 @@ class _PlaybooksListTab extends ConsumerWidget {
                           width: 104,
                           color: c.surfaceElevated,
                           child: f.existsSync()
-                              ? Image.file(f, fit: BoxFit.cover)
+                              ? Image.file(
+                                  f,
+                                  cacheWidth: 480,
+                                  errorBuilder: (_, __, ___) =>
+                                      const Icon(Icons.broken_image_outlined),
+                                  fit: BoxFit.cover,
+                                )
                               : const Icon(Icons.image_outlined, size: 22),
                         ),
                       );
@@ -624,7 +636,7 @@ class _PlaybookCompareCard extends StatelessWidget {
                 ),
               ),
               Text(
-                AppFormatters.inr(row.netPnl, showSign: true),
+                AppFormatters.amount(row.netPnl, showSign: true),
                 style: tabularStyle(
                   TextStyle(
                     fontSize: 16,
@@ -650,7 +662,7 @@ class _PlaybookCompareCard extends StatelessWidget {
               _MetricCell(label: 'Profit Factor', value: pfText),
               _MetricCell(
                 label: 'Expectancy',
-                value: AppFormatters.inr(row.expectancy, showSign: true),
+                value: AppFormatters.amount(row.expectancy, showSign: true),
                 color: c.pnlColor(row.expectancy),
               ),
             ],
@@ -668,8 +680,8 @@ class _PlaybookCompareCard extends StatelessWidget {
               _MetricCell(
                 label: 'Max DD',
                 value: row.maxDrawdown > 0
-                    ? AppFormatters.inr(-row.maxDrawdown)
-                    : AppFormatters.inr(0),
+                    ? AppFormatters.amount(-row.maxDrawdown)
+                    : AppFormatters.amount(0),
                 color: row.maxDrawdown > 0 ? c.loss : null,
               ),
               const Expanded(child: SizedBox()),

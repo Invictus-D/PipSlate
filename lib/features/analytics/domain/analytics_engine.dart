@@ -175,6 +175,27 @@ class AnalyticsReport {
   final double currentDrawdown;
   final double recoveryNeededPct;
   final List<EquityPoint> equityCurve;
+  // Keep the full resolution series for metrics. Sample min/max points
+  // in order for charts, including the worst drawdown in every bucket.
+  List<EquityPoint> get chartPoints {
+    if (equityCurve.length <= 240) return equityCurve;
+    final out = <EquityPoint>[equityCurve.first];
+    final step = ((equityCurve.length - 2) / 78).ceil();
+    for (int i = 1; i < equityCurve.length - 1; i += step) {
+      var low = i, high = i, dd = i;
+      for (int j = i + 1; j < i + step && j < equityCurve.length - 1; j++) {
+        final p = equityCurve[j];
+        if (p.cumulativePnl < equityCurve[low].cumulativePnl) low = j;
+        if (p.cumulativePnl > equityCurve[high].cumulativePnl) high = j;
+        if (p.drawdownAmount > equityCurve[dd].drawdownAmount) dd = j;
+      }
+      for (final idx in ({low, high, dd}.toList()..sort())) {
+        out.add(equityCurve[idx]);
+      }
+    }
+    return out..add(equityCurve.last);
+  }
+
   final List<DistributionBin> rDistribution;
   final List<BreakdownRow> byWeekday;
   final List<BreakdownRow> byHour;

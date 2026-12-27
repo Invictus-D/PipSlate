@@ -142,7 +142,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        AppFormatters.inr(report.netPnl, showSign: true),
+                        AppFormatters.amount(report.netPnl, showSign: true),
                         style: tabularStyle(
                           TextStyle(
                             fontSize: 28,
@@ -160,8 +160,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Gross ${AppFormatters.inr(report.grossPnl, showSign: true)}'
-                    '  •  Charges ${AppFormatters.inr(report.totalCharges)}'
+                    'Gross ${AppFormatters.amount(report.grossPnl, showSign: true)}'
+                    '  •  Charges ${AppFormatters.amount(report.totalCharges)}'
                     '  •  ${report.tradeCount} Closed'
                     '${report.openCount > 0 ? ' (${report.openCount} Open)' : ''}',
                     style: tabularStyle(
@@ -202,7 +202,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 Expanded(
                   child: _StatCard(
                     label: 'Expectancy',
-                    value: AppFormatters.inr(report.expectancy, showSign: true),
+                    value: AppFormatters.amount(
+                      report.expectancy,
+                      showSign: true,
+                    ),
                     valueColor: c.pnlColor(report.expectancy),
                     subtext: report.avgRMultiple == null
                         ? 'Per closed trade'
@@ -213,7 +216,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 Expanded(
                   child: _StatCard(
                     label: 'Max Drawdown',
-                    value: AppFormatters.inr(
+                    value: AppFormatters.amount(
                       -report.maxDrawdown,
                       showSign: true,
                     ),
@@ -231,19 +234,23 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 Expanded(
                   child: _StatCard(
                     label: 'Avg Win / Loss',
-                    value: AppFormatters.inr(report.avgWin),
+                    value: AppFormatters.amount(report.avgWin),
                     valueColor: c.profit,
-                    subtext: 'Avg Loss ${AppFormatters.inr(-report.avgLoss)}',
+                    subtext:
+                        'Avg Loss ${AppFormatters.amount(-report.avgLoss)}',
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _StatCard(
                     label: 'Largest Win / Loss',
-                    value: AppFormatters.inr(report.largestWin, showSign: true),
+                    value: AppFormatters.amount(
+                      report.largestWin,
+                      showSign: true,
+                    ),
                     valueColor: c.profit,
                     subtext:
-                        'Worst ${AppFormatters.inr(report.largestLoss, showSign: true)}',
+                        'Worst ${AppFormatters.amount(report.largestLoss, showSign: true)}',
                   ),
                 ),
               ],
@@ -264,7 +271,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       const Spacer(),
                       if (report.isInDrawdown)
                         Text(
-                          'DD ${AppFormatters.inr(-report.currentDrawdown)}'
+                          'DD ${AppFormatters.amount(-report.currentDrawdown)}'
                           '${report.recoveryNeededPct > 0 ? ' (+${report.recoveryNeededPct.toStringAsFixed(1)}% to recover)' : ''}',
                           style: tabularStyle(
                             TextStyle(
@@ -280,7 +287,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   SizedBox(
                     height: 150,
                     child: _CumulativeEquityChart(
-                      points: report.equityCurve,
+                      points: report.chartPoints,
                       colors: c,
                     ),
                   ),
@@ -298,7 +305,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   SizedBox(
                     height: 64,
                     child: _DrawdownBarChart(
-                      points: report.equityCurve,
+                      points: report.chartPoints,
                       colors: c,
                     ),
                   ),
@@ -491,7 +498,7 @@ class _CumulativeEquityChart extends StatelessWidget {
                 final idx = spot.spotIndex.clamp(0, points.length - 1);
                 final pt = points[idx];
                 return LineTooltipItem(
-                  '${pt.label} • ${AppFormatters.inr(spot.y, showSign: true)}',
+                  '${pt.label} • ${AppFormatters.amount(spot.y, showSign: true)}',
                   tabularStyle(
                     TextStyle(
                       color: colors.pnlColor(spot.y),
@@ -562,7 +569,7 @@ class _DrawdownBarChart extends StatelessWidget {
               final idx = group.x.clamp(0, points.length - 1);
               final pt = points[idx];
               return BarTooltipItem(
-                '${pt.label} • ${AppFormatters.inr(-pt.drawdownAmount)}',
+                '${pt.label} • ${AppFormatters.amount(-pt.drawdownAmount)}',
                 tabularStyle(
                   TextStyle(
                     color: colors.loss,
@@ -582,7 +589,11 @@ class _DrawdownBarChart extends StatelessWidget {
                 BarChartRodData(
                   toY: -points[i].drawdownAmount,
                   color: colors.loss.withValues(alpha: 0.72),
-                  width: points.length > 20 ? 5 : 10,
+                  width: points.length > 80
+                      ? 1
+                      : points.length > 20
+                      ? 3
+                      : 9,
                   borderRadius: const BorderRadius.vertical(
                     bottom: Radius.circular(3),
                   ),
@@ -665,7 +676,7 @@ class _RDistributionChart extends StatelessWidget {
               final idx = group.x.clamp(0, bins.length - 1);
               final b = bins[idx];
               return BarTooltipItem(
-                '${b.label}\n${b.count} trades • ${AppFormatters.inr(b.netPnl, showSign: true)}',
+                '${b.label}\n${b.count} trades • ${AppFormatters.amount(b.netPnl, showSign: true)}',
                 tabularStyle(
                   TextStyle(
                     color: colors.textPrimary,
@@ -730,7 +741,7 @@ class _BreakdownList extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    AppFormatters.inr(row.netPnl, showSign: true),
+                    AppFormatters.amount(row.netPnl, showSign: true),
                     style: tabularStyle(
                       TextStyle(
                         fontSize: 13,

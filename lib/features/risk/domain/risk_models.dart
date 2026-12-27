@@ -74,7 +74,8 @@ class AccountModel {
     'USD' => r'$',
     'EUR' => '€',
     'GBP' => '£',
-    _ => '₹',
+    'INR' => '₹',
+    _ => currency.toUpperCase(),
   };
 
   AccountModel copyWith({
@@ -175,6 +176,7 @@ class PositionSizeInput {
     required this.stopLoss,
     this.lotSize,
     this.tickValue,
+    this.lotStep = 1,
   });
 
   final double accountBalance;
@@ -183,6 +185,7 @@ class PositionSizeInput {
   final double stopLoss;
   final double? lotSize;
   final double? tickValue;
+  final double lotStep;
 }
 
 class PositionSizeResult {
@@ -209,7 +212,7 @@ class PositionSizeResult {
   final double riskAmount;
   final double perUnitRisk;
   final double quantity;
-  final int? lots;
+  final double? lots;
   final double positionValue;
   final double target1R;
   final double target2R;
@@ -267,6 +270,7 @@ class TradePrefillArgs {
     this.quantity,
     this.lotSize,
     this.rationale,
+    this.quoteRate = 1,
   });
 
   final String? accountId;
@@ -278,6 +282,7 @@ class TradePrefillArgs {
   final double? quantity;
   final double? lotSize;
   final String? rationale;
+  final double quoteRate;
 }
 
 /// Pure Dart calculation engine for Phase 6 Multi-Account Equity,
@@ -288,6 +293,21 @@ class RiskEngine {
   /// Computes recommended position size, lot rounding, risk amount,
   /// position value, and projected `1R`/`2R`/`3R` targets.
   static PositionSizeResult calculatePositionSize(PositionSizeInput input) {
+    if (![
+      input.accountBalance,
+      input.riskPct,
+      input.entryPrice,
+      input.stopLoss,
+      input.lotStep,
+      input.lotSize ?? 1.0,
+      input.tickValue ?? 1.0,
+    ].every((n) => n.isFinite && n > 0)) {
+      return const PositionSizeResult(
+        isValid: false,
+        validationError:
+            'Enter positive values for balance, prices, risk and size.',
+      );
+    }
     if (input.accountBalance <= 0) {
       return const PositionSizeResult(
         isValid: false,
@@ -324,15 +344,26 @@ class RiskEngine {
     final perUnitRisk = priceDiff * multiplier;
 
     final rawQty = riskAmount / perUnitRisk;
-    int? lots;
+    double? lots;
     double finalQty;
     if (input.lotSize != null && input.lotSize! > 0) {
-      lots = (rawQty / input.lotSize!).floor();
+      final steps = rawQty / input.lotSize! / input.lotStep;
+      if (!steps.isFinite)
+        return const PositionSizeResult(
+          isValid: false,
+          validationError: 'Check units and step.',
+        );
+      lots = (steps + 1e-10).floor() * input.lotStep;
+      if (lots * input.lotSize! > rawQty * (1 + 1e-12))
+        lots = (steps.floor() * input.lotStep);
       finalQty = lots * input.lotSize!;
     } else {
-      finalQty = rawQty >= 1
-          ? rawQty.floorToDouble()
-          : double.parse(rawQty.toStringAsFixed(4));
+      if (!rawQty.isFinite)
+        return const PositionSizeResult(
+          isValid: false,
+          validationError: 'Check price distance.',
+        );
+      finalQty = (rawQty * 1e10).floorToDouble() / 1e10;
     }
 
     final actualRisk = finalQty * perUnitRisk;
@@ -387,23 +418,17 @@ class RiskEngine {
     for (final t in trades) {
       if (t.accountId != account.id) continue;
       totalTradeCount++;
-      if (t.status == TradeStatus.open && t.totalExitQty == 0) {
-        openTradeCount++;
-      } else {
+      if (t.status == TradeStatus.open) openTradeCount++;
+      if (t.status == TradeStatus.closed || t.totalExitQty > 0) {
         realizedPnl += t.netPnl;
+        for (final slice in t.byExitDay) {
+          if (CalendarEngine.dateKey(slice.exitAt ?? slice.entryAt) == todayKey)
+            todayPnl += slice.netPnl;
+        }
       }
 
       final entryKey = CalendarEngine.dateKey(t.entryAt);
-      final exitKey = t.exitAt != null
-          ? CalendarEngine.dateKey(t.exitAt!)
-          : null;
-      if (entryKey == todayKey || exitKey == todayKey) {
-        todayTradeCount++;
-      }
-      if ((t.status == TradeStatus.closed || t.totalExitQty > 0) &&
-          (exitKey ?? entryKey) == todayKey) {
-        todayPnl += t.netPnl;
-      }
+      if (entryKey == todayKey) todayTradeCount++;
     }
 
     final liveEquity =

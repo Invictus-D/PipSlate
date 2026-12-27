@@ -37,6 +37,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _uuid = const Uuid();
 
+  final _rateCtrl = TextEditingController();
+  final _signal = ValueNotifier<int>(0);
   late final TextEditingController _symbolCtrl;
   late final TextEditingController _setupCtrl;
   late final TextEditingController _entryPriceCtrl;
@@ -94,6 +96,12 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
         t?.accountId ??
         p?.accountId ??
         ref.read(activeAccountIdProvider) ??
+        ref
+            .read(accountsStreamProvider)
+            .value
+            ?.where((a) => a.marketType == 'cfd')
+            .firstOrNull
+            ?.id ??
         DriftTradeRepository.defaultFnoAccountId;
     final selected = ref
         .read(accountsStreamProvider)
@@ -132,6 +140,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       _disciplineSliderValue = t.disciplineScore!.toDouble();
     }
 
+    _rateCtrl.text = _numText(t?.quoteRate ?? p?.quoteRate ?? 1);
     _symbolCtrl = TextEditingController(text: t?.symbol ?? '');
     _setupCtrl = TextEditingController(text: t?.setup ?? '');
     _entryPriceCtrl = TextEditingController(
@@ -168,6 +177,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       _exitPriceCtrl,
       _qtyCtrl,
       _lotSizeCtrl,
+      _rateCtrl,
       _slCtrl,
       _tpCtrl,
       _brokerageCtrl,
@@ -181,7 +191,35 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   }
 
   void _onFieldChanged() {
-    if (mounted) setState(() {});
+    if (mounted) _signal.value++;
+  }
+
+  Widget _live(Widget Function(TradeRecord) build) =>
+      ValueListenableBuilder<int>(
+        valueListenable: _signal,
+        builder: (_, __, ___) => build(_buildPreviewRecord()),
+      );
+
+  void _syncLegs() {
+    final entry = _legs.where((l) => l.legType == ExecutionLegType.entry);
+    final exit = _legs.where((l) => l.legType == ExecutionLegType.exit);
+    if (entry.isNotEmpty)
+      _entryAt = entry
+          .map((l) => l.executedAt)
+          .reduce((a, b) => a.isBefore(b) ? a : b);
+    _exitAt = exit.isEmpty
+        ? null
+        : exit.map((l) => l.executedAt).reduce((a, b) => a.isAfter(b) ? a : b);
+    final trade = _buildPreviewRecord();
+    _status = entry.isNotEmpty && exit.isNotEmpty && trade.remainingQty == 0
+        ? TradeStatus.closed
+        : TradeStatus.open;
+  }
+
+  void _message(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -193,6 +231,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       _exitPriceCtrl,
       _qtyCtrl,
       _lotSizeCtrl,
+      _rateCtrl,
       _slCtrl,
       _tpCtrl,
       _brokerageCtrl,
@@ -205,6 +244,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     ]) {
       c.dispose();
     }
+    _signal.dispose();
     super.dispose();
   }
 
@@ -236,6 +276,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       if (_lots) {
         _qtyCtrl.text = _numText(_units);
       }
+      if (widget.prefill == null) _rateCtrl.text = '1';
       _lots = false;
       _lotSizeCtrl.clear();
     });
@@ -273,15 +314,18 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       direction: _direction,
       status: _status,
       entryPrice: _parse(_entryPriceCtrl),
-      exitPrice: _status == TradeStatus.closed
+      exitPrice: !_useScalingLegs && _status == TradeStatus.closed
           ? _parseOpt(_exitPriceCtrl)
           : null,
+      quoteRate: _parse(_rateCtrl),
       quantity: _units,
       lotSize: _lots ? _parseOpt(_lotSizeCtrl) : null,
       stopLoss: _parseOpt(_slCtrl),
       takeProfit: _parseOpt(_tpCtrl),
       entryAt: _entryAt,
-      exitAt: _status == TradeStatus.closed ? (_exitAt ?? now) : null,
+      exitAt: _useScalingLegs
+          ? _exitAt
+          : (_status == TradeStatus.closed ? (_exitAt ?? now) : null),
       brokerage: _parse(_brokerageCtrl),
       stt: _parse(_sttCtrl),
       gst: _parse(_gstCtrl),
@@ -363,6 +407,33 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
 
   void _toggleScalingMode(bool enabled) {
     setState(() {
+      if (!enabled && _legs.isNotEmpty) {
+        final t = _buildPreviewRecord();
+        if (t.totalExitQty > 0 && t.remainingQty > 0) {
+          _message('Keep multiple fills for a partially closed position.');
+          return;
+        }
+        if (widget.existingTrade?.hasScalingLegs == true ||
+            _legs.length > 2 ||
+            _legs.any(
+              (l) =>
+                  l.charges != 0 ||
+                  l.note != null && !l.note!.startsWith('Initial '),
+            )) {
+          _message(
+            'Remove extra fills and fees before switching to single entry.',
+          );
+          return;
+        }
+        _entryPriceCtrl.text = _numText(t.avgEntryPrice);
+        _exitPriceCtrl.text = _numText(t.avgExitPrice);
+        _qtyCtrl.text = _numText(
+          _lots && _parse(_lotSizeCtrl) > 0
+              ? t.totalEntryQty / _parse(_lotSizeCtrl)
+              : t.totalEntryQty,
+        );
+        _legs.clear();
+      }
       _useScalingLegs = enabled;
       if (enabled && _legs.isEmpty) {
         final ePrice = _parse(_entryPriceCtrl);
@@ -527,12 +598,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     if (added != null && mounted) {
       setState(() {
         _legs.add(added);
-        final preview = _buildPreviewRecord();
-        if (preview.entryLegs.isNotEmpty && preview.exitLegs.isNotEmpty) {
-          _status = preview.remainingQty <= 0
-              ? TradeStatus.closed
-              : TradeStatus.open;
-        }
+        _syncLegs();
       });
     }
   }
@@ -579,7 +645,63 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_isEditing &&
+        (ref.read(accountsStreamProvider).value?.isEmpty ?? true)) {
+      _message('Wait for accounts to load or add an account.');
+      return;
+    }
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    if (!_parse(_rateCtrl).isFinite || _parse(_rateCtrl) <= 0) {
+      _message('Check the conversion rate.');
+      return;
+    }
+    for (final ctrl in [
+      _slCtrl,
+      _tpCtrl,
+      _brokerageCtrl,
+      _sttCtrl,
+      _gstCtrl,
+      _otherChargesCtrl,
+      _slippageCtrl,
+    ]) {
+      if (ctrl.text.trim().isEmpty) continue;
+      final n = _parseOpt(ctrl);
+      if (n == null ||
+          !n.isFinite ||
+          n < 0 ||
+          ((ctrl == _slCtrl || ctrl == _tpCtrl) && n == 0)) {
+        setState(() {
+          _details = true;
+          _showCharges = true;
+        });
+        _message('Check the stop, target and fees.');
+        return;
+      }
+    }
+    if (_useScalingLegs) {
+      _syncLegs();
+      final ordered = [..._legs]
+        ..sort((a, b) {
+          final cmp = a.executedAt.compareTo(b.executedAt);
+          if (cmp != 0) return cmp;
+          return a.legType.index.compareTo(b.legType.index);
+        });
+      double open = 0, entered = 0;
+      for (final leg in ordered) {
+        if (leg.legType == ExecutionLegType.entry) {
+          entered += leg.quantity;
+          open += leg.quantity;
+        } else {
+          open -= leg.quantity;
+        }
+        if (open < -entered * 1e-12 ||
+            !leg.charges.isFinite ||
+            leg.charges < 0) {
+          _message('Check fill times, exit units and fees.');
+          return;
+        }
+      }
+    }
     if (_status == TradeStatus.closed &&
         (_exitAt ?? DateTime.now()).isBefore(_entryAt)) {
       setState(() => _details = true);
@@ -643,6 +765,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
         SnackBar(content: Text(_isEditing ? 'Trade updated' : 'Trade logged')),
       );
       context.pop();
+    } catch (e) {
+      if (mounted) _message("Could not save trade. $e");
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -699,13 +823,31 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
           const SizedBox(width: 8),
         ],
       ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        child: FilledButton.icon(
+          icon: Icon(_isEditing ? Icons.check_rounded : Icons.add_rounded),
+          label: Text(_isEditing ? 'Update trade' : 'Save trade'),
+          onPressed: _isSaving || (accounts.isEmpty && !_isEditing)
+              ? null
+              : _save,
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (!_isEditing && accounts.isEmpty && liveAccounts != null)
+                ListTile(
+                  title: const Text('Add an account to start logging'),
+                  trailing: const Icon(Icons.arrow_forward_rounded),
+                  onTap: () => context.push('/accounts'),
+                ),
               if (!_isEditing &&
                   riskStatus != null &&
                   riskStatus.level != DailyRiskLevel.safe) ...[
@@ -771,12 +913,28 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 ),
               SegmentedButton<TradeDirection>(
                 showSelectedIcon: false,
+                style: ButtonStyle(
+                  foregroundColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? c.pnlColor(_direction == TradeDirection.long ? 1 : -1)
+                        : c.textSecondary,
+                  ),
+                  backgroundColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? c.pnlSoftColor(
+                            _direction == TradeDirection.long ? 1 : -1,
+                          )
+                        : c.surface,
+                  ),
+                ),
                 segments: const [
                   ButtonSegment(
+                    icon: const Icon(Icons.north_east_rounded, size: 16),
                     value: TradeDirection.long,
                     label: Text('Buy / Long'),
                   ),
                   ButtonSegment(
+                    icon: const Icon(Icons.south_east_rounded, size: 16),
                     value: TradeDirection.short,
                     label: Text('Sell / Short'),
                   ),
@@ -795,7 +953,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   ),
                 ],
                 selected: {_status},
-                onSelectionChanged: (v) => setState(() => _status = v.first),
+                onSelectionChanged: _useScalingLegs
+                    ? null
+                    : (v) => setState(() => _status = v.first),
               ),
               const SizedBox(height: 12),
               if (!_useScalingLegs) ...[
@@ -846,7 +1006,11 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 if (_lots) ...[
                   const SizedBox(height: 12),
                   _number(_lotSizeCtrl, 'Units per lot (from broker)'),
-                  if (_units > 0) Text('${AppFormatters.price(_units)} units'),
+                  _live(
+                    (_) => _units > 0
+                        ? Text('${AppFormatters.price(_units)} units')
+                        : const SizedBox.shrink(),
+                  ),
                 ],
               ] else ...[
                 Row(
@@ -886,7 +1050,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   for (var i = 0; i < _legs.length; i++) ...[
                     _LegRowTile(
                       leg: _legs[i],
-                      onDelete: () => setState(() => _legs.removeAt(i)),
+                      onDelete: () => setState(() {
+                        _legs.removeAt(i);
+                        _syncLegs();
+                      }),
                     ),
                     const SizedBox(height: 6),
                   ],
@@ -922,15 +1089,58 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       ),
                   ],
                   onChanged: (v) {
-                    if (v != null) setState(() => _accountId = v);
+                    if (v != null && v != _accountId)
+                      setState(() {
+                        _accountId = v;
+                        _rateCtrl.text = '1';
+                      });
                   },
                 ),
               const SizedBox(height: 10),
-              if (preview.totalEntryQty > 0 &&
-                  preview.avgEntryPrice > 0 &&
-                  preview.totalExitQty > 0 &&
-                  (preview.avgExitPrice ?? 0) > 0)
-                _LivePreviewBanner(trade: preview),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _symbolCtrl,
+                builder: (_, value, __) {
+                  final currency =
+                      accounts
+                          .where((a) => a.id == _accountId)
+                          .firstOrNull
+                          ?.currency ??
+                      '';
+                  final symbol = value.text
+                      .toUpperCase()
+                      .replaceAll('/', '')
+                      .trim();
+                  final quote = RegExp(
+                    r'(USDT|USDC|USD|EUR|JPY|GBP|AUD|CAD|CHF|NZD|INR)$',
+                  ).firstMatch(symbol)?.group(0);
+                  if ((quote == null || quote == currency) &&
+                      _rateCtrl.text == '1')
+                    return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TextFormField(
+                      controller: _rateCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: '${quote ?? "Quote"} → $currency rate',
+                        helperText:
+                            'Account currency per quote unit. Verify with your broker.',
+                      ),
+                    ),
+                  );
+                },
+              ),
+              _live(
+                (preview) =>
+                    preview.totalEntryQty > 0 &&
+                        preview.avgEntryPrice > 0 &&
+                        preview.totalExitQty > 0 &&
+                        (preview.avgExitPrice ?? 0) > 0
+                    ? _LivePreviewBanner(trade: preview)
+                    : const SizedBox.shrink(),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Trade details'),
@@ -938,6 +1148,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 trailing: Icon(
                   _details ? Icons.expand_less : Icons.expand_more,
                 ),
+                leading: const Icon(Icons.tune_rounded),
                 onTap: () => setState(() => _details = !_details),
               ),
               if (_details) ...[
@@ -982,17 +1193,14 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const Spacer(),
-                          if (preview.plannedRr != null)
-                            Text(
-                              '1 : ${preview.plannedRr!.toStringAsFixed(2)} R:R',
-                              style: tabularStyle(
-                                TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: c.accent,
-                                ),
-                              ),
+                          _live(
+                            (t) => Text(
+                              t.plannedRr == null
+                                  ? ''
+                                  : '1 : ${t.plannedRr!.toStringAsFixed(2)}',
+                              style: TextStyle(color: c.accent),
                             ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -1025,16 +1233,16 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           ),
                         ],
                       ),
-                      if (preview.plannedRisk != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Planned Risk: ${AppFormatters.amount(preview.plannedRisk!)}'
-                          '${preview.plannedReward != null ? '  •  Reward: ${AppFormatters.amount(preview.plannedReward!)}' : ''}',
-                          style: tabularStyle(
-                            TextStyle(fontSize: 12, color: c.textMuted),
-                          ),
-                        ),
-                      ],
+                      _live(
+                        (t) => t.plannedRisk == null
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  'Risk ${AppFormatters.amount(t.plannedRisk!)}   •   Reward ${t.plannedReward == null ? "—" : AppFormatters.amount(t.plannedReward!)}',
+                                ),
+                              ),
+                      ),
                     ],
                   ),
                 ),
@@ -1056,14 +1264,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const Spacer(),
-                            Text(
-                              AppFormatters.amount(preview.totalCharges),
-                              style: tabularStyle(
-                                TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: c.textSecondary,
-                                ),
-                              ),
+                            _live(
+                              (t) => Text(AppFormatters.amount(t.totalCharges)),
                             ),
                             Icon(
                               _showCharges
@@ -1125,6 +1327,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               ],
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.book_outlined),
                 title: const Text('Journal'),
                 subtitle: const Text('Notes, screenshots, tags & psychology'),
                 trailing: Icon(
@@ -1234,7 +1437,15 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                       height: 92,
                                       color: c.surfaceElevated,
                                       child: file.existsSync()
-                                          ? Image.file(file, fit: BoxFit.cover)
+                                          ? Image.file(
+                                              file,
+                                              cacheWidth: 480,
+                                              errorBuilder: (_, __, ___) =>
+                                                  const Icon(
+                                                    Icons.broken_image_outlined,
+                                                  ),
+                                              fit: BoxFit.cover,
+                                            )
                                           : Center(
                                               child: Text(
                                                 att.kind.label,
@@ -1740,25 +1951,6 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 ),
                 const SizedBox(height: 14),
               ],
-
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.accent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: _isSaving ? null : _save,
-                child: Text(
-                  _isEditing ? 'Update Trade' : 'Save Trade',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -1787,7 +1979,7 @@ class _LivePreviewBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'NET P&L · QUOTE CURRENCY',
+                  'NET P&L · ACCOUNT CURRENCY',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,

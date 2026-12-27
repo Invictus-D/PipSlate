@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,8 @@ import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import 'application/trades_controller.dart';
+import '../risk/application/risk_controller.dart';
+import '../risk/domain/risk_models.dart';
 import 'domain/trade_filters.dart';
 import 'domain/trade_models.dart';
 import 'widgets/trade_filter_sheet.dart';
@@ -26,6 +29,17 @@ class TradesScreen extends ConsumerStatefulWidget {
 
 class _TradesScreenState extends ConsumerState<TradesScreen> {
   late final TextEditingController _searchCtrl;
+  Timer? _searchTimer;
+  void _search(String value) {
+    _searchTimer?.cancel();
+    if (value.isEmpty) {
+      ref.read(tradeFilterProvider.notifier).setQuery('');
+      return;
+    }
+    _searchTimer = Timer(const Duration(milliseconds: 220), () {
+      if (mounted) ref.read(tradeFilterProvider.notifier).setQuery(value);
+    });
+  }
 
   @override
   void initState() {
@@ -37,6 +51,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -58,6 +73,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
   }
 
   void _resetFilters() {
+    _searchTimer?.cancel();
     _searchCtrl.clear();
     ref.read(tradeFilterProvider.notifier).reset();
   }
@@ -65,6 +81,12 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final units = {
+      for (final a
+          in ref.watch(allAccountsIncludingArchivedProvider).value ??
+              const <AccountModel>[])
+        a.id: a.currency,
+    };
     final tradesAsync = ref.watch(allTradesStreamProvider);
     final filter = ref.watch(tradeFilterProvider);
     final notifier = ref.read(tradeFilterProvider.notifier);
@@ -118,8 +140,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Tap below to log your first trade with SL/TP, charges, '
-                      'tags, and chart screenshots.',
+                      'Log a Forex, CFD or crypto trade. Add notes and charts whenever you like.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: c.textMuted),
                     ),
@@ -143,6 +164,9 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
               .where((t) => t.status == TradeStatus.open)
               .length;
           final closedCount = filteredTrades.length - openCount;
+          final currencies = filteredTrades
+              .map((t) => units[t.accountId] ?? t.accountId)
+              .toSet();
           final netTotal = filteredTrades.fold<double>(
             0,
             (sum, t) => sum + t.netPnl,
@@ -158,7 +182,11 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                       // Search field across symbol, notes, rationale, setup, and tags.
                       TextField(
                         controller: _searchCtrl,
-                        onChanged: notifier.setQuery,
+                        onChanged: _search,
+                        onSubmitted: (v) {
+                          _searchTimer?.cancel();
+                          notifier.setQuery(v);
+                        },
                         textInputAction: TextInputAction.search,
                         decoration: InputDecoration(
                           hintText: 'Search symbol, notes, setup, tag…',
@@ -171,6 +199,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                               ? IconButton(
                                   tooltip: 'Clear search',
                                   onPressed: () {
+                                    _searchTimer?.cancel();
                                     _searchCtrl.clear();
                                     notifier.setQuery('');
                                   },
@@ -310,12 +339,19 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                           ),
                           const Spacer(),
                           Text(
-                            AppFormatters.amount(netTotal, showSign: true),
+                            currencies.length > 1
+                                ? 'Mixed FX'
+                                : AppFormatters.amount(
+                                    netTotal,
+                                    showSign: true,
+                                  ),
                             style: tabularStyle(
                               TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: c.pnlColor(netTotal),
+                                color: currencies.length > 1
+                                    ? c.textSecondary
+                                    : c.pnlColor(netTotal),
                               ),
                             ),
                           ),

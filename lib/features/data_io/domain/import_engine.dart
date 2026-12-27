@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 
 import '../../../core/utils/trade_math.dart';
@@ -441,11 +442,10 @@ class ImportEngine {
     double? exitPrice,
     DateTime? exitAt,
   }) {
-    final entryStamp =
-        '${entryAt.year}-${entryAt.month}-${entryAt.day}T${entryAt.hour}:${entryAt.minute}';
+    final entryStamp = entryAt.millisecondsSinceEpoch ~/ 1000;
     final exitStamp = exitAt == null
         ? 'open'
-        : '${exitAt.year}-${exitAt.month}-${exitAt.day}T${exitAt.hour}:${exitAt.minute}';
+        : (exitAt.millisecondsSinceEpoch ~/ 1000).toString();
     final exitPx = exitPrice == null ? 'open' : exitPrice.toString();
     return '${symbol.toUpperCase()}|${direction.name}|'
         '$entryPrice|$quantity|'
@@ -461,8 +461,16 @@ class ImportEngine {
     required BrokerTemplateId template,
     required List<TradeRecord> existingTrades,
     bool supportedOnly = false,
+    bool keepDistinctFills = false,
+    double? unitsPerLot,
+    double quoteRate = 1,
     String? importSourceTag,
   }) {
+    if (!quoteRate.isFinite ||
+        quoteRate <= 0 ||
+        (unitsPerLot != null && (!unitsPerLot.isFinite || unitsPerLot <= 0))) {
+      throw const FormatException('Invalid exchange rate or units per lot.');
+    }
     if (!mapping.isValidMinimum) {
       return TradeImportSummary(
         importedTrades: const [],
@@ -525,7 +533,7 @@ class ImportEngine {
           rowNumber: rowNum,
           symbol: symbol,
           isBuy: _parseIsBuy(cell(row, mapping.side)),
-          quantity: qty.abs(),
+          quantity: qty.abs() * (unitsPerLot ?? 1),
           price: price.abs(),
           exitPrice: exitPrice != null && exitPrice > 0 ? exitPrice : null,
           executedAt: dt,
@@ -537,17 +545,25 @@ class ImportEngine {
       );
     }
 
+    if ((unitsPerLot != null || quoteRate != 1) &&
+        fills.map((f) => f.symbol).toSet().length > 1) {
+      throw const FormatException(
+        'Import one symbol at a time when converting lots or currencies.',
+      );
+    }
     final existingSigs = <String>{
       for (final t in existingTrades)
-        _tradeSignature(
-          symbol: t.symbol,
-          direction: t.direction,
-          entryPrice: t.avgEntryPrice,
-          quantity: t.totalEntryQty,
-          entryAt: t.entryAt,
-          exitPrice: t.avgExitPrice,
-          exitAt: t.exitAt,
-        ),
+        if (t.accountId == targetAccountId)
+          t.market.key +
+              _tradeSignature(
+                symbol: t.symbol,
+                direction: t.direction,
+                entryPrice: t.avgEntryPrice,
+                quantity: t.totalEntryQty,
+                entryAt: t.entryAt,
+                exitPrice: t.avgExitPrice,
+                exitAt: t.exitAt,
+              ),
     };
 
     final now = DateTime.now();
@@ -555,16 +571,18 @@ class ImportEngine {
     var skippedDuplicates = 0;
 
     void addIfNotDuplicate(TradeRecord trade) {
-      final sig = _tradeSignature(
-        symbol: trade.symbol,
-        direction: trade.direction,
-        entryPrice: trade.avgEntryPrice,
-        quantity: trade.totalEntryQty,
-        entryAt: trade.entryAt,
-        exitPrice: trade.avgExitPrice,
-        exitAt: trade.exitAt,
-      );
-      if (!existingSigs.add(sig)) {
+      final sig =
+          trade.market.key +
+          _tradeSignature(
+            symbol: trade.symbol,
+            direction: trade.direction,
+            entryPrice: trade.avgEntryPrice,
+            quantity: trade.totalEntryQty,
+            entryAt: trade.entryAt,
+            exitPrice: trade.avgExitPrice,
+            exitAt: trade.exitAt,
+          );
+      if (!keepDistinctFills && !existingSigs.add(sig)) {
         skippedDuplicates++;
         return;
       }
@@ -580,6 +598,8 @@ class ImportEngine {
           TradeRecord(
             id: tradeId,
             accountId: targetAccountId,
+            lotSize: unitsPerLot,
+            quoteRate: quoteRate,
             symbol: f.symbol,
             market: f.market,
             direction: f.isBuy ? TradeDirection.long : TradeDirection.short,
@@ -603,14 +623,18 @@ class ImportEngine {
     // FIFO pair buy & sell fills per symbol into round-trip trades (with execution legs).
     for (final entry in toPairBySymbol.entries) {
       final symbolFills = entry.value
-        ..sort((a, b) => a.executedAt.compareTo(b.executedAt));
-      final openQueue = <_OpenLot>[];
+        ..sort(
+          (a, b) => a.executedAt == b.executedAt
+              ? a.rowNumber.compareTo(b.rowNumber)
+              : a.executedAt.compareTo(b.executedAt),
+        );
+      final openQueue = Queue<_OpenLot>();
 
       for (final fill in symbolFills) {
         var remaining = fill.quantity;
         var remainingCharges = fill.charges;
 
-        while (remaining > 1e-8 &&
+        while (remaining > fill.quantity * 1e-12 &&
             openQueue.isNotEmpty &&
             openQueue.first.isBuy != fill.isBuy) {
           final open = openQueue.first;
@@ -628,6 +652,8 @@ class ImportEngine {
             TradeRecord(
               id: tradeId,
               accountId: targetAccountId,
+              lotSize: unitsPerLot,
+              quoteRate: quoteRate,
               symbol: fill.symbol,
               market: fill.market,
               direction: direction,
@@ -637,7 +663,7 @@ class ImportEngine {
               quantity: matchedQty,
               entryAt: open.executedAt,
               exitAt: fill.executedAt,
-              brokerage: entryChargeShare + exitChargeShare,
+              // Execution fees are already included in totalCharges.
               executions: [
                 TradeExecutionModel(
                   id: _newUuid(),
@@ -671,12 +697,12 @@ class ImportEngine {
           remaining -= matchedQty;
           remainingCharges -= exitChargeShare;
 
-          if (open.remainingQty <= 1e-8) {
-            openQueue.removeAt(0);
+          if (open.remainingQty <= matchedQty * 1e-12) {
+            openQueue.removeFirst();
           }
         }
 
-        if (remaining > 1e-8) {
+        if (remaining > fill.quantity * 1e-12) {
           openQueue.add(
             _OpenLot(
               isBuy: fill.isBuy,
@@ -698,6 +724,8 @@ class ImportEngine {
           TradeRecord(
             id: tradeId,
             accountId: targetAccountId,
+            lotSize: unitsPerLot,
+            quoteRate: quoteRate,
             symbol: entry.key.$1,
             market: open.market,
             direction: open.isBuy ? TradeDirection.long : TradeDirection.short,

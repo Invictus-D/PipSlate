@@ -133,7 +133,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        AppFormatters.inr(totalMistakeCost),
+                        AppFormatters.amount(totalMistakeCost),
                         style: tabularStyle(
                           TextStyle(
                             fontSize: 22,
@@ -666,7 +666,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                   controller: nameCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Template Name',
-                    hintText: 'e.g. Intraday F&O Rules',
+                    hintText: 'e.g. London session rules',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -675,7 +675,8 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                   maxLines: 6,
                   decoration: const InputDecoration(
                     labelText: 'Checklist Items (one per line)',
-                    hintText: 'Trend aligned on 15m?\nRisk <= 1%?\nNot revenge trading?',
+                    hintText:
+                        'Trend aligned on 15m?\nRisk <= 1%?\nNot revenge trading?',
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -852,7 +853,7 @@ class _DisciplineTrendChart extends StatelessWidget {
                 final pt = points[idx];
                 return LineTooltipItem(
                   '${pt.label}\nScore: ${pt.avgScore.round()}/100\n'
-                  '${AppFormatters.inr(pt.netPnl, showSign: true)}',
+                  '${AppFormatters.amount(pt.netPnl, showSign: true)}',
                   tabularStyle(
                     TextStyle(
                       fontSize: 11,
@@ -929,7 +930,7 @@ class _MistakeCostBar extends StatelessWidget {
               ),
             ),
             Text(
-              AppFormatters.inr(row.totalCost),
+              AppFormatters.amount(row.totalCost),
               style: tabularStyle(
                 TextStyle(
                   fontSize: 13,
@@ -988,7 +989,7 @@ class _MoodRowTile extends StatelessWidget {
           ),
         ),
         Text(
-          AppFormatters.inr(row.netPnl, showSign: true),
+          AppFormatters.amount(row.netPnl, showSign: true),
           style: tabularStyle(
             TextStyle(
               fontSize: 14,

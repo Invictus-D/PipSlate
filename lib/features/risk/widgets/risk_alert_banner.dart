@@ -76,7 +76,7 @@ class RiskAlertBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    AppFormatters.inr(status.todayPnl, showSign: true),
+                    AppFormatters.amount(status.todayPnl, showSign: true),
                     style: tabularStyle(
                       TextStyle(
                         fontSize: 12,

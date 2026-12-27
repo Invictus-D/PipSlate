@@ -223,6 +223,7 @@ class TradeRecord {
     required this.updatedAt,
     this.exitPrice,
     this.lotSize,
+    this.quoteRate = 1,
     this.stopLoss,
     this.takeProfit,
     this.exitAt,
@@ -255,6 +256,7 @@ class TradeRecord {
   final double? exitPrice;
   final double quantity;
   final double? lotSize;
+  final double quoteRate;
   final double? stopLoss;
   final double? takeProfit;
   final DateTime entryAt;
@@ -292,6 +294,7 @@ class TradeRecord {
 
   /// Weighted average entry price derived from entry legs if present.
   double get avgEntryPrice {
+    if (executions.isEmpty) return entryPrice;
     final legs = entryLegs;
     if (legs.isEmpty) return entryPrice;
     final avg = TradeMath.weightedAveragePrice(
@@ -302,6 +305,7 @@ class TradeRecord {
 
   /// Weighted average exit price derived from exit legs if present.
   double? get avgExitPrice {
+    if (executions.isEmpty) return exitPrice;
     final legs = exitLegs;
     if (legs.isEmpty) return exitPrice;
     final avg = TradeMath.weightedAveragePrice(
@@ -312,6 +316,7 @@ class TradeRecord {
 
   /// Total entered quantity across entry legs (falls back to [quantity]).
   double get totalEntryQty {
+    if (executions.isEmpty) return quantity;
     final legs = entryLegs;
     if (legs.isEmpty) return quantity;
     return TradeMath.totalQuantity(legs.map((e) => e.toMathLeg()).toList());
@@ -319,6 +324,8 @@ class TradeRecord {
 
   /// Total exited quantity across exit legs (or full qty when closed without legs).
   double get totalExitQty {
+    if (executions.isEmpty)
+      return status == TradeStatus.closed && exitPrice != null ? quantity : 0;
     final legs = exitLegs;
     if (legs.isNotEmpty) {
       return TradeMath.totalQuantity(legs.map((e) => e.toMathLeg()).toList());
@@ -329,7 +336,7 @@ class TradeRecord {
   /// Quantity still open (positive for open / partially closed trades).
   double get remainingQty {
     final rem = totalEntryQty - totalExitQty;
-    return rem > 1e-9 ? rem : 0;
+    return rem > totalEntryQty * 1e-12 ? rem : 0;
   }
 
   TradeCharges get chargesBreakdown => TradeCharges(
@@ -354,19 +361,20 @@ class TradeRecord {
     final exited = totalExitQty;
     final avgExit = avgExitPrice;
     if (exited <= 0 || avgExit == null) return 0;
-    return TradeMath.calculateGrossPnl(
-      direction: direction,
-      entryPrice: avgEntryPrice,
-      exitPrice: avgExit,
-      quantity: exited,
-    );
+    return quoteRate *
+        TradeMath.calculateGrossPnl(
+          direction: direction,
+          entryPrice: avgEntryPrice,
+          exitPrice: avgExit,
+          quantity: exited,
+        );
   }
 
   /// Realized Net P&L after all charges.
   double get netPnl => grossPnl - totalCharges;
 
   /// Position notional value at entry (`avgEntryPrice * totalEntryQty`).
-  double get entryNotional => avgEntryPrice * totalEntryQty;
+  double get entryNotional => avgEntryPrice * totalEntryQty * quoteRate;
 
   /// Percentage return on entered notional value.
   double get returnPct {
@@ -382,7 +390,7 @@ class TradeRecord {
     final perUnit = direction == TradeDirection.long
         ? (avgEntryPrice - sl)
         : (sl - avgEntryPrice);
-    final risk = perUnit * totalEntryQty;
+    final risk = perUnit * totalEntryQty * quoteRate;
     return risk > 0 ? risk : null;
   }
 
@@ -393,7 +401,7 @@ class TradeRecord {
     final perUnit = direction == TradeDirection.long
         ? (tp - avgEntryPrice)
         : (avgEntryPrice - tp);
-    final reward = perUnit * totalEntryQty;
+    final reward = perUnit * totalEntryQty * quoteRate;
     return reward > 0 ? reward : null;
   }
 
@@ -412,7 +420,7 @@ class TradeRecord {
       direction: direction,
       entryPrice: avgEntryPrice,
       stopLoss: stopLoss,
-      quantity: totalEntryQty,
+      quantity: totalEntryQty * quoteRate,
       netPnl: netPnl,
     );
   }
@@ -439,6 +447,47 @@ class TradeRecord {
     }
     if (tp == null && sl == null) return 'No SL / TP';
     return netPnl >= 0 ? 'Early Profit' : 'Cut Loss';
+  }
+
+  /// One realized contribution per exit day. Allocate shared costs by size
+  /// and keep each exit's own commission on the date it was charged.
+  Iterable<TradeRecord> get byExitDay sync* {
+    final exits = exitLegs;
+    if (exits.isEmpty) {
+      yield this;
+      return;
+    }
+    final grouped = <DateTime, List<TradeExecutionModel>>{};
+    var shared = totalCharges;
+    for (final leg in exits) {
+      final d = leg.executedAt.toLocal();
+      (grouped[DateTime(d.year, d.month, d.day)] ??= []).add(leg);
+      shared -= leg.charges;
+    }
+    final total = totalExitQty;
+    if (total <= 0) return;
+    for (final group in grouped.values) {
+      double qty = 0, value = 0, fees = 0;
+      for (final leg in group) {
+        qty += leg.quantity;
+        value += leg.price * leg.quantity;
+        fees += leg.charges;
+      }
+      if (qty <= 0) continue;
+      yield copyWith(
+        entryPrice: avgEntryPrice,
+        quantity: qty,
+        exitAt: group.last.executedAt,
+        exitPrice: value / qty,
+        status: TradeStatus.closed,
+        executions: const [],
+        brokerage: fees + shared * qty / total,
+        stt: 0,
+        gst: 0,
+        otherCharges: 0,
+        slippage: 0,
+      );
+    }
   }
 
   String get quantitySummary {
@@ -513,6 +562,7 @@ class TradeRecord {
       entryPrice: entryPrice ?? this.entryPrice,
       exitPrice: clearExitPrice ? null : (exitPrice ?? this.exitPrice),
       quantity: quantity ?? this.quantity,
+      quoteRate: quoteRate,
       lotSize: clearLotSize ? null : (lotSize ?? this.lotSize),
       stopLoss: clearStopLoss ? null : (stopLoss ?? this.stopLoss),
       takeProfit: clearTakeProfit ? null : (takeProfit ?? this.takeProfit),

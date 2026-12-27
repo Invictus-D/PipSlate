@@ -94,8 +94,9 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
       _existingId = model.id;
       _existingCreatedAt = model.createdAt;
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Daily review saved')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Daily review saved')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -166,7 +167,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        AppFormatters.inr(netPnl, showSign: true),
+                        AppFormatters.amount(netPnl, showSign: true),
                         style: tabularStyle(
                           TextStyle(
                             fontSize: 26,
@@ -176,7 +177,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                         ),
                       ),
                       Text(
-                        '${trades.length} trades  •  Win ${AppFormatters.pct(winRate, decimals: 0)}  •  Fees ${AppFormatters.inr(charges)}',
+                        '${trades.length} trades  •  Win ${AppFormatters.pct(winRate, decimals: 0)}  •  Fees ${AppFormatters.amount(charges)}',
                         style: tabularStyle(
                           TextStyle(fontSize: 11, color: c.textMuted),
                         ),
@@ -230,7 +231,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                       ),
                     ),
                     Text(
-                      AppFormatters.inr(t.netPnl, showSign: true),
+                      AppFormatters.amount(t.netPnl, showSign: true),
                       style: tabularStyle(
                         TextStyle(
                           fontWeight: FontWeight.w700,

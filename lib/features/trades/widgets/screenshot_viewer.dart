@@ -226,7 +226,10 @@ class _ScreenshotViewerPageState extends State<ScreenshotViewerPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                AppFormatters.inr(trade.netPnl, showSign: true),
+                                AppFormatters.amount(
+                                  trade.netPnl,
+                                  showSign: true,
+                                ),
                                 style: tabularStyle(
                                   TextStyle(
                                     color: trade.netPnl > 0

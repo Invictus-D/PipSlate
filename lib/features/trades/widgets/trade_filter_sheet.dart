@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/database/trade_repository.dart';
+import '../../risk/application/risk_controller.dart';
+import '../../risk/domain/risk_models.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/color_utils.dart';
 import '../../../core/utils/formatters.dart';
@@ -71,7 +72,7 @@ class _SheetContent extends ConsumerWidget {
     final filter = ref.watch(tradeFilterProvider);
     final notifier = ref.read(tradeFilterProvider.notifier);
     final accounts =
-        ref.watch(bootstrapProvider).value ?? const <AccountItem>[];
+        ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
     final tags = ref.watch(tagsStreamProvider).value ?? const <TagModel>[];
     final setups = ref.watch(availableSetupsProvider);
     final resultCount = ref.watch(filteredTradesProvider).length;

@@ -37,7 +37,7 @@ class DashboardScreen extends ConsumerWidget {
         child: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 110),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
               sliver: SliverList.list(
                 children: [
                   // Top Header with frosted account switcher BlurPill + theme toggle.
@@ -47,8 +47,13 @@ class DashboardScreen extends ConsumerWidget {
                         'Journal',
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
-                      const Spacer(),
-                      const GlobalAccountPill(),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: GlobalAccountPill(),
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       IconButton.outlined(
                         tooltip: isDark
@@ -160,7 +165,7 @@ class DashboardScreen extends ConsumerWidget {
                           height: 150,
                           child: report.equityCurve.length > 1
                               ? _EquityChart(
-                                  points: report.equityCurve,
+                                  points: report.chartPoints,
                                   colors: c,
                                 )
                               : Center(

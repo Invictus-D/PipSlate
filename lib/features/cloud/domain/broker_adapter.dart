@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:crypto/crypto.dart';
+import '../../data_io/domain/import_engine.dart';
 import '../../trades/domain/trade_models.dart';
 
 /// Descriptor for a single encrypted credential field required by a broker adapter.
@@ -199,25 +203,110 @@ class AngelOneAdapter implements BrokerAdapter {
 
 class BinanceReadOnlyAdapter implements BrokerAdapter {
   const BinanceReadOnlyAdapter();
-
   @override
   String get providerId => 'binance_spot';
   @override
-  String get displayName => 'Binance (Read-Only)';
+  String get displayName => 'Binance Spot';
   @override
-  String get region => 'Global (Crypto)';
+  String get region => 'Completed spot fills • manual sync';
   @override
-  String get authMethodLabel => 'Read-Only API Key + Secret';
+  String get authMethodLabel =>
+      'Read-only HMAC key. Enter one pair and its quote currency.';
   @override
   List<BrokerCredentialField> get requiredFields => const [
-    BrokerCredentialField(key: 'api_key', label: 'API Key', isSecret: false),
-    BrokerCredentialField(key: 'api_secret', label: 'API Secret'),
+    BrokerCredentialField(key: 'api_key', label: 'API key'),
+    BrokerCredentialField(key: 'api_secret', label: 'API secret'),
+    BrokerCredentialField(
+      key: 'symbol',
+      label: 'Pair (BTCUSDT)',
+      isSecret: false,
+    ),
+    BrokerCredentialField(
+      key: 'quote',
+      label: 'Quote currency (USDT)',
+      isSecret: false,
+    ),
+    BrokerCredentialField(
+      key: 'rate',
+      label: 'Quote → account rate (1 if equal)',
+      isSecret: false,
+    ),
   ];
+
+  Future<dynamic> _get(
+    Map<String, String> creds,
+    String path,
+    Map<String, String> args,
+  ) async {
+    final query = Uri(
+      queryParameters: {
+        ...args,
+        'timestamp': DateTime.now().millisecondsSinceEpoch.toString(),
+      },
+    ).query;
+    final signature = Hmac(
+      sha256,
+      utf8.encode(creds['api_secret']!),
+    ).convert(utf8.encode(query));
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final request = await client.getUrl(
+        Uri.https(
+          'api.binance.com',
+          path,
+        ).replace(query: '$query&signature=$signature'),
+      );
+      request.followRedirects = false;
+      request.headers.set('X-MBX-APIKEY', creds['api_key']!);
+      final response = await request.close().timeout(
+        const Duration(seconds: 20),
+      );
+      if (response.statusCode != 200) throw const FormatException();
+      return jsonDecode(
+        await response
+            .transform(utf8.decoder)
+            .join()
+            .timeout(const Duration(seconds: 20)),
+      );
+    } catch (_) {
+      throw StateError(
+        'Binance request failed. Check read-only access, device time and pair.',
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   @override
   Future<bool> testConnection(Map<String, String> credentials) async {
-    return (credentials['api_key'] ?? '').trim().length >= 10 &&
-        (credentials['api_secret'] ?? '').trim().length >= 10;
+    if (requiredFields.any((f) => (credentials[f.key] ?? '').trim().isEmpty))
+      return false;
+    final pair = credentials['symbol']!.toUpperCase(),
+        quote = credentials['quote']!.toUpperCase();
+    final rate = double.tryParse(credentials['rate']!) ?? 0;
+    if (!rate.isFinite ||
+        rate <= 0 ||
+        !RegExp(r'^[A-Z0-9]{4,24}$').hasMatch(pair) ||
+        !pair.endsWith(quote) ||
+        pair.length <= quote.length)
+      return false;
+    final permissions = await _get(
+      credentials,
+      '/sapi/v1/account/apiRestrictions',
+      {},
+    );
+    return permissions is Map &&
+        permissions['enableReading'] == true &&
+        permissions.entries.every(
+          (e) =>
+              e.value != true ||
+              const {
+                'enableReading',
+                'ipRestrict',
+                'enableFixReadOnly',
+              }.contains(e.key),
+        );
   }
 
   @override
@@ -226,13 +315,89 @@ class BinanceReadOnlyAdapter implements BrokerAdapter {
     required String targetAccountId,
     DateTime? since,
   }) async {
-    final ok = await testConnection(credentials);
-    if (!ok) {
-      throw StateError('Invalid Binance read-only API credentials.');
+    if (!await testConnection(credentials))
+      throw StateError('Use a read-only key and complete pair details.');
+    final pair = credentials['symbol']!.toUpperCase(),
+        quote = credentials['quote']!.toUpperCase();
+    final base = pair.substring(0, pair.length - quote.length),
+        rate = double.parse(credentials['rate']!);
+    // Replay complete fills so an exit can match an entry before the last sync.
+    final rows = <List<String>>[];
+    int cursor = 0;
+    while (true) {
+      final page =
+          await _get(credentials, '/api/v3/myTrades', {
+                'symbol': pair,
+                'fromId': '$cursor',
+                'limit': '1000',
+              })
+              as List;
+      for (final fill in page) {
+        final fee = double.parse(fill['commission'].toString());
+        final asset = fill['commissionAsset'];
+        final price = double.parse(fill['price'].toString());
+        if (fee != 0 && asset != quote && asset != base) {
+          throw StateError(
+            'Fees in $asset need conversion. Import a file with fees in account currency.',
+          );
+        }
+        final buy = fill['isBuyer'] == true;
+        final qty =
+            double.parse(fill['qty'].toString()) +
+            (asset == base ? (buy ? -fee : fee) : 0);
+        rows.add([
+          pair,
+          buy ? 'BUY' : 'SELL',
+          '$qty',
+          '$price',
+          DateTime.fromMillisecondsSinceEpoch(
+            fill['time'] as int,
+          ).toIso8601String(),
+          '${fee * (asset == base ? price : 1) * rate}',
+          fill['id'].toString(),
+        ]);
+      }
+      if (page.length < 1000) break;
+      final next = (page.last['id'] as int) + 1;
+      if (next <= cursor) throw StateError('Incomplete fill history.');
+      cursor = next;
     }
-    throw UnsupportedError(
-      'Live signed Binance proxy endpoint is not configured yet. '
-      'Use Import > Binance CSV in the meantime or plug in your backend proxy.',
+    final report = ImportEngine.pairAndBuildTrades(
+      dataRows: rows,
+      mapping: const ColumnMapping(
+        symbol: 0,
+        side: 1,
+        quantity: 2,
+        price: 3,
+        date: 4,
+        charges: 5,
+        externalRef: 6,
+      ),
+      targetAccountId: targetAccountId,
+      template: BrokerTemplateId.binance,
+      existingTrades: const [],
+      quoteRate: rate,
+      keepDistinctFills: true,
+    );
+    if (report.errors.isNotEmpty) throw StateError(report.errors.first);
+    final closed = <TradeRecord>[];
+    for (final trade in report.importedTrades.where(
+      (t) => t.status == TradeStatus.closed,
+    )) {
+      final refs = trade.executions.map((l) => l.note).join('-');
+      final id = 'binance:$targetAccountId:$pair:$refs';
+      closed.add(
+        trade.copyWith(
+          id: id,
+          executions: trade.executions
+              .map((leg) => leg.copyWith(tradeId: id))
+              .toList(),
+        ),
+      );
+    }
+    return BrokerSyncFetchResult(
+      trades: closed,
+      externalRefs: {for (final t in closed) t.id: t.id},
     );
   }
 }

@@ -26,7 +26,19 @@ class AccountsScreen extends ConsumerWidget {
     'crypto': 'Crypto',
   };
 
-  static const _currencies = <String>['INR', 'USD', 'EUR', 'GBP'];
+  static const _currencies = <String>[
+    'USD',
+    'USDT',
+    'USDC',
+    'INR',
+    'EUR',
+    'GBP',
+    'JPY',
+    'AUD',
+    'CAD',
+    'CHF',
+    'NZD',
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,86 +75,101 @@ class AccountsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 96),
         children: [
-          // Combined Portfolio Equity Hero Card.
-          AppCard(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'COMBINED LIVE EQUITY',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: c.textMuted,
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.accentSoft,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${combined.activeAccountCount} Active',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: c.accent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  AppFormatters.amount(combined.totalLiveEquity),
-                  style: tabularStyle(
-                    TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      color: c.textPrimary,
+          if (activeSummaries.map((s) => s.account.currency).toSet().length > 1)
+            for (final currency
+                in activeSummaries.map((s) => s.account.currency).toSet())
+              Card(
+                child: ListTile(
+                  title: Text('Live equity · $currency'),
+                  trailing: Text(
+                    AppFormatters.amount(
+                      activeSummaries
+                          .where((s) => s.account.currency == currency)
+                          .fold<double>(0, (v, s) => v + s.liveEquity),
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    _MiniMetric(
-                      label: 'Realized P&L',
-                      value: AppFormatters.amount(
-                        combined.totalRealizedPnl,
-                        showSign: true,
+              )
+          else
+            AppCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'COMBINED LIVE EQUITY',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: c.textMuted,
+                        ),
                       ),
-                      color: c.pnlColor(combined.totalRealizedPnl),
-                    ),
-                    _MiniMetric(
-                      label: 'Today P&L',
-                      value: AppFormatters.amount(
-                        combined.totalTodayPnl,
-                        showSign: true,
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.accentSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${combined.activeAccountCount} Active',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: c.accent,
+                          ),
+                        ),
                       ),
-                      color: c.pnlColor(combined.totalTodayPnl),
-                    ),
-                    _MiniMetric(
-                      label: 'Net Transfers',
-                      value: AppFormatters.amount(
-                        combined.totalDeposits - combined.totalWithdrawals,
-                        showSign: true,
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    AppFormatters.amount(combined.totalLiveEquity),
+                    style: tabularStyle(
+                      TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        color: c.textPrimary,
                       ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _MiniMetric(
+                        label: 'Realized P&L',
+                        value: AppFormatters.amount(
+                          combined.totalRealizedPnl,
+                          showSign: true,
+                        ),
+                        color: c.pnlColor(combined.totalRealizedPnl),
+                      ),
+                      _MiniMetric(
+                        label: 'Today P&L',
+                        value: AppFormatters.amount(
+                          combined.totalTodayPnl,
+                          showSign: true,
+                        ),
+                        color: c.pnlColor(combined.totalTodayPnl),
+                      ),
+                      _MiniMetric(
+                        label: 'Net Transfers',
+                        value: AppFormatters.amount(
+                          combined.totalDeposits - combined.totalWithdrawals,
+                          showSign: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: 12),
 
           // Risk Lock Friction Toggle.

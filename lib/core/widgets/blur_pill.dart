@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -34,11 +32,10 @@ class BlurPill extends StatelessWidget {
 
     final content = ClipRRect(
       borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+      child: RepaintBoundary(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: backgroundColor ?? c.blurFill,
+            color: backgroundColor ?? c.surfaceElevated,
             borderRadius: radius,
             border: Border.all(color: borderColor ?? c.blurBorder, width: 1),
           ),

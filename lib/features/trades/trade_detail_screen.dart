@@ -138,7 +138,27 @@ class TradeDetailScreen extends ConsumerWidget {
     if (submit == true) {
       final p = double.tryParse(priceCtrl.text.trim()) ?? 0;
       final q = double.tryParse(qtyCtrl.text.trim()) ?? 0;
-      if (p > 0 && q > 0) {
+      final fee = double.tryParse(
+        feeCtrl.text.trim().isEmpty ? '0' : feeCtrl.text.trim(),
+      );
+      if (!p.isFinite ||
+          !q.isFinite ||
+          p <= 0 ||
+          q <= 0 ||
+          q > trade.remainingQty + trade.totalEntryQty * 1e-12 ||
+          fee == null ||
+          !fee.isFinite ||
+          fee < 0 ||
+          DateTime.now().isBefore(trade.entryAt)) {
+        if (context.mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Check exit price, remaining units, time and fees.',
+              ),
+            ),
+          );
+      } else {
         await ref
             .read(tradesActionsProvider)
             .addExitLeg(
@@ -146,7 +166,7 @@ class TradeDetailScreen extends ConsumerWidget {
               price: p,
               quantity: q,
               executedAt: DateTime.now(),
-              charges: double.tryParse(feeCtrl.text.trim()) ?? 0,
+              charges: fee,
               note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
             );
       }
@@ -538,7 +558,14 @@ class TradeDetailScreen extends ConsumerWidget {
                                 fit: StackFit.expand,
                                 children: [
                                   if (file.existsSync())
-                                    Image.file(file, fit: BoxFit.cover)
+                                    Image.file(
+                                      file,
+                                      cacheWidth: 480,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.broken_image_outlined,
+                                      ),
+                                      fit: BoxFit.cover,
+                                    )
                                   else
                                     const Icon(Icons.image_outlined, size: 32),
                                   Positioned(

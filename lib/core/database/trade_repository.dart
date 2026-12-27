@@ -30,6 +30,7 @@ abstract class TradeRepository {
   Future<List<AccountItem>> loadAccounts();
   Stream<List<TradeRecord>> watchTrades({String? accountId});
   Future<void> saveTrade(TradeRecord trade);
+  Future<void> saveAll(List<TradeRecord> trades);
   Future<void> softDeleteTrade(String tradeId);
   Future<void> restoreTrade(String tradeId);
   Stream<List<TagModel>> watchTags();
@@ -53,7 +54,10 @@ class DriftTradeRepository implements TradeRepository {
     final existing = await (_db.select(
       _db.settings,
     )..where((s) => s.key.equals(_seededFlagKey))).getSingleOrNull();
-    if (existing != null) return;
+    if (existing != null) {
+      await _upgradeLegacyAccounts();
+      return;
+    }
 
     final now = DateTime.now().toUtc();
 
@@ -198,6 +202,92 @@ class DriftTradeRepository implements TradeRepository {
     });
   }
 
+  // Leave renamed or funded accounts and user trades untouched. Archive only
+  // the original demo shells on an upgrade, keeping them recoverable.
+  Future<void> _upgradeLegacyAccounts() async {
+    const marker = 'market_accounts_v2';
+    if (await (_db.select(
+          _db.settings,
+        )..where((s) => s.key.equals(marker))).getSingleOrNull() !=
+        null)
+      return;
+    final accounts = await _db.select(_db.accounts).get();
+    final now = DateTime.now().toUtc();
+    const legacy = {
+      defaultFnoAccountId: ('F&O Main', 'fno', 300000),
+      defaultEquityAccountId: ('Equity Swing', 'equity', 500000),
+      defaultPaperAccountId: ('Paper Trading', 'mixed', 100000),
+    };
+    await _db.transaction(() async {
+      if (accounts.any((a) => legacy[a.id]?.$2 == a.marketType)) {
+        for (final a in accounts) {
+          final sample = legacy[a.id];
+          if (sample == null ||
+              sample.$1 != a.name ||
+              sample.$2 != a.marketType ||
+              sample.$3 != a.startingBalance ||
+              a.createdAt != a.updatedAt ||
+              a.isArchived ||
+              a.deletedAt != null)
+            continue;
+          final tx =
+              await (_db.select(_db.accountTransactions)
+                    ..where((t) => t.accountId.equals(a.id))
+                    ..limit(1))
+                  .getSingleOrNull();
+          if (tx != null) continue;
+          final linked = await (_db.select(
+            _db.trades,
+          )..where((t) => t.accountId.equals(a.id))).get();
+          if (linked.any((t) => !_isDemo(t))) continue;
+          await (_db.update(
+            _db.accounts,
+          )..where((r) => r.id.equals(a.id))).write(
+            AccountsCompanion(
+              isArchived: const Value(true),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+        for (final market in TradeMarket.supported) {
+          if (accounts.any(
+            (a) =>
+                a.marketType == market.key || a.id == 'journal-${market.key}',
+          ))
+            continue;
+          await _db
+              .into(_db.accounts)
+              .insert(
+                AccountsCompanion.insert(
+                  id: 'journal-${market.key}',
+                  name: market.label,
+                  currency: const Value('USD'),
+                  marketType: Value(market.key),
+                  createdAt: now,
+                  updatedAt: now,
+                ),
+              );
+        }
+      }
+      await _db
+          .into(_db.settings)
+          .insertOnConflictUpdate(
+            SettingsCompanion.insert(key: marker, value: '1', updatedAt: now),
+          );
+    });
+  }
+
+  bool _isDemo(Trade t) =>
+      t.rationale?.startsWith('Demo ') == true &&
+      DemoSeedData.trades.any(
+        (d) =>
+            d.id == t.id &&
+            d.symbol == t.symbol &&
+            d.entryPrice == t.entryPrice &&
+            d.exitPrice == t.exitPrice &&
+            d.quantity == t.quantity,
+      );
+
   @override
   Future<List<AccountItem>> loadAccounts() async {
     final rows =
@@ -221,183 +311,209 @@ class DriftTradeRepository implements TradeRepository {
 
   @override
   Stream<List<TradeRecord>> watchTrades({String? accountId}) {
-    final query = _db.select(_db.trades)
-      ..where((t) {
-        final notDeleted = t.deletedAt.isNull();
-        if (accountId == null) return notDeleted;
-        return notDeleted & t.accountId.equals(accountId);
-      })
-      ..orderBy([(t) => OrderingTerm.desc(t.entryAt)]);
-
-    return query.watch().asyncMap((rows) async {
-      if (rows.isEmpty) return const <TradeRecord>[];
-
-      final ids = rows.map((r) => r.id).toList();
-      final execRows =
-          await (_db.select(_db.tradeExecutions)
-                ..where((e) => e.tradeId.isIn(ids) & e.deletedAt.isNull())
-                ..orderBy([(e) => OrderingTerm.asc(e.executedAt)]))
-              .get();
-      final attachRows =
-          await (_db.select(_db.attachments)
-                ..where((a) => a.tradeId.isIn(ids) & a.deletedAt.isNull())
-                ..orderBy([(a) => OrderingTerm.asc(a.createdAt)]))
-              .get();
-      final tagLinkRows = await (_db.select(
-        _db.tradeTags,
-      )..where((tt) => tt.tradeId.isIn(ids))).get();
-      final activeTagRows =
-          await (_db.select(_db.tags)
-                ..where((t) => t.deletedAt.isNull())
-                ..orderBy([(t) => OrderingTerm.asc(t.name)]))
-              .get();
-
-      final tagById = <String, TagModel>{
-        for (final t in activeTagRows)
-          t.id: TagModel(
-            id: t.id,
-            name: t.name,
-            colorHex: t.colorHex ?? '#3B82F6',
-          ),
+    final cache = <String, (int, TradeRecord)>{};
+    final query = _db.selectOnly(_db.trades)
+      ..addColumns([_db.trades.id, _db.trades.revision])
+      ..where(_db.trades.deletedAt.isNull())
+      ..orderBy([OrderingTerm.desc(_db.trades.entryAt)]);
+    if (accountId != null) query.where(_db.trades.accountId.equals(accountId));
+    return query.watch().asyncMap((keys) async {
+      final versions = {
+        for (final key in keys)
+          key.read(_db.trades.id)!: key.read(_db.trades.revision)!,
       };
-      final tagsByTrade = <String, List<TagModel>>{};
-      for (final link in tagLinkRows) {
-        final tag = tagById[link.tagId];
-        if (tag != null) {
-          tagsByTrade.putIfAbsent(link.tradeId, () => []).add(tag);
-        }
-      }
-
-      final mistakeLinkRows = await (_db.select(
-        _db.tradeMistakes,
-      )..where((tm) => tm.tradeId.isIn(ids))).get();
-      final activeMistakeRows =
-          await (_db.select(_db.mistakes)
-                ..where((m) => m.deletedAt.isNull())
-                ..orderBy([(m) => OrderingTerm.asc(m.name)]))
-              .get();
-      final mistakeById = <String, Mistake>{
-        for (final m in activeMistakeRows) m.id: m,
-      };
-      final mistakesByTrade = <String, List<TradeMistakeLink>>{};
-      for (final link in mistakeLinkRows) {
-        final m = mistakeById[link.mistakeId];
-        if (m != null) {
-          mistakesByTrade
-              .putIfAbsent(link.tradeId, () => [])
-              .add(
-                TradeMistakeLink(
-                  mistakeId: m.id,
-                  name: m.name,
-                  colorHex: m.colorHex ?? '#EF4444',
-                  estimatedCost: link.estimatedCost,
-                ),
-              );
-        }
-      }
-
-      final checklistRows =
-          await (_db.select(_db.tradeChecklistItems)
-                ..where((ci) => ci.tradeId.isIn(ids))
-                ..orderBy([(ci) => OrderingTerm.asc(ci.sortOrder)]))
-              .get();
-      final checklistByTrade = <String, List<TradeChecklistItemModel>>{};
-      for (final ci in checklistRows) {
-        checklistByTrade
-            .putIfAbsent(ci.tradeId, () => [])
-            .add(
-              TradeChecklistItemModel(
-                id: ci.id,
-                tradeId: ci.tradeId,
-                label: ci.label,
-                isChecked: ci.isChecked,
-                sortOrder: ci.sortOrder,
-              ),
-            );
-      }
-
-      final execByTrade = <String, List<TradeExecutionModel>>{};
-      for (final e in execRows) {
-        execByTrade
-            .putIfAbsent(e.tradeId, () => [])
-            .add(
-              TradeExecutionModel(
-                id: e.id,
-                tradeId: e.tradeId,
-                legType: ExecutionLegType.fromKey(e.legType),
-                price: e.price,
-                quantity: e.quantity,
-                charges: e.charges,
-                executedAt: e.executedAt,
-                note: e.note,
-              ),
-            );
-      }
-
-      final attachByTrade = <String, List<TradeAttachmentModel>>{};
-      for (final a in attachRows) {
-        attachByTrade
-            .putIfAbsent(a.tradeId, () => [])
-            .add(
-              TradeAttachmentModel(
-                id: a.id,
-                tradeId: a.tradeId,
-                kind: AttachmentKind.fromKey(a.kind),
-                filePath: a.filePath,
-                caption: a.caption,
-                createdAt: a.createdAt,
-              ),
-            );
-      }
-
-      return rows
-          .map(
-            (r) => TradeRecord(
-              id: r.id,
-              accountId: r.accountId,
-              symbol: r.symbol,
-              market: TradeMarket.fromKey(r.market),
-              direction: r.direction == 'short'
-                  ? TradeDirection.short
-                  : TradeDirection.long,
-              status: TradeStatus.fromKey(r.status),
-              entryPrice: r.entryPrice,
-              exitPrice: r.exitPrice,
-              quantity: r.quantity,
-              lotSize: r.lotSize,
-              stopLoss: r.stopLoss,
-              takeProfit: r.takeProfit,
-              entryAt: r.entryAt,
-              exitAt: r.exitAt,
-              brokerage: r.brokerage,
-              stt: r.stt,
-              gst: r.gst,
-              otherCharges: r.otherCharges,
-              slippage: r.slippage,
-              rationale: r.rationale,
-              notes: r.notes,
-              setup: r.sector,
-              executions: execByTrade[r.id] ?? const [],
-              attachments: attachByTrade[r.id] ?? const [],
-              tags: tagsByTrade[r.id] ?? const [],
-              playbookId: r.playbookId,
-              preMood: r.preMood,
-              postMood: r.postMood,
-              disciplineScore: r.disciplineScore,
-              mistakes: mistakesByTrade[r.id] ?? const [],
-              checklistItems: checklistByTrade[r.id] ?? const [],
-              createdAt: r.createdAt,
-              updatedAt: r.updatedAt,
-            ),
-          )
+      cache.removeWhere((id, _) => !versions.containsKey(id));
+      final dirty = versions.keys
+          .where((id) => cache[id]?.$1 != versions[id])
           .toList();
+      for (var i = 0; i < dirty.length; i += 500) {
+        final ids = dirty.skip(i).take(500).toList();
+        final rows = await (_db.select(
+          _db.trades,
+        )..where((t) => t.id.isIn(ids))).get();
+        final hydrated = await _hydrate(rows);
+        for (final trade in hydrated) {
+          cache[trade.id] = (versions[trade.id]!, trade);
+        }
+      }
+      return [
+        for (final id in versions.keys)
+          if (cache.containsKey(id)) cache[id]!.$2,
+      ];
     });
   }
 
+  Future<List<TradeRecord>> _hydrate(List<Trade> rows) async {
+    final ids = rows.map((r) => r.id).toList();
+    final execRows =
+        await (_db.select(_db.tradeExecutions)
+              ..where((e) => e.tradeId.isIn(ids) & e.deletedAt.isNull())
+              ..orderBy([(e) => OrderingTerm.asc(e.executedAt)]))
+            .get();
+    final attachRows =
+        await (_db.select(_db.attachments)
+              ..where((a) => a.tradeId.isIn(ids) & a.deletedAt.isNull())
+              ..orderBy([(a) => OrderingTerm.asc(a.createdAt)]))
+            .get();
+    final tagLinkRows = await (_db.select(
+      _db.tradeTags,
+    )..where((tt) => tt.tradeId.isIn(ids))).get();
+    final activeTagRows =
+        await (_db.select(_db.tags)
+              ..where((t) => t.deletedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.asc(t.name)]))
+            .get();
+
+    final tagById = <String, TagModel>{
+      for (final t in activeTagRows)
+        t.id: TagModel(
+          id: t.id,
+          name: t.name,
+          colorHex: t.colorHex ?? '#3B82F6',
+        ),
+    };
+    final tagsByTrade = <String, List<TagModel>>{};
+    for (final link in tagLinkRows) {
+      final tag = tagById[link.tagId];
+      if (tag != null) {
+        tagsByTrade.putIfAbsent(link.tradeId, () => []).add(tag);
+      }
+    }
+
+    final mistakeLinkRows = await (_db.select(
+      _db.tradeMistakes,
+    )..where((tm) => tm.tradeId.isIn(ids))).get();
+    final activeMistakeRows =
+        await (_db.select(_db.mistakes)
+              ..where((m) => m.deletedAt.isNull())
+              ..orderBy([(m) => OrderingTerm.asc(m.name)]))
+            .get();
+    final mistakeById = <String, Mistake>{
+      for (final m in activeMistakeRows) m.id: m,
+    };
+    final mistakesByTrade = <String, List<TradeMistakeLink>>{};
+    for (final link in mistakeLinkRows) {
+      final m = mistakeById[link.mistakeId];
+      if (m != null) {
+        mistakesByTrade
+            .putIfAbsent(link.tradeId, () => [])
+            .add(
+              TradeMistakeLink(
+                mistakeId: m.id,
+                name: m.name,
+                colorHex: m.colorHex ?? '#EF4444',
+                estimatedCost: link.estimatedCost,
+              ),
+            );
+      }
+    }
+
+    final checklistRows =
+        await (_db.select(_db.tradeChecklistItems)
+              ..where((ci) => ci.tradeId.isIn(ids))
+              ..orderBy([(ci) => OrderingTerm.asc(ci.sortOrder)]))
+            .get();
+    final checklistByTrade = <String, List<TradeChecklistItemModel>>{};
+    for (final ci in checklistRows) {
+      checklistByTrade
+          .putIfAbsent(ci.tradeId, () => [])
+          .add(
+            TradeChecklistItemModel(
+              id: ci.id,
+              tradeId: ci.tradeId,
+              label: ci.label,
+              isChecked: ci.isChecked,
+              sortOrder: ci.sortOrder,
+            ),
+          );
+    }
+
+    final execByTrade = <String, List<TradeExecutionModel>>{};
+    for (final e in execRows) {
+      execByTrade
+          .putIfAbsent(e.tradeId, () => [])
+          .add(
+            TradeExecutionModel(
+              id: e.id,
+              tradeId: e.tradeId,
+              legType: ExecutionLegType.fromKey(e.legType),
+              price: e.price,
+              quantity: e.quantity,
+              charges: e.charges,
+              executedAt: e.executedAt,
+              note: e.note,
+            ),
+          );
+    }
+
+    final attachByTrade = <String, List<TradeAttachmentModel>>{};
+    for (final a in attachRows) {
+      attachByTrade
+          .putIfAbsent(a.tradeId, () => [])
+          .add(
+            TradeAttachmentModel(
+              id: a.id,
+              tradeId: a.tradeId,
+              kind: AttachmentKind.fromKey(a.kind),
+              filePath: a.filePath,
+              caption: a.caption,
+              createdAt: a.createdAt,
+            ),
+          );
+    }
+
+    return rows
+        .where((r) => !_isDemo(r))
+        .map(
+          (r) => TradeRecord(
+            id: r.id,
+            accountId: r.accountId,
+            symbol: r.symbol,
+            market: TradeMarket.fromKey(r.market),
+            direction: r.direction == 'short'
+                ? TradeDirection.short
+                : TradeDirection.long,
+            status: TradeStatus.fromKey(r.status),
+            entryPrice: r.entryPrice,
+            exitPrice: r.exitPrice,
+            quantity: r.quantity,
+            lotSize: r.lotSize,
+            quoteRate: r.quoteRate,
+            stopLoss: r.stopLoss,
+            takeProfit: r.takeProfit,
+            entryAt: r.entryAt,
+            exitAt: r.exitAt,
+            brokerage: r.brokerage,
+            stt: r.stt,
+            gst: r.gst,
+            otherCharges: r.otherCharges,
+            slippage: r.slippage,
+            rationale: r.rationale,
+            notes: r.notes,
+            setup: r.sector,
+            executions: execByTrade[r.id] ?? const [],
+            attachments: attachByTrade[r.id] ?? const [],
+            tags: tagsByTrade[r.id] ?? const [],
+            playbookId: r.playbookId,
+            preMood: r.preMood,
+            postMood: r.postMood,
+            disciplineScore: r.disciplineScore,
+            mistakes: mistakesByTrade[r.id] ?? const [],
+            checklistItems: checklistByTrade[r.id] ?? const [],
+            createdAt: r.createdAt,
+            updatedAt: r.updatedAt,
+          ),
+        )
+        .toList();
+  }
+
   @override
-  Future<void> saveTrade(TradeRecord trade) async {
+  Future<void> saveTrade(TradeRecord trade) => saveAll([trade]);
+
+  @override
+  Future<void> saveAll(List<TradeRecord> trades) => _db.transaction(() async {
     final now = DateTime.now().toUtc();
-    await _db.transaction(() async {
+    for (final trade in trades) {
       await _db
           .into(_db.trades)
           .insertOnConflictUpdate(
@@ -415,6 +531,7 @@ class DriftTradeRepository implements TradeRepository {
               exitPrice: Value(trade.avgExitPrice),
               quantity: trade.totalEntryQty,
               lotSize: Value(trade.lotSize),
+              quoteRate: Value(trade.quoteRate),
               stopLoss: Value(trade.stopLoss),
               takeProfit: Value(trade.takeProfit),
               entryAt: trade.entryAt.toUtc(),
@@ -543,8 +660,8 @@ class DriftTradeRepository implements TradeRepository {
           );
         });
       }
-    });
-  }
+    }
+  });
 
   @override
   Future<void> softDeleteTrade(String tradeId) async {

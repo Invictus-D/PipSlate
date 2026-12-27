@@ -4,6 +4,7 @@ import '../../../core/database/review_repository.dart';
 import '../../analytics/application/analytics_controller.dart';
 import '../../trades/application/trades_controller.dart';
 import '../../trades/domain/trade_models.dart';
+import '../../risk/application/risk_controller.dart';
 import '../domain/calendar_models.dart';
 
 final reviewRepositoryProvider = Provider<ReviewRepository>((ref) {
@@ -42,9 +43,19 @@ final calendarMonthProvider = NotifierProvider<CalendarMonthNotifier, DateTime>(
 /// Active account-scoped trades for the Calendar tab.
 final calendarScopedTradesProvider = Provider<List<TradeRecord>>((ref) {
   final allTrades = ref.watch(allTradesStreamProvider).value ?? const [];
-  final accountId = ref.watch(dashboardFilterProvider).accountId;
-  if (accountId == null) return allTrades;
-  return allTrades.where((t) => t.accountId == accountId).toList();
+  final accountId = ref.watch(reportingAccountProvider);
+  final active =
+      ref.watch(accountsStreamProvider).value?.map((a) => a.id).toSet() ??
+      <String>{};
+  ref.watch(journalDayProvider);
+  return allTrades
+      .where(
+        (t) => accountId == null
+            ? active.contains(t.accountId)
+            : t.accountId == accountId,
+      )
+      .expand((t) => t.byExitDay)
+      .toList();
 });
 
 final monthCalendarSummaryProvider = Provider<MonthCalendarSummary>((ref) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -7,6 +8,15 @@ import '../../../core/services/screenshot_storage_service.dart';
 import '../../../core/utils/trade_math.dart';
 import '../domain/trade_filters.dart';
 import '../domain/trade_models.dart';
+
+// Recompute date-sensitive views even if the journal is idle across midnight.
+final journalDayProvider = Provider<DateTime>((ref) {
+  final now = DateTime.now();
+  final next = DateTime(now.year, now.month, now.day + 1);
+  final timer = Timer(next.difference(now), () => ref.invalidateSelf());
+  ref.onDispose(timer.cancel);
+  return now;
+});
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -232,6 +242,16 @@ class TradesActions {
     String? note,
   }) async {
     final now = DateTime.now();
+    if (!price.isFinite ||
+        !quantity.isFinite ||
+        !charges.isFinite ||
+        price <= 0 ||
+        quantity <= 0 ||
+        charges < 0 ||
+        quantity > trade.remainingQty + trade.totalEntryQty * 1e-12 ||
+        executedAt.isBefore(trade.entryAt)) {
+      throw ArgumentError('Invalid exit price, quantity, time or fee.');
+    }
     final legs = [...trade.executions];
 
     if (legs.where((l) => l.legType == ExecutionLegType.entry).isEmpty) {

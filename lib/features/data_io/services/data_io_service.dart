@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -33,6 +34,10 @@ class DataIoService {
     required Uint8List bytes,
     required String fileName,
   }) async {
+    return Isolate.run(() => _decodeRows(bytes, fileName));
+  }
+
+  static List<List<String>> _decodeRows(Uint8List bytes, String fileName) {
     final ext = p.extension(fileName).toLowerCase();
     if (ext == '.xlsx' || ext == '.xls') {
       final workbook = Excel.decodeBytes(bytes);
@@ -51,7 +56,7 @@ class DataIoService {
     return CsvCodecSimple.parse(text);
   }
 
-  String _cellToString(CellValue? value) {
+  static String _cellToString(CellValue? value) {
     if (value == null) return '';
     if (value is TextCellValue) return value.value.toString();
     if (value is IntCellValue) return value.value.toString();
@@ -143,7 +148,7 @@ class DataIoService {
     );
   }
 
-  /// Pure builder for PDF bytes (uses ASCII `INR ` so standard Helvetica never shows missing glyphs).
+  /// Pure builder for PDF bytes (uses ASCII amounts so standard Helvetica never shows missing glyphs).
   Future<Uint8List> buildPerformancePdfBytes({
     required List<TradeRecord> trades,
     required String scopeLabel,
@@ -175,20 +180,24 @@ class DataIoService {
     for (final t in closed) {
       run += t.netPnl;
       equity.add(run);
-      final dt = t.exitAt ?? t.entryAt;
-      final ym = '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
-      monthlyPnl[ym] = (monthlyPnl[ym] ?? 0) + t.netPnl;
-      monthlyCounts[ym] = (monthlyCounts[ym] ?? 0) + 1;
+      final seenMonths = <String>{};
+      for (final slice in t.byExitDay) {
+        final dt = slice.exitAt ?? slice.entryAt;
+        final ym = '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+        monthlyPnl[ym] = (monthlyPnl[ym] ?? 0) + slice.netPnl;
+        if (seenMonths.add(ym))
+          monthlyCounts[ym] = (monthlyCounts[ym] ?? 0) + 1;
+      }
     }
 
-    String fmtInr(double v, {bool sign = false}) {
-      final absStr = v.abs().toStringAsFixed(0);
+    String fmtAmount(double v, {bool sign = false}) {
+      final absStr = v.abs().toStringAsFixed(2);
       final prefix = v == 0
           ? ''
           : v < 0
           ? '-'
           : (sign ? '+' : '');
-      return '${prefix}INR $absStr';
+      return '${prefix}$absStr';
     }
 
     final doc = pw.Document();
@@ -252,17 +261,17 @@ class DataIoService {
             children: [
               _pdfKpi(
                 'Net P&L',
-                fmtInr(metrics.netPnl, sign: true),
+                fmtAmount(metrics.netPnl, sign: true),
                 metrics.netPnl >= 0 ? PdfColors.green800 : PdfColors.red800,
               ),
               _pdfKpi(
                 'Gross P&L',
-                fmtInr(metrics.grossPnl, sign: true),
+                fmtAmount(metrics.grossPnl, sign: true),
                 PdfColors.blueGrey900,
               ),
               _pdfKpi(
                 'Total Charges',
-                fmtInr(-metrics.totalCharges),
+                fmtAmount(-metrics.totalCharges),
                 PdfColors.blueGrey800,
               ),
               _pdfKpi(
@@ -279,7 +288,7 @@ class DataIoService {
               ),
               _pdfKpi(
                 'Expectancy',
-                fmtInr(metrics.expectancy, sign: true),
+                fmtAmount(metrics.expectancy, sign: true),
                 metrics.expectancy >= 0 ? PdfColors.green800 : PdfColors.red800,
               ),
               _pdfKpi(
@@ -291,9 +300,7 @@ class DataIoService {
               ),
               _pdfKpi(
                 'Max Drawdown',
-                metrics.maxDrawdown > 0
-                    ? fmtInr(-metrics.maxDrawdown)
-                    : 'INR 0',
+                metrics.maxDrawdown > 0 ? fmtAmount(-metrics.maxDrawdown) : '0',
                 metrics.maxDrawdown > 0
                     ? PdfColors.red800
                     : PdfColors.blueGrey800,
@@ -384,7 +391,7 @@ class DataIoService {
                   [
                     m,
                     monthlyCounts[m].toString(),
-                    fmtInr(monthlyPnl[m] ?? 0, sign: true),
+                    fmtAmount(monthlyPnl[m] ?? 0, sign: true),
                   ],
               ],
             ),
@@ -440,7 +447,7 @@ class DataIoService {
                       ? 'Open'
                       : t.avgExitPrice!.toStringAsFixed(2),
                   t.totalCharges.toStringAsFixed(0),
-                  fmtInr(t.netPnl, sign: true),
+                  fmtAmount(t.netPnl, sign: true),
                   t.rMultiple == null
                       ? '-'
                       : '${t.rMultiple! >= 0 ? '+' : ''}${t.rMultiple!.toStringAsFixed(1)}R',
@@ -485,7 +492,7 @@ class DataIoService {
 
   /// Creates and shares a full backup (`.zip` with `backup.json` + screenshots, or plain `.json`).
   Future<void> exportAndShareBackup({required bool includeScreenshots}) async {
-    final payload = await _buildBackupEnvelope();
+    final payload = await snapshot();
     final jsonStr = ExportEngine.encodeBackup(payload);
     final dir = await getTemporaryDirectory();
     final stamp = _fileStamp(DateTime.now());
@@ -525,7 +532,7 @@ class DataIoService {
       await addImageIfExists(e.filePath);
     }
 
-    final zipBytes = ZipEncoder().encode(archive);
+    final zipBytes = await Isolate.run(() => ZipEncoder().encode(archive));
     final file = File(p.join(dir.path, 'trading_journal_backup_$stamp.zip'));
     await file.writeAsBytes(zipBytes);
     await SharePlus.instance.share(
@@ -540,20 +547,18 @@ class DataIoService {
   Future<RestoreSummary> restoreFromBackupBytes({
     required Uint8List bytes,
     required String fileName,
+    bool syncMerge = false,
   }) async {
     String rawJson;
     final restoredFiles = <String, String>{};
+    final pendingImages = <String, List<int>>{};
 
     final ext = p.extension(fileName).toLowerCase();
     if (ext == '.zip') {
-      final archive = ZipDecoder().decodeBytes(bytes, verify: true);
+      final archive = await Isolate.run(
+        () => ZipDecoder().decodeBytes(bytes, verify: true),
+      );
       ArchiveFile? backupEntry;
-      final docsDir = await getApplicationDocumentsDirectory();
-      final shotDir = Directory(p.join(docsDir.path, 'screenshots'));
-      if (!shotDir.existsSync()) {
-        await shotDir.create(recursive: true);
-      }
-
       for (final file in archive) {
         if (!file.isFile) continue;
         final normalized = file.name.replaceAll('\\', '/');
@@ -565,10 +570,7 @@ class DataIoService {
         if (normalized.startsWith('screenshots/')) {
           final safeBase = p.basename(normalized);
           if (safeBase.isEmpty || safeBase == '.' || safeBase == '..') continue;
-          final targetPath = p.join(shotDir.path, safeBase);
-          final content = file.content as List<int>;
-          await File(targetPath).writeAsBytes(content);
-          restoredFiles[safeBase] = targetPath;
+          pendingImages[safeBase] = file.content as List<int>;
         }
       }
 
@@ -584,467 +586,522 @@ class DataIoService {
     }
 
     final envelope = ExportEngine.decodeAndValidateBackup(rawJson);
-    final d = envelope.data;
+    Directory? staged;
+    try {
+      if (pendingImages.isNotEmpty) {
+        final docs = await getApplicationDocumentsDirectory();
+        final folder = await Directory(
+          p.join(docs.path, 'screenshots'),
+        ).create(recursive: true);
+        staged = await folder.createTemp('restore_');
+        for (final item in pendingImages.entries) {
+          final dest = p.join(staged.path, item.key);
+          await File(dest).writeAsBytes(item.value);
+          restoredFiles[item.key] = dest;
+        }
+      }
+      final d = envelope.data;
 
-    var accountsAdded = 0;
-    var tradesAdded = 0;
-    var tradesSkipped = 0;
-    var tagsAdded = 0;
-    var mistakesAdded = 0;
-    var playbooksAdded = 0;
-    var reviewsAdded = 0;
+      var accountsAdded = 0;
+      var tradesAdded = 0;
+      var tradesSkipped = 0;
+      var tagsAdded = 0;
+      var mistakesAdded = 0;
+      var playbooksAdded = 0;
+      var reviewsAdded = 0;
 
-    List<Map<String, dynamic>> listOf(String key) {
-      final raw = d[key];
-      if (raw is! List) return const [];
-      return raw.whereType<Map<String, dynamic>>().toList();
+      List<Map<String, dynamic>> listOf(String key) {
+        final raw = d[key];
+        if (raw is! List) return const [];
+        return raw.whereType<Map<String, dynamic>>().toList();
+      }
+
+      DateTime? parseOptDt(Object? v) =>
+          v == null ? null : DateTime.tryParse(v.toString())?.toUtc();
+      DateTime parseDt(Object? v) => parseOptDt(v) ?? DateTime.now().toUtc();
+      double parseD(Object? v, [double fallback = 0]) => v is num
+          ? v.toDouble()
+          : (double.tryParse(v?.toString() ?? '') ?? fallback);
+      double? parseOptD(Object? v) => v == null
+          ? null
+          : (v is num ? v.toDouble() : double.tryParse(v.toString()));
+      int? parseOptI(Object? v) => v == null
+          ? null
+          : (v is num ? v.toInt() : int.tryParse(v.toString()));
+
+      await _db.transaction(() async {
+        // Accounts.
+        final existingAccIds = (await _db.select(_db.accounts).get())
+            .map((e) => e.id)
+            .toSet();
+        for (final row in listOf('accounts')) {
+          final id = row['id']?.toString();
+          final name = row['name']?.toString();
+          if (id == null || name == null) continue;
+          if (existingAccIds.add(id)) accountsAdded++;
+          await _db
+              .into(_db.accounts)
+              .insertOnConflictUpdate(
+                AccountsCompanion.insert(
+                  id: id,
+                  name: name,
+                  broker: Value(row['broker']?.toString()),
+                  marketType: Value(row['marketType']?.toString() ?? 'mixed'),
+                  currency: Value(row['currency']?.toString() ?? 'INR'),
+                  startingBalance: Value(parseD(row['startingBalance'])),
+                  dailyLossLimit: Value(parseOptD(row['dailyLossLimit'])),
+                  dailyLossLimitPct: Value(parseOptD(row['dailyLossLimitPct'])),
+                  maxTradesPerDay: Value(parseOptI(row['maxTradesPerDay'])),
+                  defaultRiskPct: Value(parseD(row['defaultRiskPct'], 1.0)),
+                  isArchived: Value(row['isArchived'] == true),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        // Account Transactions.
+        for (final row in listOf('accountTransactions')) {
+          final id = row['id']?.toString();
+          final accId = row['accountId']?.toString();
+          if (id == null || accId == null) continue;
+          await _db
+              .into(_db.accountTransactions)
+              .insertOnConflictUpdate(
+                AccountTransactionsCompanion.insert(
+                  id: id,
+                  accountId: accId,
+                  type: row['type']?.toString() ?? 'deposit',
+                  amount: parseD(row['amount']),
+                  note: Value(row['note']?.toString()),
+                  occurredAt: parseDt(row['occurredAt']),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        // Tags (remap ID if same name already exists locally).
+        final tagIdMap = <String, String>{};
+        final localTags = await _db.select(_db.tags).get();
+        final localTagByName = {
+          for (final t in localTags) t.name.toLowerCase(): t.id,
+        };
+        for (final row in listOf('tags')) {
+          final id = row['id']?.toString();
+          final name = row['name']?.toString();
+          if (id == null || name == null) continue;
+          final existingByName = localTagByName[name.toLowerCase()];
+          if (existingByName != null && existingByName != id) {
+            tagIdMap[id] = existingByName;
+            continue;
+          }
+          tagIdMap[id] = id;
+          if (!localTags.any((t) => t.id == id)) tagsAdded++;
+          await _db
+              .into(_db.tags)
+              .insertOnConflictUpdate(
+                TagsCompanion.insert(
+                  id: id,
+                  name: name,
+                  colorHex: Value(row['colorHex']?.toString()),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        // Mistakes (remap ID if same name already exists locally).
+        final mistakeIdMap = <String, String>{};
+        final localMistakes = await _db.select(_db.mistakes).get();
+        final localMistakeByName = {
+          for (final m in localMistakes) m.name.toLowerCase(): m.id,
+        };
+        for (final row in listOf('mistakes')) {
+          final id = row['id']?.toString();
+          final name = row['name']?.toString();
+          if (id == null || name == null) continue;
+          final existingByName = localMistakeByName[name.toLowerCase()];
+          if (existingByName != null && existingByName != id) {
+            mistakeIdMap[id] = existingByName;
+            continue;
+          }
+          mistakeIdMap[id] = id;
+          if (!localMistakes.any((m) => m.id == id)) mistakesAdded++;
+          await _db
+              .into(_db.mistakes)
+              .insertOnConflictUpdate(
+                MistakesCompanion.insert(
+                  id: id,
+                  name: name,
+                  description: Value(row['description']?.toString()),
+                  colorHex: Value(row['colorHex']?.toString()),
+                  isDefault: Value(row['isDefault'] == true),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        // Playbooks & examples.
+        final existingPbIds = (await _db.select(_db.playbooks).get())
+            .map((e) => e.id)
+            .toSet();
+        for (final row in listOf('playbooks')) {
+          final id = row['id']?.toString();
+          final name = row['name']?.toString();
+          if (id == null || name == null) continue;
+          if (existingPbIds.add(id)) playbooksAdded++;
+          await _db
+              .into(_db.playbooks)
+              .insertOnConflictUpdate(
+                PlaybooksCompanion.insert(
+                  id: id,
+                  name: name,
+                  description: Value(row['description']?.toString()),
+                  entryRules: Value(row['entryRules']?.toString()),
+                  exitRules: Value(row['exitRules']?.toString()),
+                  idealConditions: Value(row['idealConditions']?.toString()),
+                  colorHex: Value(row['colorHex']?.toString()),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+        for (final row in listOf('playbookExamples')) {
+          final id = row['id']?.toString();
+          final pbId = row['playbookId']?.toString();
+          final rawPath = row['filePath']?.toString() ?? '';
+          if (id == null || pbId == null) continue;
+          final mappedPath = restoredFiles[p.basename(rawPath)] ?? rawPath;
+          await _db
+              .into(_db.playbookExamples)
+              .insertOnConflictUpdate(
+                PlaybookExamplesCompanion.insert(
+                  id: id,
+                  playbookId: pbId,
+                  filePath: mappedPath,
+                  caption: Value(row['caption']?.toString()),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        // Checklist templates & items.
+        if (syncMerge) {
+          for (final row in listOf('checklistTemplates')) {
+            await (_db.delete(
+              _db.checklistTemplateItems,
+            )..where((i) => i.templateId.equals(row['id'].toString()))).go();
+          }
+        }
+        for (final row in listOf('checklistTemplates')) {
+          final id = row['id']?.toString();
+          final name = row['name']?.toString();
+          if (id == null || name == null) continue;
+          await _db
+              .into(_db.checklistTemplates)
+              .insertOnConflictUpdate(
+                ChecklistTemplatesCompanion.insert(
+                  id: id,
+                  name: name,
+                  playbookId: Value(row['playbookId']?.toString()),
+                  isDefault: Value(row['isDefault'] == true),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+        for (final row in listOf('checklistTemplateItems')) {
+          final id = row['id']?.toString();
+          final tplId = row['templateId']?.toString();
+          final label = row['label']?.toString();
+          if (id == null || tplId == null || label == null) continue;
+          await _db
+              .into(_db.checklistTemplateItems)
+              .insertOnConflictUpdate(
+                ChecklistTemplateItemsCompanion.insert(
+                  id: id,
+                  templateId: tplId,
+                  label: label,
+                  sortOrder: Value(parseOptI(row['sortOrder']) ?? 0),
+                  isRequired: Value(row['isRequired'] == true),
+                ),
+              );
+        }
+
+        // Trades (safe merge: skip existing trade IDs).
+        final existingTradeIds = (await _db.select(_db.trades).get())
+            .map((e) => e.id)
+            .toSet();
+        final skippedTradeIds = <String>{};
+        for (final row in listOf('trades')) {
+          final id = row['id']?.toString();
+          final accId = row['accountId']?.toString();
+          final sym = row['symbol']?.toString();
+          if (id == null || accId == null || sym == null) continue;
+          if (syncMerge && existingTradeIds.contains(id)) {
+            final current = await (_db.select(
+              _db.trades,
+            )..where((t) => t.id.equals(id))).getSingle();
+            if (!parseDt(row['updatedAt']).isAfter(current.updatedAt)) {
+              skippedTradeIds.add(id);
+              tradesSkipped++;
+              continue;
+            }
+            await (_db.delete(
+              _db.tradeExecutions,
+            )..where((r) => r.tradeId.equals(id))).go();
+            await (_db.delete(
+              _db.attachments,
+            )..where((r) => r.tradeId.equals(id))).go();
+            await (_db.delete(
+              _db.tradeTags,
+            )..where((r) => r.tradeId.equals(id))).go();
+            await (_db.delete(
+              _db.tradeMistakes,
+            )..where((r) => r.tradeId.equals(id))).go();
+            await (_db.delete(
+              _db.tradeChecklistItems,
+            )..where((r) => r.tradeId.equals(id))).go();
+          } else if (existingTradeIds.contains(id)) {
+            tradesSkipped++;
+            skippedTradeIds.add(id);
+            continue;
+          }
+          existingTradeIds.add(id);
+          tradesAdded++;
+          await _db
+              .into(_db.trades)
+              .insertOnConflictUpdate(
+                TradesCompanion.insert(
+                  id: id,
+                  accountId: accId,
+                  playbookId: Value(row['playbookId']?.toString()),
+                  symbol: sym,
+                  market: row['market']?.toString() ?? 'equity',
+                  sector: Value(row['sector']?.toString()),
+                  direction: row['direction']?.toString() ?? 'long',
+                  status: Value(row['status']?.toString() ?? 'closed'),
+                  entryPrice: parseD(row['entryPrice']),
+                  exitPrice: Value(parseOptD(row['exitPrice'])),
+                  quantity: parseD(row['quantity']),
+                  lotSize: Value(parseOptD(row['lotSize'])),
+                  quoteRate: Value(parseD(row['quoteRate'], 1)),
+                  stopLoss: Value(parseOptD(row['stopLoss'])),
+                  takeProfit: Value(parseOptD(row['takeProfit'])),
+                  entryAt: parseDt(row['entryAt']),
+                  exitAt: Value(parseOptDt(row['exitAt'])),
+                  brokerage: Value(parseD(row['brokerage'])),
+                  stt: Value(parseD(row['stt'])),
+                  gst: Value(parseD(row['gst'])),
+                  otherCharges: Value(parseD(row['otherCharges'])),
+                  slippage: Value(parseD(row['slippage'])),
+                  grossPnl: Value(parseD(row['grossPnl'])),
+                  netPnl: Value(parseD(row['netPnl'])),
+                  rMultiple: Value(parseOptD(row['rMultiple'])),
+                  preMood: Value(row['preMood']?.toString()),
+                  postMood: Value(row['postMood']?.toString()),
+                  disciplineScore: Value(parseOptI(row['disciplineScore'])),
+                  rationale: Value(row['rationale']?.toString()),
+                  notes: Value(row['notes']?.toString()),
+                  externalRef: Value(row['externalRef']?.toString()),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        for (final row in listOf('tradeExecutions')) {
+          final id = row['id']?.toString();
+          final tradeId = row['tradeId']?.toString();
+          if (id == null ||
+              tradeId == null ||
+              skippedTradeIds.contains(tradeId)) {
+            continue;
+          }
+          await _db
+              .into(_db.tradeExecutions)
+              .insertOnConflictUpdate(
+                TradeExecutionsCompanion.insert(
+                  id: id,
+                  tradeId: tradeId,
+                  legType: row['legType']?.toString() ?? 'entry',
+                  price: parseD(row['price']),
+                  quantity: parseD(row['quantity']),
+                  charges: Value(parseD(row['charges'])),
+                  executedAt: parseDt(row['executedAt']),
+                  note: Value(row['note']?.toString()),
+                  externalFillId: Value(row['externalFillId']?.toString()),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        for (final row in listOf('attachments')) {
+          final id = row['id']?.toString();
+          final tradeId = row['tradeId']?.toString();
+          final rawPath = row['filePath']?.toString() ?? '';
+          if (id == null ||
+              tradeId == null ||
+              skippedTradeIds.contains(tradeId)) {
+            continue;
+          }
+          final mappedPath = restoredFiles[p.basename(rawPath)] ?? rawPath;
+          await _db
+              .into(_db.attachments)
+              .insertOnConflictUpdate(
+                AttachmentsCompanion.insert(
+                  id: id,
+                  tradeId: tradeId,
+                  kind: Value(row['kind']?.toString() ?? 'entry_chart'),
+                  filePath: mappedPath,
+                  caption: Value(row['caption']?.toString()),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        for (final row in listOf('tradeTags')) {
+          final tradeId = row['tradeId']?.toString();
+          final origTagId = row['tagId']?.toString();
+          if (tradeId == null ||
+              origTagId == null ||
+              skippedTradeIds.contains(tradeId)) {
+            continue;
+          }
+          final mappedTag = tagIdMap[origTagId] ?? origTagId;
+          await _db
+              .into(_db.tradeTags)
+              .insert(
+                TradeTagsCompanion.insert(tradeId: tradeId, tagId: mappedTag),
+                mode: InsertMode.insertOrIgnore,
+              );
+        }
+
+        for (final row in listOf('tradeMistakes')) {
+          final tradeId = row['tradeId']?.toString();
+          final origMistakeId = row['mistakeId']?.toString();
+          if (tradeId == null ||
+              origMistakeId == null ||
+              skippedTradeIds.contains(tradeId)) {
+            continue;
+          }
+          final mappedMistake = mistakeIdMap[origMistakeId] ?? origMistakeId;
+          await _db
+              .into(_db.tradeMistakes)
+              .insert(
+                TradeMistakesCompanion.insert(
+                  tradeId: tradeId,
+                  mistakeId: mappedMistake,
+                  estimatedCost: Value(parseOptD(row['estimatedCost'])),
+                ),
+                mode: InsertMode.insertOrIgnore,
+              );
+        }
+
+        for (final row in listOf('tradeChecklistItems')) {
+          final id = row['id']?.toString();
+          final tradeId = row['tradeId']?.toString();
+          final label = row['label']?.toString();
+          if (id == null ||
+              tradeId == null ||
+              label == null ||
+              skippedTradeIds.contains(tradeId)) {
+            continue;
+          }
+          await _db
+              .into(_db.tradeChecklistItems)
+              .insertOnConflictUpdate(
+                TradeChecklistItemsCompanion.insert(
+                  id: id,
+                  tradeId: tradeId,
+                  label: label,
+                  isChecked: Value(row['isChecked'] == true),
+                  sortOrder: Value(parseOptI(row['sortOrder']) ?? 0),
+                ),
+              );
+        }
+
+        final existingReviewIds = (await _db.select(_db.dailyReviews).get())
+            .map((e) => e.id)
+            .toSet();
+        for (final row in listOf('dailyReviews')) {
+          final id = row['id']?.toString();
+          final reviewDate = row['reviewDate']?.toString();
+          if (id == null || reviewDate == null) continue;
+          if (existingReviewIds.add(id)) reviewsAdded++;
+          await _db
+              .into(_db.dailyReviews)
+              .insertOnConflictUpdate(
+                DailyReviewsCompanion.insert(
+                  id: id,
+                  accountId: Value(row['accountId']?.toString()),
+                  reviewType: Value(row['reviewType']?.toString() ?? 'daily'),
+                  reviewDate: reviewDate,
+                  marketCondition: Value(row['marketCondition']?.toString()),
+                  wentWell: Value(row['wentWell']?.toString()),
+                  mistakesSummary: Value(row['mistakesSummary']?.toString()),
+                  lessons: Value(row['lessons']?.toString()),
+                  nextFocus: Value(row['nextFocus']?.toString()),
+                  mood: Value(row['mood']?.toString()),
+                  disciplineScore: Value(parseOptI(row['disciplineScore'])),
+                  createdAt: parseDt(row['createdAt']),
+                  updatedAt: parseDt(row['updatedAt']),
+                  deletedAt: Value(parseOptDt(row['deletedAt'])),
+                ),
+              );
+        }
+
+        for (final row in listOf('settings')) {
+          final key = row['key']?.toString();
+          final value = row['value']?.toString();
+          if (key == null || value == null || key.startsWith('cloud_'))
+            continue;
+          await _db
+              .into(_db.settings)
+              .insertOnConflictUpdate(
+                SettingsCompanion.insert(
+                  key: key,
+                  value: value,
+                  updatedAt: parseDt(row['updatedAt']),
+                ),
+              );
+        }
+      });
+
+      return RestoreSummary(
+        schemaVersion: envelope.schemaVersion,
+        accountsAdded: accountsAdded,
+        tradesAdded: tradesAdded,
+        tradesSkipped: tradesSkipped,
+        tagsAdded: tagsAdded,
+        mistakesAdded: mistakesAdded,
+        playbooksAdded: playbooksAdded,
+        reviewsAdded: reviewsAdded,
+        screenshotsRestored: restoredFiles.length,
+      );
+    } catch (_) {
+      if (staged != null && await staged.exists())
+        await staged.delete(recursive: true);
+      rethrow;
     }
-
-    DateTime? parseOptDt(Object? v) =>
-        v == null ? null : DateTime.tryParse(v.toString())?.toUtc();
-    DateTime parseDt(Object? v) => parseOptDt(v) ?? DateTime.now().toUtc();
-    double parseD(Object? v, [double fallback = 0]) => v is num
-        ? v.toDouble()
-        : (double.tryParse(v?.toString() ?? '') ?? fallback);
-    double? parseOptD(Object? v) => v == null
-        ? null
-        : (v is num ? v.toDouble() : double.tryParse(v.toString()));
-    int? parseOptI(Object? v) =>
-        v == null ? null : (v is num ? v.toInt() : int.tryParse(v.toString()));
-
-    await _db.transaction(() async {
-      // Accounts.
-      final existingAccIds = (await _db.select(_db.accounts).get())
-          .map((e) => e.id)
-          .toSet();
-      for (final row in listOf('accounts')) {
-        final id = row['id']?.toString();
-        final name = row['name']?.toString();
-        if (id == null || name == null) continue;
-        if (existingAccIds.add(id)) accountsAdded++;
-        await _db
-            .into(_db.accounts)
-            .insertOnConflictUpdate(
-              AccountsCompanion.insert(
-                id: id,
-                name: name,
-                broker: Value(row['broker']?.toString()),
-                marketType: Value(row['marketType']?.toString() ?? 'mixed'),
-                currency: Value(row['currency']?.toString() ?? 'INR'),
-                startingBalance: Value(parseD(row['startingBalance'])),
-                dailyLossLimit: Value(parseOptD(row['dailyLossLimit'])),
-                dailyLossLimitPct: Value(parseOptD(row['dailyLossLimitPct'])),
-                maxTradesPerDay: Value(parseOptI(row['maxTradesPerDay'])),
-                defaultRiskPct: Value(parseD(row['defaultRiskPct'], 1.0)),
-                isArchived: Value(row['isArchived'] == true),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      // Account Transactions.
-      for (final row in listOf('accountTransactions')) {
-        final id = row['id']?.toString();
-        final accId = row['accountId']?.toString();
-        if (id == null || accId == null) continue;
-        await _db
-            .into(_db.accountTransactions)
-            .insertOnConflictUpdate(
-              AccountTransactionsCompanion.insert(
-                id: id,
-                accountId: accId,
-                type: row['type']?.toString() ?? 'deposit',
-                amount: parseD(row['amount']),
-                note: Value(row['note']?.toString()),
-                occurredAt: parseDt(row['occurredAt']),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      // Tags (remap ID if same name already exists locally).
-      final tagIdMap = <String, String>{};
-      final localTags = await _db.select(_db.tags).get();
-      final localTagByName = {
-        for (final t in localTags) t.name.toLowerCase(): t.id,
-      };
-      for (final row in listOf('tags')) {
-        final id = row['id']?.toString();
-        final name = row['name']?.toString();
-        if (id == null || name == null) continue;
-        final existingByName = localTagByName[name.toLowerCase()];
-        if (existingByName != null && existingByName != id) {
-          tagIdMap[id] = existingByName;
-          continue;
-        }
-        tagIdMap[id] = id;
-        if (!localTags.any((t) => t.id == id)) tagsAdded++;
-        await _db
-            .into(_db.tags)
-            .insertOnConflictUpdate(
-              TagsCompanion.insert(
-                id: id,
-                name: name,
-                colorHex: Value(row['colorHex']?.toString()),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      // Mistakes (remap ID if same name already exists locally).
-      final mistakeIdMap = <String, String>{};
-      final localMistakes = await _db.select(_db.mistakes).get();
-      final localMistakeByName = {
-        for (final m in localMistakes) m.name.toLowerCase(): m.id,
-      };
-      for (final row in listOf('mistakes')) {
-        final id = row['id']?.toString();
-        final name = row['name']?.toString();
-        if (id == null || name == null) continue;
-        final existingByName = localMistakeByName[name.toLowerCase()];
-        if (existingByName != null && existingByName != id) {
-          mistakeIdMap[id] = existingByName;
-          continue;
-        }
-        mistakeIdMap[id] = id;
-        if (!localMistakes.any((m) => m.id == id)) mistakesAdded++;
-        await _db
-            .into(_db.mistakes)
-            .insertOnConflictUpdate(
-              MistakesCompanion.insert(
-                id: id,
-                name: name,
-                description: Value(row['description']?.toString()),
-                colorHex: Value(row['colorHex']?.toString()),
-                isDefault: Value(row['isDefault'] == true),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      // Playbooks & examples.
-      final existingPbIds = (await _db.select(_db.playbooks).get())
-          .map((e) => e.id)
-          .toSet();
-      for (final row in listOf('playbooks')) {
-        final id = row['id']?.toString();
-        final name = row['name']?.toString();
-        if (id == null || name == null) continue;
-        if (existingPbIds.add(id)) playbooksAdded++;
-        await _db
-            .into(_db.playbooks)
-            .insertOnConflictUpdate(
-              PlaybooksCompanion.insert(
-                id: id,
-                name: name,
-                description: Value(row['description']?.toString()),
-                entryRules: Value(row['entryRules']?.toString()),
-                exitRules: Value(row['exitRules']?.toString()),
-                idealConditions: Value(row['idealConditions']?.toString()),
-                colorHex: Value(row['colorHex']?.toString()),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-      for (final row in listOf('playbookExamples')) {
-        final id = row['id']?.toString();
-        final pbId = row['playbookId']?.toString();
-        final rawPath = row['filePath']?.toString() ?? '';
-        if (id == null || pbId == null) continue;
-        final mappedPath = restoredFiles[p.basename(rawPath)] ?? rawPath;
-        await _db
-            .into(_db.playbookExamples)
-            .insertOnConflictUpdate(
-              PlaybookExamplesCompanion.insert(
-                id: id,
-                playbookId: pbId,
-                filePath: mappedPath,
-                caption: Value(row['caption']?.toString()),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      // Checklist templates & items.
-      for (final row in listOf('checklistTemplates')) {
-        final id = row['id']?.toString();
-        final name = row['name']?.toString();
-        if (id == null || name == null) continue;
-        await _db
-            .into(_db.checklistTemplates)
-            .insertOnConflictUpdate(
-              ChecklistTemplatesCompanion.insert(
-                id: id,
-                name: name,
-                playbookId: Value(row['playbookId']?.toString()),
-                isDefault: Value(row['isDefault'] == true),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-      for (final row in listOf('checklistTemplateItems')) {
-        final id = row['id']?.toString();
-        final tplId = row['templateId']?.toString();
-        final label = row['label']?.toString();
-        if (id == null || tplId == null || label == null) continue;
-        await _db
-            .into(_db.checklistTemplateItems)
-            .insertOnConflictUpdate(
-              ChecklistTemplateItemsCompanion.insert(
-                id: id,
-                templateId: tplId,
-                label: label,
-                sortOrder: Value(parseOptI(row['sortOrder']) ?? 0),
-                isRequired: Value(row['isRequired'] == true),
-              ),
-            );
-      }
-
-      // Trades (safe merge: skip existing trade IDs).
-      final existingTradeIds = (await _db.select(_db.trades).get())
-          .map((e) => e.id)
-          .toSet();
-      final skippedTradeIds = <String>{};
-      for (final row in listOf('trades')) {
-        final id = row['id']?.toString();
-        final accId = row['accountId']?.toString();
-        final sym = row['symbol']?.toString();
-        if (id == null || accId == null || sym == null) continue;
-        if (existingTradeIds.contains(id)) {
-          tradesSkipped++;
-          skippedTradeIds.add(id);
-          continue;
-        }
-        existingTradeIds.add(id);
-        tradesAdded++;
-        await _db
-            .into(_db.trades)
-            .insertOnConflictUpdate(
-              TradesCompanion.insert(
-                id: id,
-                accountId: accId,
-                playbookId: Value(row['playbookId']?.toString()),
-                symbol: sym,
-                market: row['market']?.toString() ?? 'equity',
-                sector: Value(row['sector']?.toString()),
-                direction: row['direction']?.toString() ?? 'long',
-                status: Value(row['status']?.toString() ?? 'closed'),
-                entryPrice: parseD(row['entryPrice']),
-                exitPrice: Value(parseOptD(row['exitPrice'])),
-                quantity: parseD(row['quantity']),
-                lotSize: Value(parseOptD(row['lotSize'])),
-                stopLoss: Value(parseOptD(row['stopLoss'])),
-                takeProfit: Value(parseOptD(row['takeProfit'])),
-                entryAt: parseDt(row['entryAt']),
-                exitAt: Value(parseOptDt(row['exitAt'])),
-                brokerage: Value(parseD(row['brokerage'])),
-                stt: Value(parseD(row['stt'])),
-                gst: Value(parseD(row['gst'])),
-                otherCharges: Value(parseD(row['otherCharges'])),
-                slippage: Value(parseD(row['slippage'])),
-                grossPnl: Value(parseD(row['grossPnl'])),
-                netPnl: Value(parseD(row['netPnl'])),
-                rMultiple: Value(parseOptD(row['rMultiple'])),
-                preMood: Value(row['preMood']?.toString()),
-                postMood: Value(row['postMood']?.toString()),
-                disciplineScore: Value(parseOptI(row['disciplineScore'])),
-                rationale: Value(row['rationale']?.toString()),
-                notes: Value(row['notes']?.toString()),
-                externalRef: Value(row['externalRef']?.toString()),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      for (final row in listOf('tradeExecutions')) {
-        final id = row['id']?.toString();
-        final tradeId = row['tradeId']?.toString();
-        if (id == null ||
-            tradeId == null ||
-            skippedTradeIds.contains(tradeId)) {
-          continue;
-        }
-        await _db
-            .into(_db.tradeExecutions)
-            .insertOnConflictUpdate(
-              TradeExecutionsCompanion.insert(
-                id: id,
-                tradeId: tradeId,
-                legType: row['legType']?.toString() ?? 'entry',
-                price: parseD(row['price']),
-                quantity: parseD(row['quantity']),
-                charges: Value(parseD(row['charges'])),
-                executedAt: parseDt(row['executedAt']),
-                note: Value(row['note']?.toString()),
-                externalFillId: Value(row['externalFillId']?.toString()),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      for (final row in listOf('attachments')) {
-        final id = row['id']?.toString();
-        final tradeId = row['tradeId']?.toString();
-        final rawPath = row['filePath']?.toString() ?? '';
-        if (id == null ||
-            tradeId == null ||
-            skippedTradeIds.contains(tradeId)) {
-          continue;
-        }
-        final mappedPath = restoredFiles[p.basename(rawPath)] ?? rawPath;
-        await _db
-            .into(_db.attachments)
-            .insertOnConflictUpdate(
-              AttachmentsCompanion.insert(
-                id: id,
-                tradeId: tradeId,
-                kind: Value(row['kind']?.toString() ?? 'entry_chart'),
-                filePath: mappedPath,
-                caption: Value(row['caption']?.toString()),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      for (final row in listOf('tradeTags')) {
-        final tradeId = row['tradeId']?.toString();
-        final origTagId = row['tagId']?.toString();
-        if (tradeId == null ||
-            origTagId == null ||
-            skippedTradeIds.contains(tradeId)) {
-          continue;
-        }
-        final mappedTag = tagIdMap[origTagId] ?? origTagId;
-        await _db
-            .into(_db.tradeTags)
-            .insert(
-              TradeTagsCompanion.insert(tradeId: tradeId, tagId: mappedTag),
-              mode: InsertMode.insertOrIgnore,
-            );
-      }
-
-      for (final row in listOf('tradeMistakes')) {
-        final tradeId = row['tradeId']?.toString();
-        final origMistakeId = row['mistakeId']?.toString();
-        if (tradeId == null ||
-            origMistakeId == null ||
-            skippedTradeIds.contains(tradeId)) {
-          continue;
-        }
-        final mappedMistake = mistakeIdMap[origMistakeId] ?? origMistakeId;
-        await _db
-            .into(_db.tradeMistakes)
-            .insert(
-              TradeMistakesCompanion.insert(
-                tradeId: tradeId,
-                mistakeId: mappedMistake,
-                estimatedCost: Value(parseOptD(row['estimatedCost'])),
-              ),
-              mode: InsertMode.insertOrIgnore,
-            );
-      }
-
-      for (final row in listOf('tradeChecklistItems')) {
-        final id = row['id']?.toString();
-        final tradeId = row['tradeId']?.toString();
-        final label = row['label']?.toString();
-        if (id == null ||
-            tradeId == null ||
-            label == null ||
-            skippedTradeIds.contains(tradeId)) {
-          continue;
-        }
-        await _db
-            .into(_db.tradeChecklistItems)
-            .insertOnConflictUpdate(
-              TradeChecklistItemsCompanion.insert(
-                id: id,
-                tradeId: tradeId,
-                label: label,
-                isChecked: Value(row['isChecked'] == true),
-                sortOrder: Value(parseOptI(row['sortOrder']) ?? 0),
-              ),
-            );
-      }
-
-      final existingReviewIds = (await _db.select(_db.dailyReviews).get())
-          .map((e) => e.id)
-          .toSet();
-      for (final row in listOf('dailyReviews')) {
-        final id = row['id']?.toString();
-        final reviewDate = row['reviewDate']?.toString();
-        if (id == null || reviewDate == null) continue;
-        if (existingReviewIds.add(id)) reviewsAdded++;
-        await _db
-            .into(_db.dailyReviews)
-            .insertOnConflictUpdate(
-              DailyReviewsCompanion.insert(
-                id: id,
-                accountId: Value(row['accountId']?.toString()),
-                reviewType: Value(row['reviewType']?.toString() ?? 'daily'),
-                reviewDate: reviewDate,
-                marketCondition: Value(row['marketCondition']?.toString()),
-                wentWell: Value(row['wentWell']?.toString()),
-                mistakesSummary: Value(row['mistakesSummary']?.toString()),
-                lessons: Value(row['lessons']?.toString()),
-                nextFocus: Value(row['nextFocus']?.toString()),
-                mood: Value(row['mood']?.toString()),
-                disciplineScore: Value(parseOptI(row['disciplineScore'])),
-                createdAt: parseDt(row['createdAt']),
-                updatedAt: parseDt(row['updatedAt']),
-                deletedAt: Value(parseOptDt(row['deletedAt'])),
-              ),
-            );
-      }
-
-      for (final row in listOf('settings')) {
-        final key = row['key']?.toString();
-        final value = row['value']?.toString();
-        if (key == null || value == null) continue;
-        await _db
-            .into(_db.settings)
-            .insertOnConflictUpdate(
-              SettingsCompanion.insert(
-                key: key,
-                value: value,
-                updatedAt: parseDt(row['updatedAt']),
-              ),
-            );
-      }
-    });
-
-    return RestoreSummary(
-      schemaVersion: envelope.schemaVersion,
-      accountsAdded: accountsAdded,
-      tradesAdded: tradesAdded,
-      tradesSkipped: tradesSkipped,
-      tagsAdded: tagsAdded,
-      mistakesAdded: mistakesAdded,
-      playbooksAdded: playbooksAdded,
-      reviewsAdded: reviewsAdded,
-      screenshotsRestored: restoredFiles.length,
-    );
   }
+
+  Future<BackupEnvelope> snapshot() => _db.transaction(_buildBackupEnvelope);
 
   Future<BackupEnvelope> _buildBackupEnvelope() async {
     String? iso(DateTime? d) => d?.toUtc().toIso8601String();
@@ -1128,6 +1185,7 @@ class DataIoService {
               'exitPrice': r.exitPrice,
               'quantity': r.quantity,
               'lotSize': r.lotSize,
+              'quoteRate': r.quoteRate,
               'stopLoss': r.stopLoss,
               'takeProfit': r.takeProfit,
               'entryAt': iso(r.entryAt),
@@ -1279,6 +1337,7 @@ class DataIoService {
           )
           .toList(),
       'settings': (await _db.select(_db.settings).get())
+          .where((r) => !r.key.startsWith('cloud_'))
           .map(
             (r) => {
               'key': r.key,

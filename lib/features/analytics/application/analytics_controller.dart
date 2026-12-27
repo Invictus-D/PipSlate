@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/database/trade_repository.dart';
+import '../../risk/application/risk_controller.dart';
+import '../../risk/domain/risk_models.dart';
 import '../../trades/application/trades_controller.dart';
 import '../../trades/domain/trade_models.dart';
 import '../domain/analytics_engine.dart';
@@ -46,25 +47,52 @@ final dashboardFilterProvider =
       DashboardFilterNotifier.new,
     );
 
+// Never combine nominal values across different account currencies.
+final reportingAccountProvider = Provider<String?>((ref) {
+  final selected = ref.watch(
+    dashboardFilterProvider.select((f) => f.accountId),
+  );
+  final accounts =
+      ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
+  if (selected != null && accounts.any((a) => a.id == selected))
+    return selected;
+  return accounts.map((a) => a.currency).toSet().length > 1
+      ? accounts.first.id
+      : null;
+});
+
 final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
   final trades = ref.watch(allTradesStreamProvider).value ?? const [];
   final filter = ref.watch(dashboardFilterProvider);
-  return AnalyticsEngine.filterTrades(trades, filter);
+  ref.watch(journalDayProvider);
+  final id = ref.watch(reportingAccountProvider);
+  final ids =
+      ref.watch(accountsStreamProvider).value?.map((a) => a.id).toSet() ??
+      <String>{};
+  final scoped = trades.where(
+    (t) => id == null ? ids.contains(t.accountId) : t.accountId == id,
+  );
+  final normalized = filter.copyWith(accountId: id, clearAccountId: id == null);
+  final rows = filter.timeframe == DashboardTimeframe.all
+      ? scoped
+      : scoped.expand((t) => t.byExitDay);
+  return AnalyticsEngine.filterTrades(rows.toList(), normalized);
 });
 
 final analyticsReportProvider = Provider<AnalyticsReport>((ref) {
   final trades = ref.watch(filteredDashboardTradesProvider);
-  final filter = ref.watch(dashboardFilterProvider);
-  final accounts = ref.watch(bootstrapProvider).value ?? const <AccountItem>[];
+  final accountId = ref.watch(reportingAccountProvider);
+  final accounts =
+      ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
 
   var startingCapital = 0.0;
-  if (filter.accountId == null) {
+  if (accountId == null) {
     for (final acc in accounts) {
       startingCapital += acc.startingBalance;
     }
   } else {
     for (final acc in accounts) {
-      if (acc.id == filter.accountId) {
+      if (acc.id == accountId) {
         startingCapital = acc.startingBalance;
         break;
       }

@@ -29,6 +29,7 @@ class _PositionCalculatorScreenState
   final _riskPctCtrl = TextEditingController(text: '1');
   final _entryCtrl = TextEditingController();
   final _slCtrl = TextEditingController();
+  final _stepCtrl = TextEditingController(text: '0.01');
   final _lotSizeCtrl = TextEditingController();
   final _tickValueCtrl = TextEditingController();
 
@@ -44,6 +45,7 @@ class _PositionCalculatorScreenState
       _entryCtrl,
       _slCtrl,
       _lotSizeCtrl,
+      _stepCtrl,
       _tickValueCtrl,
     ]) {
       c.addListener(_refresh);
@@ -60,6 +62,7 @@ class _PositionCalculatorScreenState
     _riskPctCtrl.dispose();
     _entryCtrl.dispose();
     _slCtrl.dispose();
+    _stepCtrl.dispose();
     _lotSizeCtrl.dispose();
     _tickValueCtrl.dispose();
     super.dispose();
@@ -94,8 +97,11 @@ class _PositionCalculatorScreenState
     final summaries = ref.watch(activeAccountSummariesProvider);
 
     if (!_hydratedAccount && summaries.isNotEmpty) {
-      _applyAccount(summaries.first);
       _hydratedAccount = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _selectedAccountId == null && _balanceCtrl.text.isEmpty)
+          setState(() => _applyAccount(summaries.first));
+      });
     }
 
     AccountBalanceSummary? activeSummary;
@@ -112,8 +118,11 @@ class _PositionCalculatorScreenState
         riskPct: _parse(_riskPctCtrl),
         entryPrice: _parse(_entryCtrl),
         stopLoss: _parse(_slCtrl),
-        lotSize: _parseOpt(_lotSizeCtrl),
-        tickValue: _parseOpt(_tickValueCtrl),
+        lotSize: _lotSizeCtrl.text.trim().isEmpty ? null : _parse(_lotSizeCtrl),
+        lotStep: _lotSizeCtrl.text.trim().isEmpty ? 1 : _parse(_stepCtrl),
+        tickValue: _tickValueCtrl.text.trim().isEmpty
+            ? null
+            : _parse(_tickValueCtrl),
       ),
     );
 
@@ -229,7 +238,7 @@ class _PositionCalculatorScreenState
                           decimal: true,
                         ),
                         decoration: const InputDecoration(
-                          labelText: 'Lot Size (opt)',
+                          labelText: 'Units per lot',
                           hintText: 'Units per full lot',
                         ),
                       ),
@@ -242,13 +251,26 @@ class _PositionCalculatorScreenState
                           decimal: true,
                         ),
                         decoration: const InputDecoration(
-                          labelText: 'Multiplier / Tick (opt)',
+                          labelText: 'Quote → account rate',
                           hintText: 'Default 1',
                         ),
                       ),
                     ),
                   ],
                 ),
+                if (_lotSizeCtrl.text.trim().isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _stepCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Broker lot step',
+                      helperText: 'Example 0.01 lots',
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -321,7 +343,7 @@ class _PositionCalculatorScreenState
                           if (result.lots != null) ...[
                             const SizedBox(width: 10),
                             Text(
-                              '(${result.lots} lot${result.lots == 1 ? '' : 's'})',
+                              '(${AppFormatters.price(result.lots!)} lot${result.lots == 1 ? '' : 's'})',
                               style: tabularStyle(
                                 TextStyle(
                                   fontSize: 15,
@@ -337,7 +359,7 @@ class _PositionCalculatorScreenState
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            'Risk budget is smaller than 1 lot. Reduce SL distance or increase risk %.',
+                            'Risk budget is smaller than one size step. Reduce SL distance or increase risk %.',
                             style: TextStyle(fontSize: 12, color: c.warning),
                           ),
                         ),
@@ -412,6 +434,7 @@ class _PositionCalculatorScreenState
                       entryPrice: _parse(_entryCtrl),
                       stopLoss: _parse(_slCtrl),
                       takeProfit: result.target2R,
+                      quoteRate: _parseOpt(_tickValueCtrl) ?? 1,
                       quantity: result.quantity,
                       lotSize: _parseOpt(_lotSizeCtrl),
                       rationale:

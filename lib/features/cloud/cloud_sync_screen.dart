@@ -84,12 +84,14 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
     try {
       await task();
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(okMsg)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(okMsg)));
     } catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$err')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$err')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -395,8 +397,8 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                     .update(prefs.copyWith(defaultRiskPct: v)),
               ),
               Text(
-                'Default charge preset: Brokerage ₹${prefs.defaultBrokerage.toStringAsFixed(0)} '
-                '• STT ${prefs.defaultSttPct}% • GST ${prefs.defaultGstPct}%',
+                'Default charge preset: Commission ${prefs.defaultBrokerage.toStringAsFixed(0)} '
+                '${prefs.baseCurrency}',
                 style: tabularStyle(
                   TextStyle(fontSize: 11, color: c.textMuted),
                 ),
@@ -613,6 +615,16 @@ class _CloudSyncTab extends ConsumerWidget {
   }
 }
 
+class _BrokerTarget extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void choose(String? id) => state = id;
+}
+
+final _brokerTarget = NotifierProvider<_BrokerTarget, String?>(
+  _BrokerTarget.new,
+);
+
 class _BrokerApiTab extends ConsumerWidget {
   const _BrokerApiTab();
 
@@ -620,60 +632,50 @@ class _BrokerApiTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final connections = ref.watch(brokerConnectionsProvider);
-    final prefs = ref.watch(userPreferencesProvider);
     final accounts =
-        ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
-
+        (ref.watch(accountsStreamProvider).value ?? const <AccountModel>[])
+            .where((a) => a.marketType == 'crypto')
+            .toList();
+    final selected = ref.watch(_brokerTarget);
+    final account =
+        accounts.where((a) => a.id == selected).firstOrNull ??
+        accounts.firstOrNull;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
       children: [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Scheduled Auto-Sync',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<AutoSyncInterval>(
-                  segments: AutoSyncInterval.values
-                      .map(
-                        (v) => ButtonSegment(
-                          value: v,
-                          label: Text(
-                            v == AutoSyncInterval.manual
-                                ? 'Manual'
-                                : v == AutoSyncInterval.hourly
-                                ? 'Hourly'
-                                : 'Daily',
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  selected: {prefs.autoSyncInterval},
-                  onSelectionChanged: (s) => ref
-                      .read(userPreferencesProvider.notifier)
-                      .update(prefs.copyWith(autoSyncInterval: s.first)),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Read-only credentials are encrypted via Android Keystore '
-                '(RSA-OAEP + AES-GCM). Never stored in plain text.',
-                style: TextStyle(fontSize: 11, color: c.textMuted),
-              ),
-            ],
-          ),
+        Text(
+          'Import completed spot trades',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Use a dedicated crypto account. For Forex and CFD, import your MT4 or MT5 statement under Data. Fees paid in a third asset require a converted file.',
+          style: TextStyle(color: c.textSecondary),
         ),
         const SizedBox(height: 14),
-        for (final adapter in BrokerAdapterRegistry.adapters) ...[
+        if (account == null)
+          const Text('Create a Crypto account to enable sync.')
+        else
+          DropdownButtonFormField<String>(
+            initialValue: account.id,
+            decoration: const InputDecoration(labelText: 'Destination account'),
+            items: [
+              for (final a in accounts)
+                DropdownMenuItem(
+                  value: a.id,
+                  child: Text('${a.name} · ${a.currency}'),
+                ),
+            ],
+            onChanged: (v) => ref.read(_brokerTarget.notifier).choose(v),
+          ),
+        const SizedBox(height: 14),
+        for (final adapter
+            in BrokerAdapterRegistry.adapters
+                .whereType<BinanceReadOnlyAdapter>()) ...[
           _BrokerAdapterCard(
             adapter: adapter,
             config: connections[adapter.providerId],
-            targetAccountId: accounts.isNotEmpty ? accounts.first.id : null,
+            targetAccountId: account?.id,
           ),
           const SizedBox(height: 12),
         ],
@@ -751,9 +753,17 @@ class _BrokerAdapterCard extends ConsumerWidget {
     });
 
     if (save != true || !context.mounted) return;
-    await ref
-        .read(brokerConnectionsProvider.notifier)
-        .saveCredentials(adapter, creds);
+    try {
+      await ref
+          .read(brokerConnectionsProvider.notifier)
+          .saveCredentials(adapter, creds);
+    } catch (e) {
+      if (context.mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$e')));
+      return;
+    }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -843,8 +853,9 @@ class _BrokerAdapterCard extends ConsumerWidget {
                                 );
                           } catch (err) {
                             if (!context.mounted) return;
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(SnackBar(content: Text('$err')));
+                            ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(SnackBar(content: Text('$err')));
                           }
                         },
                   icon: const Icon(Icons.sync_rounded, size: 16),

@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,6 +68,23 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
   String? _targetAccountId;
   bool _busy = false;
   TradeImportSummary? _lastSummary;
+  final _contract = TextEditingController();
+  final _rate = TextEditingController(text: '1');
+  bool? _lots;
+  @override
+  void dispose() {
+    _contract.dispose();
+    _rate.dispose();
+    super.dispose();
+  }
+
+  bool get _inLots {
+    final index = _mapping.quantity;
+    final name = index == null ? '' : _headers[index].trim().toLowerCase();
+    return _lots ??
+        (name.contains('lot') ||
+            (_template == BrokerTemplateId.mt4Mt5 && name.contains('volume')));
+  }
 
   Future<void> _pickFile() async {
     final picked = await FilePicker.pickFile(
@@ -106,6 +124,9 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
         _dataRows = rows.sublist(1);
         _template = detected;
         _mapping = mapped;
+        _lots = null;
+        _contract.clear();
+        _rate.text = '1';
       });
     } catch (err) {
       if (!mounted) return;
@@ -120,8 +141,9 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
   Future<void> _runImport() async {
     final accounts =
         ref.read(accountsStreamProvider).value ?? const <AccountModel>[];
-    final targetId =
-        _targetAccountId ?? (accounts.isNotEmpty ? accounts.first.id : null);
+    final targetId = accounts.any((a) => a.id == _targetAccountId)
+        ? _targetAccountId
+        : accounts.firstOrNull?.id;
     if (targetId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Create an account before importing.')),
@@ -131,20 +153,27 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
 
     setState(() => _busy = true);
     try {
-      final existing =
-          ref.read(allTradesStreamProvider).value ?? const <TradeRecord>[];
-      final summary = ImportEngine.pairAndBuildTrades(
-        dataRows: _dataRows,
-        mapping: _mapping,
-        targetAccountId: targetId,
-        template: _template,
-        supportedOnly: true,
-        existingTrades: existing,
+      final rows = _dataRows, mapping = _mapping, template = _template;
+      final size = _inLots
+          ? double.tryParse(_contract.text.trim()) ?? 0.0
+          : null;
+      final rate = double.tryParse(_rate.text.trim()) ?? 0.0;
+      final repo = ref.read(tradeRepositoryProvider);
+      final existing = await ref.read(allTradesStreamProvider.future);
+      if (!mounted) return;
+      final summary = await Isolate.run(
+        () => ImportEngine.pairAndBuildTrades(
+          dataRows: rows,
+          mapping: mapping,
+          targetAccountId: targetId,
+          template: template,
+          supportedOnly: true,
+          existingTrades: existing,
+          unitsPerLot: size,
+          quoteRate: rate,
+        ),
       );
-      final actions = ref.read(tradesActionsProvider);
-      for (final trade in summary.importedTrades) {
-        await actions.save(trade);
-      }
+      await repo.saveAll(summary.importedTrades);
       if (!mounted) return;
       setState(() => _lastSummary = summary);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -156,6 +185,11 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
           ),
         ),
       );
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Import failed. $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -207,7 +241,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
               if (_headers.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Text(
-                  'Template · import quantities in units',
+                  'Import template',
                   style: TextStyle(fontSize: 12, color: c.textMuted),
                 ),
                 const SizedBox(height: 6),
@@ -220,6 +254,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                       selected: _template == tpl,
                       onSelected: (_) => setState(() {
                         _template = tpl;
+                        _lots = null;
                         _mapping = ImportEngine.autoMapColumns(_headers, tpl);
                       }),
                     );
@@ -284,6 +319,36 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                     ),
                   ),
                 ),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Units')),
+                    ButtonSegment(value: true, label: Text('Lots')),
+                  ],
+                  selected: {_inLots},
+                  onSelectionChanged: (v) => setState(() => _lots = v.first),
+                ),
+                if (_inLots)
+                  TextField(
+                    controller: _contract,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Units per lot • one symbol per file',
+                    ),
+                  ),
+                TextField(
+                  controller: _rate,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Quote → account rate',
+                    helperText:
+                        'Use 1 for matching currencies. Fees in account currency.',
+                  ),
+                ),
+                const SizedBox(height: 12),
                 _mapDropdown(
                   label: 'Quantity *',
                   value: _mapping.quantity,
@@ -489,8 +554,17 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
     final filteredTrades = ref.watch(filteredTradesProvider);
     final accounts =
         ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
-    final accountNames = {for (final a in accounts) a.id: a.name};
+    final accountNames = {
+      for (final a in accounts) a.id: '${a.name} · ${a.currency}',
+    };
+    final currencies = {for (final a in accounts) a.id: a.currency};
     final targetTrades = _useFilteredOnly ? filteredTrades : allTrades;
+    final mixed =
+        targetTrades
+            .map((t) => currencies[t.accountId] ?? t.accountId)
+            .toSet()
+            .length >
+        1;
     final service = ref.read(dataIoServiceProvider);
 
     return ListView(
@@ -594,7 +668,7 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
         ),
         const SizedBox(height: 10),
         AppCard(
-          onTap: (_busy || targetTrades.isEmpty)
+          onTap: (_busy || mixed || targetTrades.isEmpty)
               ? null
               : () => _run(
                   () => service.exportAndSharePdf(
@@ -612,8 +686,10 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'PDF Performance Report',
+                    Text(
+                      mixed
+                          ? 'Filter to one currency for PDF'
+                          : 'PDF Performance Report',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     Text(

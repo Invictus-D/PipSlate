@@ -149,7 +149,11 @@ class GlobalAccountPill extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.layers_outlined),
-                title: const Text('All Accounts'),
+                title: Text(
+                  accounts.map((a) => a.currency).toSet().length > 1
+                      ? 'Default account (mixed currencies)'
+                      : 'All Accounts',
+                ),
                 trailing: activeId == null
                     ? Icon(Icons.check_rounded, color: c.accent)
                     : null,
@@ -200,12 +204,12 @@ class GlobalAccountPill extends ConsumerWidget {
               )
               .toList()
         : (ref.watch(bootstrapProvider).value ?? const <AccountItem>[]);
-    final activeId = ref.watch(dashboardFilterProvider).accountId;
+    final activeId = ref.watch(reportingAccountProvider);
     final activeName = activeId == null
         ? 'All Accounts'
         : accounts
                   .where((a) => a.id == activeId)
-                  .map((a) => a.name)
+                  .map((a) => '${a.name} · ${a.currency}')
                   .firstOrNull ??
               'All Accounts';
 
@@ -215,12 +219,16 @@ class GlobalAccountPill extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            activeName,
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              activeName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(width: 4),
@@ -283,7 +291,7 @@ class _ExtraFiltersContent extends ConsumerWidget {
                   selected: filter.market == null,
                   onSelected: (_) => notifier.setMarket(null),
                 ),
-                for (final m in TradeMarket.values)
+                for (final m in TradeMarket.supported)
                   ChoiceChip(
                     label: Text(m.label),
                     selected: filter.market == m,

@@ -129,7 +129,7 @@ class CalendarScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        AppFormatters.inr(summary.netPnl, showSign: true),
+                        AppFormatters.amount(summary.netPnl, showSign: true),
                         style: tabularStyle(
                           TextStyle(
                             fontSize: 18,

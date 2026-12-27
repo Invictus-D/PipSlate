@@ -315,10 +315,13 @@ class BrokerConnectionsNotifier
     BrokerAdapter adapter,
     Map<String, String> credentials,
   ) async {
-    await ref
-        .read(secureCredentialsStoreProvider)
-        .saveBrokerCredentials(adapter.providerId, credentials);
+    final store = ref.read(secureCredentialsStoreProvider);
     final valid = await adapter.testConnection(credentials);
+    if (!valid)
+      throw StateError(
+        'Read-only permissions and complete pair details required.',
+      );
+    await store.saveBrokerCredentials(adapter.providerId, credentials);
     if (!ref.mounted) return;
     state = {
       ...state,
@@ -354,16 +357,19 @@ class BrokerConnectionsNotifier
         targetAccountId: targetAccountId,
         since: cfg.lastSyncedAt,
       );
-      final existing = ref.read(allTradesStreamProvider).value ?? const [];
-      final rec = SyncReconciliationEngine.reconcile(
-        incoming: fetched.trades,
-        existing: existing,
-        incomingRefs: fetched.externalRefs,
+      if (!ref.mounted) return;
+      final db = ref.read(appDatabaseProvider);
+      final saved = await db.select(db.trades).get();
+      final ids = saved.map((t) => t.id).toSet();
+      final rec = ReconciliationResult(
+        newTrades: fetched.trades.where((t) => !ids.contains(t.id)).toList(),
+        matchedExisting: fetched.trades
+            .where((t) => ids.contains(t.id))
+            .toList(),
+        conflicts: const [],
       );
-      final actions = ref.read(tradesActionsProvider);
-      for (final t in rec.newTrades) {
-        await actions.save(t);
-      }
+      if (!ref.mounted) return;
+      await ref.read(tradeRepositoryProvider).saveAll(rec.newTrades);
       final now = DateTime.now();
       if (!ref.mounted) return;
       state = {

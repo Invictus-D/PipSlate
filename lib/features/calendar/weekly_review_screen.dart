@@ -100,8 +100,9 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
       _existingId = model.id;
       _existingCreatedAt = model.createdAt;
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Weekly review saved')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Weekly review saved')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -165,7 +166,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  AppFormatters.inr(summary.netPnl, showSign: true),
+                  AppFormatters.amount(summary.netPnl, showSign: true),
                   style: tabularStyle(
                     TextStyle(
                       fontSize: 28,
@@ -190,7 +191,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                         value: summary.topSetup ?? '—',
                         sub: summary.topSetup == null
                             ? ''
-                            : AppFormatters.inr(
+                            : AppFormatters.amount(
                                 summary.topSetupPnl,
                                 showSign: true,
                               ),
@@ -204,7 +205,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                         value: summary.worstSymbol ?? '—',
                         sub: summary.worstSymbol == null
                             ? ''
-                            : AppFormatters.inr(
+                            : AppFormatters.amount(
                                 summary.worstSymbolPnl,
                                 showSign: true,
                               ),
@@ -219,7 +220,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                     Expanded(
                       child: _SummaryMini(
                         label: 'Best Day',
-                        value: AppFormatters.inr(
+                        value: AppFormatters.amount(
                           summary.bestDayPnl,
                           showSign: true,
                         ),
@@ -230,7 +231,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                     Expanded(
                       child: _SummaryMini(
                         label: 'Worst Day',
-                        value: AppFormatters.inr(
+                        value: AppFormatters.amount(
                           summary.worstDayPnl,
                           showSign: true,
                         ),
@@ -251,7 +252,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                       child: _SummaryMini(
                         label: 'Costliest Mistake',
                         value: '${top.name} (${top.tradeCount})',
-                        sub: '-${AppFormatters.inr(top.totalCost)}',
+                        sub: '-${AppFormatters.amount(top.totalCost)}',
                         subColor: c.loss,
                       ),
                     );

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/database/account_repository.dart';
 import '../../trades/application/trades_controller.dart';
 import '../domain/risk_models.dart';
+import '../../trades/domain/trade_models.dart';
 
 final accountRepositoryProvider = Provider<AccountRepository>((ref) {
   return DriftAccountRepository(ref.watch(appDatabaseProvider));
@@ -37,12 +38,21 @@ final accountSummariesProvider = Provider<List<AccountBalanceSummary>>((ref) {
       ref.watch(accountTransactionsStreamProvider).value ??
       const <AccountTransactionModel>[];
   final trades = ref.watch(allTradesStreamProvider).value ?? const [];
+  ref.watch(journalDayProvider);
+  final byAccount = <String, List<TradeRecord>>{};
+  final flows = <String, List<AccountTransactionModel>>{};
+  for (final t in trades) {
+    (byAccount[t.accountId] ??= []).add(t);
+  }
+  for (final t in transactions) {
+    (flows[t.accountId] ??= []).add(t);
+  }
   return accounts
       .map(
         (acc) => RiskEngine.computeAccountSummary(
           account: acc,
-          transactions: transactions,
-          trades: trades,
+          transactions: flows[acc.id] ?? const [],
+          trades: byAccount[acc.id] ?? const [],
         ),
       )
       .toList();
@@ -61,7 +71,10 @@ final combinedPortfolioSummaryProvider = Provider<CombinedPortfolioSummary>((
   ref,
 ) {
   final active = ref.watch(activeAccountSummariesProvider);
-  return RiskEngine.computeCombinedEquity(active);
+  final currency = active.firstOrNull?.account.currency;
+  return RiskEngine.computeCombinedEquity(
+    active.where((s) => s.account.currency == currency).toList(),
+  );
 });
 
 final dailyRiskStatusesProvider = Provider<List<DailyRiskStatus>>((ref) {

@@ -73,7 +73,9 @@ class Trades extends Table {
   TextColumn get accountId => text().references(Accounts, #id)();
   TextColumn get playbookId => text().nullable().references(Playbooks, #id)();
   TextColumn get symbol => text()();
-  TextColumn get market => text()(); // equity | fno | forex | crypto
+  TextColumn get market => text()();
+  RealColumn get quoteRate => real().withDefault(const Constant(1.0))();
+  IntColumn get revision => integer().withDefault(const Constant(0))();
   TextColumn get sector => text().nullable()();
   TextColumn get direction => text()(); // long | short
   TextColumn get status => text().withDefault(const Constant('closed'))();
