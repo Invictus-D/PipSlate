@@ -99,7 +99,8 @@ class _NavItem extends StatelessWidget {
           onTap: onTap,
           child: Container(
             alignment: Alignment.center,
-            constraints: const BoxConstraints(minHeight: 52),
+            // A centered Container otherwise expands to the full Scaffold height.
+            height: 56,
             decoration: BoxDecoration(
               color: isActive ? c.accentSoft : null,
               borderRadius: BorderRadius.circular(18),
@@ -110,15 +111,17 @@ class _NavItem extends StatelessWidget {
               children: [
                 Icon(icon, size: 21, color: tint),
                 const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isActive ? tint : c.textSecondary,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isActive ? tint : c.textSecondary,
+                      ),
                     ),
                   ),
                 ),
