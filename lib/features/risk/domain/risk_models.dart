@@ -373,7 +373,7 @@ class RiskEngine {
     return PositionSizeResult(
       isValid: true,
       direction: direction,
-      riskAmount: actualRisk > 0 ? actualRisk : riskAmount,
+      riskAmount: actualRisk,
       perUnitRisk: perUnitRisk,
       quantity: finalQty,
       lots: lots,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
 import 'package:trading_journal/core/database/app_database.dart';
@@ -163,4 +164,35 @@ void main() {
     expect(row.entryPrice, 98);
     expect(row.revision, greaterThan(0));
   });
+
+  test(
+    'Editing a trade preserves untouched records in a live stream',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = DriftTradeRepository(db);
+      await repo.ensureSeeded();
+      await repo.saveAll([trade, trade.copyWith(id: 'other')]);
+      final stream = StreamIterator(repo.watchTrades());
+      try {
+        expect(await stream.moveNext(), isTrue);
+        final before = stream.current.singleWhere((t) => t.id == 'other');
+        await repo.saveTrade(trade.copyWith(entryPrice: 97));
+        expect(
+          await stream.moveNext().timeout(const Duration(seconds: 5)),
+          isTrue,
+        );
+        expect(
+          stream.current.singleWhere((t) => t.id == trade.id).entryPrice,
+          97,
+        );
+        expect(
+          identical(before, stream.current.singleWhere((t) => t.id == 'other')),
+          isTrue,
+        );
+      } finally {
+        await stream.cancel();
+        await db.close();
+      }
+    },
+  );
 }

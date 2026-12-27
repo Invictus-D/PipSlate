@@ -40,6 +40,8 @@ class AppFormatters {
 
   static String price(double value) {
     if (value % 1 == 0) return value.toStringAsFixed(0);
+    final cents = value.toStringAsFixed(2);
+    if (double.tryParse(cents) == value) return cents;
     final fixed = value.toStringAsFixed(10);
     if (fixed.contains('e') || double.tryParse(fixed) == 0)
       return value.toString();

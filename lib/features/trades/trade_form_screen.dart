@@ -265,6 +265,19 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
 
   double get _units => _parse(_qtyCtrl) * (_lots ? _parse(_lotSizeCtrl) : 1);
 
+  String? _quote(String raw) => RegExp(
+    r'(USDT|USDC|USD|EUR|JPY|GBP|AUD|CAD|CHF|NZD|INR)$',
+  ).firstMatch(raw.toUpperCase().replaceAll('/', '').trim())?.group(0);
+
+  void _resetRate(String symbol, List<AccountItem> accounts) {
+    final currency = accounts
+        .where((a) => a.id == _accountId)
+        .firstOrNull
+        ?.currency;
+    final quote = _quote(symbol);
+    _rateCtrl.text = quote == null || quote == currency ? '1' : '';
+  }
+
   void _selectMarket(TradeMarket next, List<AccountItem> accounts) {
     if (_market == next || _isEditing || _useScalingLegs) return;
     final match = accounts.where((a) => a.marketType == next.key).firstOrNull;
@@ -878,7 +891,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 controller: _symbolCtrl,
                 textCapitalization: TextCapitalization.characters,
                 autocorrect: false,
-                onChanged: (_) {
+                onChanged: (v) {
+                  if (widget.prefill == null) _resetRate(v, accounts);
                   if (_lots && !_isEditing && widget.prefill == null)
                     _lotSizeCtrl.clear();
                 },
@@ -907,6 +921,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                             _lotSizeCtrl.clear();
                           }
                           _symbolCtrl.text = symbol;
+                          if (widget.prefill == null)
+                            _resetRate(symbol, accounts);
                         },
                       ),
                   ],
@@ -1092,7 +1108,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                     if (v != null && v != _accountId)
                       setState(() {
                         _accountId = v;
-                        _rateCtrl.text = '1';
+                        _resetRate(_symbolCtrl.text, accounts);
                       });
                   },
                 ),
@@ -1106,13 +1122,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           .firstOrNull
                           ?.currency ??
                       '';
-                  final symbol = value.text
-                      .toUpperCase()
-                      .replaceAll('/', '')
-                      .trim();
-                  final quote = RegExp(
-                    r'(USDT|USDC|USD|EUR|JPY|GBP|AUD|CAD|CHF|NZD|INR)$',
-                  ).firstMatch(symbol)?.group(0);
+                  final quote = _quote(value.text);
                   if ((quote == null || quote == currency) &&
                       _rateCtrl.text == '1')
                     return const SizedBox.shrink();
@@ -1134,7 +1144,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               ),
               _live(
                 (preview) =>
-                    preview.totalEntryQty > 0 &&
+                    preview.quoteRate.isFinite &&
+                        preview.quoteRate > 0 &&
+                        preview.totalEntryQty > 0 &&
                         preview.avgEntryPrice > 0 &&
                         preview.totalExitQty > 0 &&
                         (preview.avgExitPrice ?? 0) > 0

@@ -499,12 +499,15 @@ class ImportEngine {
         continue;
       }
       final qty = parseNumber(cell(row, mapping.quantity));
-      if (qty == null || qty <= 0) {
+      if (qty == null ||
+          !qty.isFinite ||
+          qty <= 0 ||
+          !(qty * (unitsPerLot ?? 1)).isFinite) {
         errors.add('Row $rowNum ($symbol): Invalid quantity.');
         continue;
       }
       final price = parseNumber(cell(row, mapping.price));
-      if (price == null || price <= 0) {
+      if (price == null || !price.isFinite || price <= 0) {
         errors.add('Row $rowNum ($symbol): Invalid price.');
         continue;
       }
@@ -519,6 +522,13 @@ class ImportEngine {
       final exitDateRaw = cell(row, mapping.exitDate);
       final exitAt = exitDateRaw.isEmpty ? null : parseDate(exitDateRaw);
       final charges = parseNumber(cell(row, mapping.charges)) ?? 0;
+      if (!charges.isFinite ||
+          (exitPriceRaw.isNotEmpty &&
+              (exitPrice == null || !exitPrice.isFinite || exitPrice < 0)) ||
+          (exitDateRaw.isNotEmpty && (exitAt == null || exitAt.isBefore(dt)))) {
+        errors.add('Row $rowNum ($symbol): Invalid fee, exit price or time.');
+        continue;
+      }
       final refRaw = cell(row, mapping.externalRef);
 
       final market = _inferMarket(cell(row, mapping.market), symbol, template);
