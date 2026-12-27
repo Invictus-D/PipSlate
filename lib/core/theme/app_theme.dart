@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+
+/// Shared numeric style helper enforcing tabular figures so prices, P&L,
+/// percentages, and R-multiples stay vertically aligned.
+TextStyle tabularStyle(TextStyle base) {
+  return base.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+}
+
+class AppTheme {
+  const AppTheme._();
+
+  static ThemeData dark() => _build(Brightness.dark, AppColors.dark);
+
+  static ThemeData light() => _build(Brightness.light, AppColors.light);
+
+  static ThemeData _build(Brightness brightness, AppColors c) {
+    final colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: c.accent,
+      onPrimary: Colors.white,
+      secondary: c.profit,
+      onSecondary: Colors.white,
+      error: c.loss,
+      onError: Colors.white,
+      surface: c.surface,
+      onSurface: c.textPrimary,
+      outline: c.border,
+    );
+
+    final baseText = brightness == Brightness.dark
+        ? Typography.material2021().white
+        : Typography.material2021().black;
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: c.background,
+      canvasColor: c.background,
+      dividerColor: c.border,
+      extensions: [c],
+      appBarTheme: AppBarTheme(
+        backgroundColor: c.background,
+        foregroundColor: c.textPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: c.surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.border),
+        ),
+      ),
+      textTheme: baseText.copyWith(
+        headlineMedium: baseText.headlineMedium?.copyWith(
+          color: c.textPrimary,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.6,
+        ),
+        titleLarge: baseText.titleLarge?.copyWith(
+          color: c.textPrimary,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+        titleMedium: baseText.titleMedium?.copyWith(
+          color: c.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        bodyMedium: baseText.bodyMedium?.copyWith(color: c.textPrimary),
+        bodySmall: baseText.bodySmall?.copyWith(color: c.textMuted),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: c.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: c.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: c.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: c.accent, width: 1.5),
+        ),
+      ),
+    );
+  }
+}

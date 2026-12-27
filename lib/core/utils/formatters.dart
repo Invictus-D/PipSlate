@@ -1,0 +1,43 @@
+/// Pure Dart Indian currency and metric formatters (no intl dependency required
+/// for deterministic formatting in unit tests and Phase 0 shell).
+class AppFormatters {
+  const AppFormatters._();
+
+  /// Formats [amount] using Indian digit grouping (e.g., `123456` -> `₹1,23,456`).
+  static String inr(double amount, {bool showSign = false, int decimals = 0}) {
+    final absVal = amount.abs();
+    final fixed = absVal.toStringAsFixed(decimals);
+    final parts = fixed.split('.');
+    final intPart = _groupIndianDigits(parts[0]);
+    final fracPart = parts.length > 1 ? '.${parts[1]}' : '';
+
+    final sign = amount < 0 ? '-' : (showSign && amount > 0 ? '+' : '');
+    return '$sign₹$intPart$fracPart';
+  }
+
+  static String rMultiple(double r) {
+    final sign = r > 0 ? '+' : '';
+    return '$sign${r.toStringAsFixed(1)}R';
+  }
+
+  static String pct(double value, {bool showSign = false, int decimals = 1}) {
+    final sign = showSign && value > 0 ? '+' : '';
+    return '$sign${value.toStringAsFixed(decimals)}%';
+  }
+
+  static String _groupIndianDigits(String digits) {
+    if (digits.length <= 3) return digits;
+    final lastThree = digits.substring(digits.length - 3);
+    var remaining = digits.substring(0, digits.length - 3);
+    final groups = <String>[];
+
+    while (remaining.length > 2) {
+      groups.insert(0, remaining.substring(remaining.length - 2));
+      remaining = remaining.substring(0, remaining.length - 2);
+    }
+    if (remaining.isNotEmpty) {
+      groups.insert(0, remaining);
+    }
+    return '${groups.join(',')},$lastThree';
+  }
+}

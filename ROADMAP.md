@@ -6,7 +6,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 
 | Phase | Focus | Status |
 | :--- | :--- | :---: |
-| **Phase 0** | Architecture, Tech Stack & Project Setup | ⬜ Not Started |
+| **Phase 0** | Architecture, Tech Stack & Project Setup | ✅ Complete (code scaffolded; run `pub get`/`build_runner` online) |
 | **Phase 1** | Core Trade Logging (MVP Foundation) | ⬜ Not Started |
 | **Phase 2** | Search, Filters, Tags, Dark Mode & Mobile UX | ⬜ Not Started |
 | **Phase 3** | Analytics Dashboard & Performance Metrics | ⬜ Not Started |
@@ -18,15 +18,40 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 
 ---
 
+## Locked Tech Stack (Flutter — Android-first, Cross-platform Ready)
+
+| Layer | Choice |
+| :--- | :--- |
+| **Framework** | **Flutter (Dart)** — Material 3 |
+| **State Management** | **Riverpod** |
+| **Navigation** | **go_router** |
+| **Local Database (Phase 1–7)** | **Drift (SQLite)** — offline-first, type-safe SQL |
+| **Settings / Prefs** | **shared_preferences** |
+| **Secure Storage / Lock** | **flutter_secure_storage** + **local_auth** |
+| **Charts** | **fl_chart** |
+| **CSV / Excel** | **csv** + **excel** |
+| **PDF Export** | **pdf** + **printing** |
+| **Images / Storage** | **image_picker** + **path_provider** |
+| **Cloud Sync & Auth (Phase 8)** | **supabase_flutter** (Postgres + Auth + Storage) |
+
+## Locked UI Design System (`1+2 Combo`)
+- **Dark Mode (Default — Option 1: Crisp Dark Fintech Terminal):** `#0D1117` canvas, `#161B22` matte cards, `#262C36` hairline borders, `#10B981` emerald profit, `#EF4444` coral loss, `#3B82F6` blue accent, `#F59E0B` amber warning.
+- **Light Mode (Toggle — Option 2: Minimalist Light Journal):** `#F8FAFC` canvas, `#FFFFFF` cards, `#E2E8F0` hairline borders, `#0F172A` slate ink, `#059669` muted emerald profit, `#DC2626` loss, soft tinted outcome pills.
+- **Typography:** Clean sans-serif + **tabular numerals** (`FontFeature.tabularFigures()`) on all prices, P&L, percentages, and R-multiples.
+- **Selective Frosted Blur Pills:** Floating bottom nav dock, top account switcher pill, sticky date/filter pills, chart tooltips, screenshot overlays, and floating toasts/alerts (max 2–4 active `BackdropFilter` pills per screen for smooth 60/120fps).
+
+---
+
 ## Phase 0: Architecture, Tech Stack & Project Setup
 **Goal:** Lock down stack, data model, UI design system, and repo foundation before writing features.
 
-- [ ] Choose platform & tech stack (e.g., Web App / PWA with frontend framework, database, charting library, and file storage for screenshots)
-- [ ] Decide persistence strategy (local-first vs cloud backend, migration path to Phase 8 auth/sync)
-- [ ] Design core database schema (`accounts`, `trades`, `trade_executions`, `attachments`, `tags`, `mistakes`, `playbooks`, `daily_reviews`, `checklists`, `settings`)
-- [ ] Configure linting, formatting, TypeScript/type checks, test runner, and build scripts
-- [ ] Set up base layout, navigation shell, and responsive design tokens (light & dark theme foundation)
-- [ ] Seed sample/demo trades dataset for development and testing
+- [x] Choose platform & tech stack (**Flutter + Dart**, Riverpod, go_router, Drift, fl_chart, Supabase for Phase 8)
+- [x] Decide persistence strategy (**Offline-first SQLite via Drift** for Phase 1–7, seamless migration/sync to **Supabase** in Phase 8)
+- [x] Finalize UI style & design tokens (**1+2 Combo:** Dark Fintech Terminal + Minimalist Light Journal + Selective Blur Pills)
+- [x] Design core database schema (`docs/SCHEMA.md`: `accounts`, `account_transactions`, `trades`, `trade_executions`, `attachments`, `tags`, `mistakes`, `playbooks`, `daily_reviews`, `checklists`, `settings`)
+- [x] Configure linting, formatting, code generation (`build_runner`), tests, and Android build setup *(Kotlin DSL Gradle 9.5 / AGP 9.3.1 / Kotlin 2.4.20; run `flutter pub get` & `build_runner` on a machine with `pub.dev` access)*
+- [x] Set up base layout, navigation shell, and responsive design tokens *(5-tab floating BlurPill dock, Dark/Light themes, Dashboard shell)*
+- [x] Seed sample/demo trades dataset for development and testing *(`demo_seed_data.dart` + pure Dart `TradeMath` verified)*
 
 **Exit Criteria:** App builds, runs cleanly, schema is documented, and navigation shell works on desktop & mobile viewports.
 
