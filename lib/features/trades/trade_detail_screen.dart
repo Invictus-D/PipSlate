@@ -10,6 +10,8 @@ import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../psychology/application/psychology_controller.dart';
+import '../psychology/domain/psychology_models.dart';
 import 'application/trades_controller.dart';
 import 'domain/trade_models.dart';
 import 'widgets/screenshot_viewer.dart';
@@ -568,6 +570,17 @@ class TradeDetailScreen extends ConsumerWidget {
             const SizedBox(height: 14),
           ],
 
+          // Psychology, Playbook & Discipline (Phase 5).
+          if (trade.playbookId != null ||
+              trade.preMood != null ||
+              trade.postMood != null ||
+              trade.disciplineScore != null ||
+              trade.mistakes.isNotEmpty ||
+              trade.checklistItems.isNotEmpty) ...[
+            _PsychologySummaryCard(trade: trade),
+            const SizedBox(height: 14),
+          ],
+
           // Rationale & Notes.
           if (trade.rationale != null || trade.notes != null)
             AppCard(
@@ -632,12 +645,7 @@ class _SlTpComparisonCard extends StatelessWidget {
     final entry = trade.avgEntryPrice;
     final exit = trade.avgExitPrice;
 
-    final values = <double>[
-      entry,
-      ?sl,
-      ?tp,
-      ?exit,
-    ];
+    final values = <double>[entry, ?sl, ?tp, ?exit];
     final minVal = values.reduce((a, b) => a < b ? a : b);
     final maxVal = values.reduce((a, b) => a > b ? a : b);
     final span = (maxVal - minVal) <= 0 ? 1.0 : (maxVal - minVal);
@@ -866,6 +874,153 @@ class _AmountRow extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PsychologySummaryCard extends ConsumerWidget {
+  const _PsychologySummaryCard({required this.trade});
+
+  final TradeRecord trade;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final playbooks =
+        ref.watch(playbooksStreamProvider).value ?? const <PlaybookModel>[];
+    PlaybookModel? linkedPlaybook;
+    if (trade.playbookId != null) {
+      for (final pb in playbooks) {
+        if (pb.id == trade.playbookId) {
+          linkedPlaybook = pb;
+          break;
+        }
+      }
+    }
+
+    final checkedCount = trade.checklistItems.where((i) => i.isChecked).length;
+    final totalChecklist = trade.checklistItems.length;
+    final score = trade.disciplineScore;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Psychology & Discipline',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const Spacer(),
+              if (score != null)
+                _PillBadge(
+                  label: 'SCORE $score/100',
+                  fg: score >= 80
+                      ? c.profit
+                      : score >= 60
+                      ? c.warning
+                      : c.loss,
+                  bg:
+                      (score >= 80
+                              ? c.profit
+                              : score >= 60
+                              ? c.warning
+                              : c.loss)
+                          .withValues(alpha: 0.14),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (linkedPlaybook != null)
+                _PillBadge(
+                  label: 'Playbook: ${linkedPlaybook.name}',
+                  fg: parseHexColor(linkedPlaybook.colorHex),
+                  bg: parseHexColor(linkedPlaybook.colorHex)
+                      .withValues(alpha: 0.14),
+                ),
+              if (trade.preMood != null && trade.preMood!.isNotEmpty)
+                _PillBadge(
+                  label: 'Pre: ${trade.preMood!}',
+                  fg: c.accent,
+                  bg: c.accentSoft,
+                ),
+              if (trade.postMood != null && trade.postMood!.isNotEmpty)
+                _PillBadge(
+                  label: 'Post: ${trade.postMood!}',
+                  fg: c.textSecondary,
+                  bg: c.surfaceElevated,
+                ),
+              if (totalChecklist > 0)
+                _PillBadge(
+                  label: 'Checklist $checkedCount/$totalChecklist',
+                  fg: checkedCount == totalChecklist ? c.profit : c.warning,
+                  bg: (checkedCount == totalChecklist ? c.profit : c.warning)
+                      .withValues(alpha: 0.14),
+                ),
+            ],
+          ),
+          if (trade.mistakes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'MISTAKES FLAGGED',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: c.textMuted,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final m in trade.mistakes)
+                  _PillBadge(
+                    label: m.estimatedCost != null
+                        ? '${m.name} (${AppFormatters.inr(m.estimatedCost!)})'
+                        : m.name,
+                    fg: parseHexColor(m.colorHex),
+                    bg: parseHexColor(m.colorHex).withValues(alpha: 0.14),
+                  ),
+              ],
+            ),
+          ],
+          if (totalChecklist > 0) ...[
+            const SizedBox(height: 12),
+            for (final item in trade.checklistItems)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Icon(
+                      item.isChecked
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 16,
+                      color: item.isChecked ? c.profit : c.textMuted,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        item.label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: item.isChecked ? c.textSecondary : c.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );

@@ -11,7 +11,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 | **Phase 2** | Search, Filters, Tags, Dark Mode & Mobile UX | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 3** | Analytics Dashboard & Performance Metrics | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 4** | P&L Calendar & Daily / Weekly Reviews | ✅ Complete (run `pub get`/`build_runner` online) |
-| **Phase 5** | Psychology, Discipline & Playbooks | ⬜ Not Started |
+| **Phase 5** | Psychology, Discipline & Playbooks | ✅ Complete |
 | **Phase 6** | Risk Management & Multi-Account Support | ⬜ Not Started |
 | **Phase 7** | Data Import / Export & Backups | ⬜ Not Started |
 | **Phase 8** | Auth, Cloud Sync & Broker API Automation | ⬜ Not Started |
@@ -157,22 +157,22 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 ## Phase 5: Psychology, Discipline & Playbooks
 **Goal:** Quantify the cost of emotions and mistakes, and track which setups actually have an edge.
 
-- [ ] **Emotion & Mood Tagging**
-  - [ ] Pre-trade & post-trade mood tags (Confident, Calm, FOMO, Revenge, Greedy, Fearful, Anxious, etc.)
-  - [ ] Performance analytics grouped by emotion/mood
-- [ ] **Mistake Tags & Cost Analysis**
-  - [ ] Default + custom mistake tags (Overtrading, Early Exit, Moving SL, Rule Break, Chasing Entry, Oversizing, etc.)
-  - [ ] **"Cost of Mistakes" report:** Total P&L lost/missed per mistake category and trend over time
-- [ ] **Pre-Trade Rule Checklist**
-  - [ ] Configurable checklist templates (e.g., "Trend aligned?", "Risk ≤ 1%?", "Not revenge trading?")
-  - [ ] Tick checklist items inside trade entry/plan view
-- [ ] **Discipline Score**
-  - [ ] Per-trade adherence score (derived from checklist + mistake flags, or manual override)
-  - [ ] Daily/weekly discipline score trend vs P&L correlation view
-- [ ] **Playbook / Strategy Management**
-  - [ ] Create/edit Playbooks with setup rules, entry/exit criteria, ideal market conditions, and example chart screenshots
-  - [ ] Link trades to Playbooks
-  - [ ] **Strategy Comparison View:** Side-by-side P&L, Win Rate, Profit Factor, Expectancy, Avg R, and Max Drawdown per playbook
+- [x] **Emotion & Mood Tagging**
+  - [x] Pre-trade & post-trade mood tags (Confident, Calm, FOMO, Revenge, Greedy, Fearful, Anxious, etc.)
+  - [x] Performance analytics grouped by emotion/mood
+- [x] **Mistake Tags & Cost Analysis**
+  - [x] Default + custom mistake tags (Overtrading, Early Exit, Moving SL, Rule Break, Chasing Entry, Oversizing, etc.)
+  - [x] **"Cost of Mistakes" report:** Total P&L lost/missed per mistake category and trend over time
+- [x] **Pre-Trade Rule Checklist**
+  - [x] Configurable checklist templates (e.g., "Trend aligned?", "Risk ≤ 1%?", "Not revenge trading?")
+  - [x] Tick checklist items inside trade entry/plan view
+- [x] **Discipline Score**
+  - [x] Per-trade adherence score (derived from checklist + mistake flags, or manual override)
+  - [x] Daily/weekly discipline score trend vs P&L correlation view
+- [x] **Playbook / Strategy Management**
+  - [x] Create/edit Playbooks with setup rules, entry/exit criteria, ideal market conditions, and example chart screenshots
+  - [x] Link trades to Playbooks
+  - [x] **Strategy Comparison View:** Side-by-side P&L, Win Rate, Profit Factor, Expectancy, Avg R, and Max Drawdown per playbook
 
 **Exit Criteria:** User can define playbooks, run pre-trade checklists, log emotions/mistakes, see exact cost of mistakes, and compare strategies side by side.
 

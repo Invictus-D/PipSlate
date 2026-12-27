@@ -15,8 +15,6 @@ class MoreScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     const plannedTools = [
-      (Icons.psychology_outlined, 'Psychology & Mistakes', 'Phase 5'),
-      (Icons.menu_book_outlined, 'Playbooks & Strategies', 'Phase 5'),
       (Icons.calculate_outlined, 'Position Size Calculator', 'Phase 6'),
       (
         Icons.account_balance_wallet_outlined,
@@ -109,6 +107,44 @@ class MoreScreen extends ConsumerWidget {
                 const Expanded(
                   child: Text(
                     'Analytics & Breakdowns',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Active Phase 5 tools: Psychology & Playbooks.
+          AppCard(
+            onTap: () => context.push('/psychology'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.psychology_outlined, size: 20, color: c.accent),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Psychology & Mistakes',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          AppCard(
+            onTap: () => context.push('/playbooks'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.menu_book_outlined, size: 20, color: c.accent),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Playbooks & Strategies',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),

@@ -205,6 +205,14 @@ class TradesActions {
           )
           .toList(),
       tags: [...source.tags],
+      playbookId: source.playbookId,
+      preMood: source.preMood,
+      postMood: source.postMood,
+      disciplineScore: source.disciplineScore,
+      mistakes: [...source.mistakes],
+      checklistItems: source.checklistItems
+          .map((c) => c.copyWith(id: _uuid.v4(), tradeId: newId))
+          .toList(),
       createdAt: now,
       updatedAt: now,
     );

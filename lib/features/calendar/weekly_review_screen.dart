@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../psychology/domain/psychology_models.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
 
@@ -237,6 +238,24 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                       ),
                     ),
                   ],
+                ),
+                Builder(
+                  builder: (_) {
+                    final mistakeRows = PsychologyEngine.analyzeMistakeCosts(
+                      summary.trades,
+                    );
+                    if (mistakeRows.isEmpty) return const SizedBox.shrink();
+                    final top = mistakeRows.first;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: _SummaryMini(
+                        label: 'Costliest Mistake',
+                        value: '${top.name} (${top.tradeCount})',
+                        sub: '-${AppFormatters.inr(top.totalCost)}',
+                        subColor: c.loss,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

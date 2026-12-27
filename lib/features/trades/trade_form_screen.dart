@@ -13,6 +13,8 @@ import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../psychology/application/psychology_controller.dart';
+import '../psychology/domain/psychology_models.dart';
 import 'application/tags_controller.dart';
 import 'application/trades_controller.dart';
 import 'domain/trade_models.dart';
@@ -67,6 +69,14 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   late List<TradeExecutionModel> _legs;
   late List<TradeAttachmentModel> _attachments;
   late Set<String> _selectedTagIds;
+  String? _playbookId;
+  String? _preMood;
+  String? _postMood;
+  late Map<String, TradeMistakeLink> _selectedMistakes;
+  late List<TradeChecklistItemModel> _checklistItems;
+  bool _checklistSeeded = false;
+  bool _manualDisciplineOverride = false;
+  double _disciplineSliderValue = 100;
 
   bool get _isEditing => widget.existingTrade != null;
 
@@ -92,6 +102,25 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     _legs = [...(t?.executions ?? const [])];
     _attachments = [...(t?.attachments ?? const [])];
     _selectedTagIds = {...(t?.tagIds ?? const <String>{})};
+    _playbookId = t?.playbookId;
+    _preMood = t?.preMood;
+    _postMood = t?.postMood;
+    _selectedMistakes = {
+      for (final m in (t?.mistakes ?? const <TradeMistakeLink>[]))
+        m.mistakeId: m,
+    };
+    _checklistItems = [
+      ...(t?.checklistItems ?? const <TradeChecklistItemModel>[]),
+    ];
+    _checklistSeeded = t != null || _checklistItems.isNotEmpty;
+    if (t?.disciplineScore != null) {
+      final computed = PsychologyEngine.computeDisciplineScore(
+        checklist: _checklistItems,
+        mistakeCount: _selectedMistakes.length,
+      );
+      _manualDisciplineOverride = t!.disciplineScore != computed;
+      _disciplineSliderValue = t.disciplineScore!.toDouble();
+    }
 
     _symbolCtrl = TextEditingController(text: t?.symbol ?? '');
     _setupCtrl = TextEditingController(text: t?.setup ?? '');
@@ -214,6 +243,17 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
             .whereType<TagModel>()
             .toList();
       }(),
+      playbookId: _playbookId,
+      preMood: _preMood,
+      postMood: _postMood,
+      disciplineScore: _manualDisciplineOverride
+          ? _disciplineSliderValue.round()
+          : PsychologyEngine.computeDisciplineScore(
+              checklist: _checklistItems,
+              mistakeCount: _selectedMistakes.length,
+            ),
+      mistakes: _selectedMistakes.values.toList(),
+      checklistItems: _checklistItems,
       createdAt: widget.existingTrade?.createdAt ?? now,
       updatedAt: now,
     );
@@ -1157,6 +1197,384 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                               },
                             );
                           }).toList(),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+
+            // Psychology, Playbook, Checklist & Mistakes (Phase 5).
+            Builder(
+              builder: (context) {
+                final playbooks =
+                    ref.watch(playbooksStreamProvider).value ??
+                    const <PlaybookModel>[];
+                final mistakes =
+                    ref.watch(mistakesStreamProvider).value ??
+                    const <MistakeModel>[];
+                final templatesAsync = ref.watch(
+                  checklistTemplatesStreamProvider,
+                );
+                if (!_checklistSeeded && templatesAsync.hasValue) {
+                  final templates =
+                      templatesAsync.value ?? const <ChecklistTemplateModel>[];
+                  ChecklistTemplateModel? defaultTpl;
+                  for (final tpl in templates) {
+                    if (tpl.isDefault) {
+                      defaultTpl = tpl;
+                      break;
+                    }
+                  }
+                  defaultTpl ??= templates.isNotEmpty ? templates.first : null;
+                  if (defaultTpl != null) {
+                    _checklistItems = [
+                      for (var i = 0; i < defaultTpl.items.length; i++)
+                        TradeChecklistItemModel(
+                          id: _uuid.v4(),
+                          tradeId: _tradeId,
+                          label: defaultTpl.items[i].label,
+                          isChecked: false,
+                          sortOrder: i,
+                        ),
+                    ];
+                  }
+                  _checklistSeeded = true;
+                }
+
+                final autoScore = PsychologyEngine.computeDisciplineScore(
+                  checklist: _checklistItems,
+                  mistakeCount: _selectedMistakes.length,
+                );
+                final effectiveScore = _manualDisciplineOverride
+                    ? _disciplineSliderValue.round()
+                    : autoScore;
+
+                final validPlaybookValue =
+                    playbooks.any((pb) => pb.id == _playbookId)
+                    ? _playbookId
+                    : null;
+
+                return AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'Psychology & Playbook',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () => context.push('/psychology'),
+                            icon: const Icon(
+                              Icons.psychology_outlined,
+                              size: 15,
+                            ),
+                            label: const Text('Analytics'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Playbook selector.
+                      DropdownButtonFormField<String?>(
+                        initialValue: validPlaybookValue,
+                        decoration: const InputDecoration(
+                          labelText: 'Linked Playbook (optional)',
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('None'),
+                          ),
+                          ...playbooks.map(
+                            (pb) => DropdownMenuItem<String?>(
+                              value: pb.id,
+                              child: Text(pb.name),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() {
+                          _playbookId = v;
+                          if (v != null && _setupCtrl.text.trim().isEmpty) {
+                            for (final pb in playbooks) {
+                              if (pb.id == v) {
+                                _setupCtrl.text = pb.name;
+                                break;
+                              }
+                            }
+                          }
+                        }),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Pre-trade Mood.
+                      Text(
+                        'Pre-Trade Mood',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: MoodOptions.preTrade.map((mood) {
+                          final selected = _preMood == mood;
+                          return ChoiceChip(
+                            label: Text(mood),
+                            selected: selected,
+                            onSelected: (_) => setState(
+                              () => _preMood = selected ? null : mood,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Post-trade Mood.
+                      Text(
+                        'Post-Trade Mood',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: MoodOptions.postTrade.map((mood) {
+                          final selected = _postMood == mood;
+                          return ChoiceChip(
+                            label: Text(mood),
+                            selected: selected,
+                            onSelected: (_) => setState(
+                              () => _postMood = selected ? null : mood,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Pre-trade rule checklist.
+                      if (_checklistItems.isNotEmpty) ...[
+                        Text(
+                          'Pre-Trade Checklist',
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                        ),
+                        const SizedBox(height: 4),
+                        for (var i = 0; i < _checklistItems.length; i++)
+                          CheckboxListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: Text(
+                              _checklistItems[i].label,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            value: _checklistItems[i].isChecked,
+                            onChanged: (checked) {
+                              setState(() {
+                                _checklistItems[i] = _checklistItems[i]
+                                    .copyWith(isChecked: checked ?? false);
+                              });
+                            },
+                          ),
+                        const SizedBox(height: 10),
+                      ],
+
+                      // Mistake tags.
+                      Text(
+                        'Mistakes Flagged',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                      const SizedBox(height: 6),
+                      if (mistakes.isEmpty)
+                        Text(
+                          'No mistake tags available. Add them in Psychology > Manage.',
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                        )
+                      else ...[
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: mistakes.map((m) {
+                            final selected = _selectedMistakes.containsKey(
+                              m.id,
+                            );
+                            final color = parseHexColor(m.colorHex);
+                            return FilterChip(
+                              avatar: Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              label: Text(m.name),
+                              selected: selected,
+                              onSelected: (_) {
+                                setState(() {
+                                  if (selected) {
+                                    _selectedMistakes.remove(m.id);
+                                  } else {
+                                    _selectedMistakes[m.id] = TradeMistakeLink(
+                                      mistakeId: m.id,
+                                      name: m.name,
+                                      colorHex: m.colorHex,
+                                    );
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                        if (_selectedMistakes.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          for (final link in _selectedMistakes.values)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${link.name} cost: '
+                                      '${link.estimatedCost == null ? 'Auto (from loss)' : AppFormatters.inr(link.estimatedCost!)}',
+                                      style: tabularStyle(
+                                        TextStyle(
+                                          fontSize: 12,
+                                          color: c.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    onPressed: () async {
+                                      final ctrl = TextEditingController(
+                                        text: link.estimatedCost == null
+                                            ? ''
+                                            : _numText(link.estimatedCost),
+                                      );
+                                      final ok = await showDialog<bool>(
+                                        context: context,
+                                        builder: (dialogCtx) => AlertDialog(
+                                          title: Text(
+                                            'Estimated Cost: ${link.name}',
+                                          ),
+                                          content: TextField(
+                                            controller: ctrl,
+                                            keyboardType:
+                                                const TextInputType.numberWithOptions(
+                                                  decimal: true,
+                                                ),
+                                            decoration: const InputDecoration(
+                                              labelText:
+                                                  'Cost in ₹ (blank = auto)',
+                                            ),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(dialogCtx)
+                                                      .pop(false),
+                                              child: const Text('Cancel'),
+                                            ),
+                                            FilledButton(
+                                              onPressed: () =>
+                                                  Navigator.of(dialogCtx)
+                                                      .pop(true),
+                                              child: const Text('Set'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      final raw = ctrl.text.trim();
+                                      Future<void>.delayed(
+                                        const Duration(milliseconds: 300),
+                                        ctrl.dispose,
+                                      );
+                                      if (ok != true || !mounted) return;
+                                      final parsed = raw.isEmpty
+                                          ? null
+                                          : double.tryParse(raw);
+                                      setState(() {
+                                        _selectedMistakes[link.mistakeId] =
+                                            TradeMistakeLink(
+                                              mistakeId: link.mistakeId,
+                                              name: link.name,
+                                              colorHex: link.colorHex,
+                                              estimatedCost: parsed,
+                                            );
+                                      });
+                                    },
+                                    child: const Text('Set ₹'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ],
+                      const Divider(height: 22),
+
+                      // Discipline score (Auto or Manual Override).
+                      Row(
+                        children: [
+                          Text(
+                            'Discipline Score',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '$effectiveScore / 100',
+                            style: tabularStyle(
+                              TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: effectiveScore >= 80
+                                    ? c.profit
+                                    : effectiveScore >= 60
+                                    ? c.warning
+                                    : c.loss,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          _manualDisciplineOverride
+                              ? 'Manual override (auto: $autoScore)'
+                              : 'Auto-calculated from checklist & mistakes',
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                        ),
+                        value: _manualDisciplineOverride,
+                        onChanged: (v) {
+                          setState(() {
+                            _manualDisciplineOverride = v;
+                            if (v) {
+                              _disciplineSliderValue = autoScore.toDouble();
+                            }
+                          });
+                        },
+                      ),
+                      if (_manualDisciplineOverride)
+                        Slider(
+                          value: _disciplineSliderValue.clamp(0, 100),
+                          min: 0,
+                          max: 100,
+                          divisions: 20,
+                          activeColor: c.accent,
+                          onChanged: (v) =>
+                              setState(() => _disciplineSliderValue = v),
                         ),
                     ],
                   ),

@@ -1,0 +1,715 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/color_utils.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/app_card.dart';
+import '../analytics/widgets/dashboard_filter_bar.dart';
+import '../trades/application/trades_controller.dart';
+import 'application/psychology_controller.dart';
+import 'domain/psychology_models.dart';
+
+/// Phase 5 Playbooks & Strategy Comparison screen:
+/// - Tab 1: Playbooks CRUD (rules, ideal market conditions, example charts)
+/// - Tab 2: Side-by-side Strategy Comparison (P&L, Win%, PF, Expectancy, Avg R, Max DD)
+class PlaybooksScreen extends ConsumerWidget {
+  const PlaybooksScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Playbooks & Strategies'),
+          bottom: TabBar(
+            indicatorColor: c.accent,
+            labelColor: c.accent,
+            unselectedLabelColor: c.textMuted,
+            tabs: const [
+              Tab(text: 'Playbooks'),
+              Tab(text: 'Comparison'),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          backgroundColor: c.accent,
+          foregroundColor: Colors.white,
+          onPressed: () => _openPlaybookEditor(context, ref, null),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('New Playbook'),
+        ),
+        body: const TabBarView(
+          children: [_PlaybooksListTab(), _StrategyComparisonTab()],
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _openPlaybookEditor(
+    BuildContext context,
+    WidgetRef ref,
+    PlaybookModel? existing,
+  ) async {
+    const palette = <String>[
+      '#10B981',
+      '#3B82F6',
+      '#8B5CF6',
+      '#F59E0B',
+      '#EF4444',
+      '#06B6D4',
+      '#EC4899',
+      '#F97316',
+    ];
+    const uuid = Uuid();
+    final playbookId = existing?.id ?? uuid.v4();
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final descCtrl = TextEditingController(text: existing?.description ?? '');
+    final entryCtrl = TextEditingController(text: existing?.entryRules ?? '');
+    final exitCtrl = TextEditingController(text: existing?.exitRules ?? '');
+    final condCtrl = TextEditingController(
+      text: existing?.idealConditions ?? '',
+    );
+    var colorHex = existing?.colorHex ?? palette.first;
+    final examples = [
+      ...(existing?.examples ?? const <PlaybookExampleModel>[]),
+    ];
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final c = ctx.colors;
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+            ),
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.85,
+              minChildSize: 0.5,
+              maxChildSize: 0.95,
+              builder: (_, scrollCtrl) => SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                      child: Row(
+                        children: [
+                          Text(
+                            existing == null ? 'New Playbook' : 'Edit Playbook',
+                            style: Theme.of(ctx).textTheme.titleMedium,
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () => Navigator.of(sheetCtx).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(sheetCtx).pop(true),
+                            child: const Text('Save'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: ListView(
+                        controller: scrollCtrl,
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          TextField(
+                            controller: nameCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Playbook Name',
+                              hintText: 'e.g. ORB Breakout, VWAP Pullback',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Accent Color',
+                            style: TextStyle(fontSize: 12, color: c.textMuted),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: palette.map((hex) {
+                              final color = parseHexColor(hex);
+                              final selected =
+                                  hex.toUpperCase() == colorHex.toUpperCase();
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () =>
+                                    setSheetState(() => colorHex = hex),
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
+                                    border: selected
+                                        ? Border.all(
+                                            color: Colors.white,
+                                            width: 2.5,
+                                          )
+                                        : null,
+                                  ),
+                                  child: selected
+                                      ? const Icon(
+                                          Icons.check_rounded,
+                                          size: 16,
+                                          color: Colors.white,
+                                        )
+                                      : null,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: descCtrl,
+                            maxLines: 2,
+                            decoration: const InputDecoration(
+                              labelText: 'Overview / Edge',
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: entryCtrl,
+                            maxLines: 3,
+                            decoration: const InputDecoration(
+                              labelText: 'Entry Criteria / Rules',
+                              hintText:
+                                  '• Trigger candle\n• Volume confirmation',
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: exitCtrl,
+                            maxLines: 3,
+                            decoration: const InputDecoration(
+                              labelText: 'Exit & Risk Rules',
+                              hintText:
+                                  '• Stop loss placement\n• Partial TP plan',
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: condCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Ideal Market Conditions',
+                              hintText: 'e.g. Trending / High VIX open',
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Text(
+                                'Example Charts (${examples.length})',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const Spacer(),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final path = await ref
+                                      .read(screenshotStorageProvider)
+                                      .pickAndSave(source: ImageSource.gallery);
+                                  if (path == null || !ctx.mounted) return;
+                                  setSheetState(() {
+                                    examples.add(
+                                      PlaybookExampleModel(
+                                        id: uuid.v4(),
+                                        playbookId: playbookId,
+                                        filePath: path,
+                                        createdAt: DateTime.now(),
+                                      ),
+                                    );
+                                  });
+                                },
+                                icon: const Icon(
+                                  Icons.add_photo_alternate_outlined,
+                                  size: 16,
+                                ),
+                                label: const Text('Add'),
+                              ),
+                            ],
+                          ),
+                          if (examples.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              height: 90,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: examples.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (_, idx) {
+                                  final ex = examples[idx];
+                                  final file = File(ex.filePath);
+                                  return Stack(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Container(
+                                          width: 120,
+                                          height: 90,
+                                          color: c.surfaceElevated,
+                                          child: file.existsSync()
+                                              ? Image.file(
+                                                  file,
+                                                  fit: BoxFit.cover,
+                                                )
+                                              : const Icon(
+                                                  Icons.image_outlined,
+                                                  size: 28,
+                                                ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 4,
+                                        right: 4,
+                                        child: InkWell(
+                                          onTap: () => setSheetState(
+                                            () => examples.removeAt(idx),
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(3),
+                                            decoration: const BoxDecoration(
+                                              color: Colors.black54,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.close_rounded,
+                                              size: 14,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    final name = nameCtrl.text.trim();
+    final desc = descCtrl.text.trim();
+    final entry = entryCtrl.text.trim();
+    final exit = exitCtrl.text.trim();
+    final cond = condCtrl.text.trim();
+
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      nameCtrl.dispose();
+      descCtrl.dispose();
+      entryCtrl.dispose();
+      exitCtrl.dispose();
+      condCtrl.dispose();
+    });
+
+    if (saved != true || name.isEmpty || !context.mounted) return;
+    final now = DateTime.now();
+    await ref
+        .read(psychologyActionsProvider)
+        .savePlaybook(
+          PlaybookModel(
+            id: playbookId,
+            name: name,
+            colorHex: colorHex,
+            description: desc.isEmpty ? null : desc,
+            entryRules: entry.isEmpty ? null : entry,
+            exitRules: exit.isEmpty ? null : exit,
+            idealConditions: cond.isEmpty ? null : cond,
+            examples: examples,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+          ),
+        );
+  }
+}
+
+class _PlaybooksListTab extends ConsumerWidget {
+  const _PlaybooksListTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final playbooks =
+        ref.watch(playbooksStreamProvider).value ?? const <PlaybookModel>[];
+
+    if (playbooks.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'No playbooks yet. Tap "New Playbook" to document your edge & setup rules.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.textMuted),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 96),
+      itemCount: playbooks.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, idx) {
+        final pb = playbooks[idx];
+        final accent = parseHexColor(pb.colorHex);
+        return AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      pb.name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () =>
+                        PlaybooksScreen._openPlaybookEditor(context, ref, pb),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _confirmDelete(context, ref, pb),
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: c.loss,
+                    ),
+                  ),
+                ],
+              ),
+              if (pb.description != null && pb.description!.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  pb.description!,
+                  style: TextStyle(fontSize: 13, color: c.textSecondary),
+                ),
+              ],
+              if (pb.idealConditions != null &&
+                  pb.idealConditions!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Ideal: ${pb.idealConditions!}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: accent,
+                    ),
+                  ),
+                ),
+              ],
+              if (pb.entryRules != null && pb.entryRules!.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'ENTRY RULES',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: c.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  pb.entryRules!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: c.textSecondary,
+                  ),
+                ),
+              ],
+              if (pb.exitRules != null && pb.exitRules!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'EXIT RULES',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: c.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  pb.exitRules!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: c.textSecondary,
+                  ),
+                ),
+              ],
+              if (pb.examples.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 76,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: pb.examples.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final f = File(pb.examples[i].filePath);
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          width: 104,
+                          color: c.surfaceElevated,
+                          child: f.existsSync()
+                              ? Image.file(f, fit: BoxFit.cover)
+                              : const Icon(Icons.image_outlined, size: 22),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    PlaybookModel pb,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Playbook?'),
+        content: Text(
+          'Delete "${pb.name}"? Linked trades will stay intact and be unlinked.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: context.colors.loss),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(psychologyActionsProvider).deletePlaybook(pb.id);
+    }
+  }
+}
+
+class _StrategyComparisonTab extends ConsumerWidget {
+  const _StrategyComparisonTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final rows = ref.watch(playbookComparisonProvider);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
+      children: [
+        const DashboardFilterBar(),
+        const SizedBox(height: 16),
+        if (rows.isEmpty)
+          AppCard(
+            child: Text(
+              'Add playbooks and link trades to compare strategies side by side.',
+              style: TextStyle(fontSize: 13, color: c.textMuted),
+            ),
+          )
+        else
+          for (final row in rows) ...[
+            _PlaybookCompareCard(row: row),
+            const SizedBox(height: 12),
+          ],
+      ],
+    );
+  }
+}
+
+class _PlaybookCompareCard extends StatelessWidget {
+  const _PlaybookCompareCard({required this.row});
+
+  final PlaybookComparisonRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final accent = parseHexColor(row.colorHex);
+    final pfText = row.profitFactor.isInfinite
+        ? '∞'
+        : row.profitFactor.toStringAsFixed(2);
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: accent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  row.name,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                AppFormatters.inr(row.netPnl, showSign: true),
+                style: tabularStyle(
+                  TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: c.pnlColor(row.netPnl),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '${row.tradeCount} closed trade${row.tradeCount == 1 ? '' : 's'}',
+            style: TextStyle(fontSize: 11, color: c.textMuted),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _MetricCell(
+                label: 'Win Rate',
+                value: AppFormatters.pct(row.winRatePct, decimals: 1),
+              ),
+              _MetricCell(label: 'Profit Factor', value: pfText),
+              _MetricCell(
+                label: 'Expectancy',
+                value: AppFormatters.inr(row.expectancy, showSign: true),
+                color: c.pnlColor(row.expectancy),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _MetricCell(
+                label: 'Avg R',
+                value: row.avgR == null
+                    ? '—'
+                    : AppFormatters.rMultiple(row.avgR!),
+                color: row.avgR == null ? null : c.pnlColor(row.avgR!),
+              ),
+              _MetricCell(
+                label: 'Max DD',
+                value: row.maxDrawdown > 0
+                    ? AppFormatters.inr(-row.maxDrawdown)
+                    : AppFormatters.inr(0),
+                color: row.maxDrawdown > 0 ? c.loss : null,
+              ),
+              const Expanded(child: SizedBox()),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricCell extends StatelessWidget {
+  const _MetricCell({required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 10, color: c.textMuted)),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: tabularStyle(
+              TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: color ?? c.textPrimary,
+              ),
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}

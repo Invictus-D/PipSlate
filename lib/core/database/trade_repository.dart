@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../features/psychology/domain/psychology_models.dart';
 import '../../features/trades/domain/trade_models.dart';
 import '../seed/demo_seed_data.dart';
 import '../utils/trade_math.dart';
@@ -147,7 +148,49 @@ class DriftTradeRepository implements TradeRepository {
             );
       }
 
-      // Seed demo trades into Drift so Phase 1/2 starts with rich realistic data.
+      // Seed 2 starter Playbooks for Phase 5 strategy comparison.
+      const pbOrbId = 'pb-orb-breakout';
+      const pbPullbackId = 'pb-pullback';
+      await _db.batch((batch) {
+        batch.insertAllOnConflictUpdate(_db.playbooks, [
+          PlaybooksCompanion.insert(
+            id: pbOrbId,
+            name: 'ORB Breakout',
+            description: const Value(
+              'Opening range breakout with volume confirmation.',
+            ),
+            entryRules: const Value(
+              '• Wait for 15m range close\n• Volume > 1.5x average\n• Risk <= 1%',
+            ),
+            exitRules: const Value(
+              '• Trail SL below swing low\n• Partial exit at 2R',
+            ),
+            idealConditions: const Value('Trending / High momentum open'),
+            colorHex: const Value('#10B981'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PlaybooksCompanion.insert(
+            id: pbPullbackId,
+            name: 'Pullback',
+            description: const Value(
+              'Trend continuation entry on retest of key support/EMA.',
+            ),
+            entryRules: const Value(
+              '• Higher timeframe trend aligned\n• Bullish/bearish rejection candle',
+            ),
+            exitRules: const Value(
+              '• Target prior swing high/low\n• Hard SL behind structure',
+            ),
+            idealConditions: const Value('Steady trending market'),
+            colorHex: const Value('#3B82F6'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+      });
+
+      // Seed demo trades into Drift so Phase 1–5 start with rich realistic data.
       final baseDate = DateTime(
         now.year,
         now.month,
@@ -156,12 +199,33 @@ class DriftTradeRepository implements TradeRepository {
       for (var i = 0; i < DemoSeedData.trades.length; i++) {
         final d = DemoSeedData.trades[i];
         final isFno = d.marketLabel == 'F&O';
-        final entryAt = baseDate.add(Duration(days: i * 2, hours: 4));
+        final isWin = d.netPnl >= 0;
+        final entryAt = DateTime(
+          baseDate.year,
+          baseDate.month,
+          baseDate.day + i * 2,
+          9 + (i % 5),
+          30,
+        );
         final exitAt = entryAt.add(Duration(hours: isFno ? 2 : 5));
         final demoTradeTags = <TagModel>{
           seededTags[i % seededTags.length],
           if (d.netPnl > 3000) seededTags[0],
         }.toList();
+        final demoPlaybookId = d.setup == 'ORB Breakout'
+            ? pbOrbId
+            : d.setup == 'Pullback'
+            ? pbPullbackId
+            : null;
+        final demoMistakes = isWin
+            ? const <TradeMistakeLink>[]
+            : <TradeMistakeLink>[
+                TradeMistakeLink(
+                  mistakeId: 'mistake-default-${i == 1 ? 3 : 0}',
+                  name: DemoSeedData.defaultMistakes[i == 1 ? 3 : 0],
+                  colorHex: '#EF4444',
+                ),
+              ];
         final trade = TradeRecord(
           id: d.id,
           accountId: isFno ? defaultFnoAccountId : defaultEquityAccountId,
@@ -191,10 +255,15 @@ class DriftTradeRepository implements TradeRepository {
           setup: d.setup,
           rationale:
               'Demo ${d.setup} setup aligned with higher timeframe bias.',
-          notes: d.netPnl >= 0
+          notes: isWin
               ? 'Followed entry trigger and respected risk parameters.'
               : 'Stopped out at planned invalidation level.',
           tags: demoTradeTags,
+          playbookId: demoPlaybookId,
+          preMood: isWin ? 'Calm' : 'FOMO',
+          postMood: isWin ? 'Satisfied' : 'Frustrated',
+          disciplineScore: isWin ? 90 : 55,
+          mistakes: demoMistakes,
           createdAt: now,
           updatedAt: now,
         );
@@ -283,6 +352,54 @@ class DriftTradeRepository implements TradeRepository {
         }
       }
 
+      final mistakeLinkRows = await (_db.select(
+        _db.tradeMistakes,
+      )..where((tm) => tm.tradeId.isIn(ids))).get();
+      final activeMistakeRows =
+          await (_db.select(_db.mistakes)
+                ..where((m) => m.deletedAt.isNull())
+                ..orderBy([(m) => OrderingTerm.asc(m.name)]))
+              .get();
+      final mistakeById = <String, Mistake>{
+        for (final m in activeMistakeRows) m.id: m,
+      };
+      final mistakesByTrade = <String, List<TradeMistakeLink>>{};
+      for (final link in mistakeLinkRows) {
+        final m = mistakeById[link.mistakeId];
+        if (m != null) {
+          mistakesByTrade
+              .putIfAbsent(link.tradeId, () => [])
+              .add(
+                TradeMistakeLink(
+                  mistakeId: m.id,
+                  name: m.name,
+                  colorHex: m.colorHex ?? '#EF4444',
+                  estimatedCost: link.estimatedCost,
+                ),
+              );
+        }
+      }
+
+      final checklistRows =
+          await (_db.select(_db.tradeChecklistItems)
+                ..where((ci) => ci.tradeId.isIn(ids))
+                ..orderBy([(ci) => OrderingTerm.asc(ci.sortOrder)]))
+              .get();
+      final checklistByTrade = <String, List<TradeChecklistItemModel>>{};
+      for (final ci in checklistRows) {
+        checklistByTrade
+            .putIfAbsent(ci.tradeId, () => [])
+            .add(
+              TradeChecklistItemModel(
+                id: ci.id,
+                tradeId: ci.tradeId,
+                label: ci.label,
+                isChecked: ci.isChecked,
+                sortOrder: ci.sortOrder,
+              ),
+            );
+      }
+
       final execByTrade = <String, List<TradeExecutionModel>>{};
       for (final e in execRows) {
         execByTrade
@@ -347,6 +464,12 @@ class DriftTradeRepository implements TradeRepository {
               executions: execByTrade[r.id] ?? const [],
               attachments: attachByTrade[r.id] ?? const [],
               tags: tagsByTrade[r.id] ?? const [],
+              playbookId: r.playbookId,
+              preMood: r.preMood,
+              postMood: r.postMood,
+              disciplineScore: r.disciplineScore,
+              mistakes: mistakesByTrade[r.id] ?? const [],
+              checklistItems: checklistByTrade[r.id] ?? const [],
               createdAt: r.createdAt,
               updatedAt: r.updatedAt,
             ),
@@ -390,6 +513,10 @@ class DriftTradeRepository implements TradeRepository {
               rMultiple: Value(trade.rMultiple),
               rationale: Value(trade.rationale),
               notes: Value(trade.notes),
+              playbookId: Value(trade.playbookId),
+              preMood: Value(trade.preMood),
+              postMood: Value(trade.postMood),
+              disciplineScore: Value(trade.disciplineScore),
               createdAt: trade.createdAt.toUtc(),
               updatedAt: now,
               deletedAt: const Value(null),
@@ -456,6 +583,46 @@ class DriftTradeRepository implements TradeRepository {
             trade.tags.map(
               (tag) =>
                   TradeTagsCompanion.insert(tradeId: trade.id, tagId: tag.id),
+            ),
+          );
+        });
+      }
+
+      // Replace trade_mistakes links cleanly inside the transaction.
+      await (_db.delete(
+        _db.tradeMistakes,
+      )..where((tm) => tm.tradeId.equals(trade.id))).go();
+      if (trade.mistakes.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.tradeMistakes,
+            trade.mistakes.map(
+              (m) => TradeMistakesCompanion.insert(
+                tradeId: trade.id,
+                mistakeId: m.mistakeId,
+                estimatedCost: Value(m.estimatedCost),
+              ),
+            ),
+          );
+        });
+      }
+
+      // Replace trade_checklist_items cleanly inside the transaction.
+      await (_db.delete(
+        _db.tradeChecklistItems,
+      )..where((ci) => ci.tradeId.equals(trade.id))).go();
+      if (trade.checklistItems.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.tradeChecklistItems,
+            trade.checklistItems.map(
+              (ci) => TradeChecklistItemsCompanion.insert(
+                id: ci.id,
+                tradeId: trade.id,
+                label: ci.label,
+                isChecked: Value(ci.isChecked),
+                sortOrder: Value(ci.sortOrder),
+              ),
             ),
           );
         });

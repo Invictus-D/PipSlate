@@ -9,6 +9,8 @@ import '../features/calendar/daily_review_screen.dart';
 import '../features/calendar/weekly_review_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/more/more_screen.dart';
+import '../features/psychology/playbooks_screen.dart';
+import '../features/psychology/psychology_screen.dart';
 import '../features/tags/tags_screen.dart';
 import '../features/trades/application/trades_controller.dart';
 import '../features/trades/domain/trade_models.dart';
@@ -75,6 +77,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/tags', builder: (context, state) => const TagsScreen()),
+      GoRoute(
+        path: '/psychology',
+        builder: (context, state) => const PsychologyScreen(),
+      ),
+      GoRoute(
+        path: '/playbooks',
+        builder: (context, state) => const PlaybooksScreen(),
+      ),
       GoRoute(
         path: '/trades/new',
         builder: (context, state) => const TradeFormScreen(),

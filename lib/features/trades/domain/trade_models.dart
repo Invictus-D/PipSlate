@@ -1,4 +1,5 @@
 import '../../../core/utils/trade_math.dart';
+import '../../psychology/domain/psychology_models.dart';
 
 /// Market segment values matching DB `market` column.
 enum TradeMarket {
@@ -221,6 +222,12 @@ class TradeRecord {
     this.executions = const [],
     this.attachments = const [],
     this.tags = const [],
+    this.playbookId,
+    this.preMood,
+    this.postMood,
+    this.disciplineScore,
+    this.mistakes = const [],
+    this.checklistItems = const [],
   });
 
   final String id;
@@ -248,10 +255,17 @@ class TradeRecord {
   final List<TradeExecutionModel> executions;
   final List<TradeAttachmentModel> attachments;
   final List<TagModel> tags;
+  final String? playbookId;
+  final String? preMood;
+  final String? postMood;
+  final int? disciplineScore;
+  final List<TradeMistakeLink> mistakes;
+  final List<TradeChecklistItemModel> checklistItems;
   final DateTime createdAt;
   final DateTime updatedAt;
 
   Set<String> get tagIds => tags.map((t) => t.id).toSet();
+  Set<String> get mistakeIds => mistakes.map((m) => m.mistakeId).toSet();
 
   List<TradeExecutionModel> get entryLegs =>
       executions.where((e) => e.legType == ExecutionLegType.entry).toList();
@@ -468,6 +482,16 @@ class TradeRecord {
     List<TradeExecutionModel>? executions,
     List<TradeAttachmentModel>? attachments,
     List<TagModel>? tags,
+    String? playbookId,
+    bool clearPlaybookId = false,
+    String? preMood,
+    bool clearPreMood = false,
+    String? postMood,
+    bool clearPostMood = false,
+    int? disciplineScore,
+    bool clearDisciplineScore = false,
+    List<TradeMistakeLink>? mistakes,
+    List<TradeChecklistItemModel>? checklistItems,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -497,6 +521,14 @@ class TradeRecord {
       executions: executions ?? this.executions,
       attachments: attachments ?? this.attachments,
       tags: tags ?? this.tags,
+      playbookId: clearPlaybookId ? null : (playbookId ?? this.playbookId),
+      preMood: clearPreMood ? null : (preMood ?? this.preMood),
+      postMood: clearPostMood ? null : (postMood ?? this.postMood),
+      disciplineScore: clearDisciplineScore
+          ? null
+          : (disciplineScore ?? this.disciplineScore),
+      mistakes: mistakes ?? this.mistakes,
+      checklistItems: checklistItems ?? this.checklistItems,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
