@@ -324,8 +324,9 @@ class TradeRecord {
 
   /// Total exited quantity across exit legs (or full qty when closed without legs).
   double get totalExitQty {
-    if (executions.isEmpty)
+    if (executions.isEmpty) {
       return status == TradeStatus.closed && exitPrice != null ? quantity : 0;
+    }
     final legs = exitLegs;
     if (legs.isNotEmpty) {
       return TradeMath.totalQuantity(legs.map((e) => e.toMathLeg()).toList());

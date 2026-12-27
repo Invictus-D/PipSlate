@@ -43,8 +43,9 @@ class AppFormatters {
     final cents = value.toStringAsFixed(2);
     if (double.tryParse(cents) == value) return cents;
     final fixed = value.toStringAsFixed(10);
-    if (fixed.contains('e') || double.tryParse(fixed) == 0)
+    if (fixed.contains('e') || double.tryParse(fixed) == 0) {
       return value.toString();
+    }
     return fixed
         .replaceFirst(RegExp(r'0+$'), '')
         .replaceFirst(RegExp(r'\.$'), '');

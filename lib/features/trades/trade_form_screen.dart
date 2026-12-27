@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -197,16 +197,17 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   Widget _live(Widget Function(TradeRecord) build) =>
       ValueListenableBuilder<int>(
         valueListenable: _signal,
-        builder: (_, __, ___) => build(_buildPreviewRecord()),
+        builder: (_, _, _) => build(_buildPreviewRecord()),
       );
 
   void _syncLegs() {
     final entry = _legs.where((l) => l.legType == ExecutionLegType.entry);
     final exit = _legs.where((l) => l.legType == ExecutionLegType.exit);
-    if (entry.isNotEmpty)
+    if (entry.isNotEmpty) {
       _entryAt = entry
           .map((l) => l.executedAt)
           .reduce((a, b) => a.isBefore(b) ? a : b);
+    }
     _exitAt = exit.isEmpty
         ? null
         : exit.map((l) => l.executedAt).reduce((a, b) => a.isAfter(b) ? a : b);
@@ -304,12 +305,14 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       decoration: InputDecoration(labelText: label),
       validator: (text) {
         final value = double.tryParse(text?.trim() ?? '');
-        if (value == null || !value.isFinite || value <= 0)
+        if (value == null || !value.isFinite || value <= 0) {
           return 'Enter a positive number';
+        }
         if (ctrl == _qtyCtrl &&
             (!_units.isFinite ||
-                (_lots && _parse(_lotSizeCtrl) > 0 && _units == 0)))
+                (_lots && _parse(_lotSizeCtrl) > 0 && _units == 0))) {
           return 'Check size';
+        }
         return null;
       },
     );
@@ -779,7 +782,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       );
       context.pop();
     } catch (e) {
-      if (mounted) _message("Could not save trade. $e");
+      if (mounted) _message('Could not save trade. $e');
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -893,8 +896,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 autocorrect: false,
                 onChanged: (v) {
                   if (widget.prefill == null) _resetRate(v, accounts);
-                  if (_lots && !_isEditing && widget.prefill == null)
+                  if (_lots && !_isEditing && widget.prefill == null) {
                     _lotSizeCtrl.clear();
+                  }
                 },
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
@@ -921,8 +925,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                             _lotSizeCtrl.clear();
                           }
                           _symbolCtrl.text = symbol;
-                          if (widget.prefill == null)
+                          if (widget.prefill == null) {
                             _resetRate(symbol, accounts);
+                          }
                         },
                       ),
                   ],
@@ -945,12 +950,12 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 ),
                 segments: const [
                   ButtonSegment(
-                    icon: const Icon(Icons.north_east_rounded, size: 16),
+                    icon: Icon(Icons.north_east_rounded, size: 16),
                     value: TradeDirection.long,
                     label: Text('Buy / Long'),
                   ),
                   ButtonSegment(
-                    icon: const Icon(Icons.south_east_rounded, size: 16),
+                    icon: Icon(Icons.south_east_rounded, size: 16),
                     value: TradeDirection.short,
                     label: Text('Sell / Short'),
                   ),
@@ -1105,17 +1110,18 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       ),
                   ],
                   onChanged: (v) {
-                    if (v != null && v != _accountId)
+                    if (v != null && v != _accountId) {
                       setState(() {
                         _accountId = v;
                         _resetRate(_symbolCtrl.text, accounts);
                       });
+                    }
                   },
                 ),
               const SizedBox(height: 10),
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _symbolCtrl,
-                builder: (_, value, __) {
+                builder: (_, value, _) {
                   final currency =
                       accounts
                           .where((a) => a.id == _accountId)
@@ -1124,8 +1130,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       '';
                   final quote = _quote(value.text);
                   if ((quote == null || quote == currency) &&
-                      _rateCtrl.text == '1')
+                      _rateCtrl.text == '1') {
                     return const SizedBox.shrink();
+                  }
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: TextFormField(
@@ -1452,7 +1459,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                           ? Image.file(
                                               file,
                                               cacheWidth: 480,
-                                              errorBuilder: (_, __, ___) =>
+                                              errorBuilder: (_, _, _) =>
                                                   const Icon(
                                                     Icons.broken_image_outlined,
                                                   ),

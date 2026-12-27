@@ -389,8 +389,9 @@ class ImportEngine {
     final m = (rawMarket ?? '').toLowerCase();
     final sym = symbol.toUpperCase();
     final pair = sym.replaceAll(RegExp('[^A-Z]'), '');
-    if (m.contains('cfd') || m.contains('contract for difference'))
+    if (m.contains('cfd') || m.contains('contract for difference')) {
       return TradeMarket.cfd;
+    }
     if (m.trim() == 'forex' || m.trim() == 'fx') return TradeMarket.forex;
     if (m.trim() == 'crypto') return TradeMarket.crypto;
     if (RegExp(
@@ -398,8 +399,9 @@ class ImportEngine {
     ).hasMatch(sym.replaceAll('/', ''))) {
       return TradeMarket.cfd;
     }
-    if (RegExp(r'^(BTC|ETH|SOL)(USD|USDC|USDT)$').hasMatch(pair))
+    if (RegExp(r'^(BTC|ETH|SOL)(USD|USDC|USDT)$').hasMatch(pair)) {
       return TradeMarket.crypto;
+    }
     if (RegExp(
       r'^(USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD)(USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD)$',
     ).hasMatch(pair)) {

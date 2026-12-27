@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Curated tag color palette tuned for high contrast in both Dark & Light modes.
 const List<String> kTagPaletteHex = [

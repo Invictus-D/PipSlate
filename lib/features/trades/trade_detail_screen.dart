@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -150,7 +150,7 @@ class TradeDetailScreen extends ConsumerWidget {
           !fee.isFinite ||
           fee < 0 ||
           DateTime.now().isBefore(trade.entryAt)) {
-        if (context.mounted)
+        if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
@@ -158,6 +158,7 @@ class TradeDetailScreen extends ConsumerWidget {
               ),
             ),
           );
+        }
       } else {
         await ref
             .read(tradesActionsProvider)
@@ -561,7 +562,7 @@ class TradeDetailScreen extends ConsumerWidget {
                                     Image.file(
                                       file,
                                       cacheWidth: 480,
-                                      errorBuilder: (_, __, ___) => const Icon(
+                                      errorBuilder: (_, _, _) => const Icon(
                                         Icons.broken_image_outlined,
                                       ),
                                       fit: BoxFit.cover,

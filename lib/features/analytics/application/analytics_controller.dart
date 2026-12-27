@@ -54,8 +54,9 @@ final reportingAccountProvider = Provider<String?>((ref) {
   );
   final accounts =
       ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
-  if (selected != null && accounts.any((a) => a.id == selected))
+  if (selected != null && accounts.any((a) => a.id == selected)) {
     return selected;
+  }
   return accounts.map((a) => a.currency).toSet().length > 1
       ? accounts.first.id
       : null;

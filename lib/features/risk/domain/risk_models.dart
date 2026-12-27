@@ -348,21 +348,24 @@ class RiskEngine {
     double finalQty;
     if (input.lotSize != null && input.lotSize! > 0) {
       final steps = rawQty / input.lotSize! / input.lotStep;
-      if (!steps.isFinite)
+      if (!steps.isFinite) {
         return const PositionSizeResult(
           isValid: false,
           validationError: 'Check units and step.',
         );
+      }
       lots = (steps + 1e-10).floor() * input.lotStep;
-      if (lots * input.lotSize! > rawQty * (1 + 1e-12))
+      if (lots * input.lotSize! > rawQty * (1 + 1e-12)) {
         lots = (steps.floor() * input.lotStep);
+      }
       finalQty = lots * input.lotSize!;
     } else {
-      if (!rawQty.isFinite)
+      if (!rawQty.isFinite) {
         return const PositionSizeResult(
           isValid: false,
           validationError: 'Check price distance.',
         );
+      }
       finalQty = (rawQty * 1e10).floorToDouble() / 1e10;
     }
 
@@ -422,8 +425,10 @@ class RiskEngine {
       if (t.status == TradeStatus.closed || t.totalExitQty > 0) {
         realizedPnl += t.netPnl;
         for (final slice in t.byExitDay) {
-          if (CalendarEngine.dateKey(slice.exitAt ?? slice.entryAt) == todayKey)
+          if (CalendarEngine.dateKey(slice.exitAt ?? slice.entryAt) ==
+              todayKey) {
             todayPnl += slice.netPnl;
+          }
         }
       }
 

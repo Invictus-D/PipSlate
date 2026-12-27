@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Semantic color tokens for the locked `1+2 Combo` design system:
 /// - Dark Mode (default): Crisp Dark Fintech Terminal

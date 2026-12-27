@@ -209,8 +209,9 @@ class DriftTradeRepository implements TradeRepository {
     if (await (_db.select(
           _db.settings,
         )..where((s) => s.key.equals(marker))).getSingleOrNull() !=
-        null)
+        null) {
       return;
+    }
     final accounts = await _db.select(_db.accounts).get();
     final now = DateTime.now().toUtc();
     const legacy = {
@@ -228,8 +229,9 @@ class DriftTradeRepository implements TradeRepository {
               sample.$3 != a.startingBalance ||
               a.createdAt != a.updatedAt ||
               a.isArchived ||
-              a.deletedAt != null)
+              a.deletedAt != null) {
             continue;
+          }
           final tx =
               await (_db.select(_db.accountTransactions)
                     ..where((t) => t.accountId.equals(a.id))
@@ -253,8 +255,9 @@ class DriftTradeRepository implements TradeRepository {
           if (accounts.any(
             (a) =>
                 a.marketType == market.key || a.id == 'journal-${market.key}',
-          ))
+          )) {
             continue;
+          }
           await _db
               .into(_db.accounts)
               .insert(

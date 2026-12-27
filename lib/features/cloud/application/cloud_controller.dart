@@ -317,10 +317,11 @@ class BrokerConnectionsNotifier
   ) async {
     final store = ref.read(secureCredentialsStoreProvider);
     final valid = await adapter.testConnection(credentials);
-    if (!valid)
+    if (!valid) {
       throw StateError(
         'Read-only permissions and complete pair details required.',
       );
+    }
     await store.saveBrokerCredentials(adapter.providerId, credentials);
     if (!ref.mounted) return;
     state = {

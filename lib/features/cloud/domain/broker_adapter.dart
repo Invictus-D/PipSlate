@@ -280,8 +280,9 @@ class BinanceReadOnlyAdapter implements BrokerAdapter {
 
   @override
   Future<bool> testConnection(Map<String, String> credentials) async {
-    if (requiredFields.any((f) => (credentials[f.key] ?? '').trim().isEmpty))
+    if (requiredFields.any((f) => (credentials[f.key] ?? '').trim().isEmpty)) {
       return false;
+    }
     final pair = credentials['symbol']!.toUpperCase(),
         quote = credentials['quote']!.toUpperCase();
     final rate = double.tryParse(credentials['rate']!) ?? 0;
@@ -289,8 +290,9 @@ class BinanceReadOnlyAdapter implements BrokerAdapter {
         rate <= 0 ||
         !RegExp(r'^[A-Z0-9]{4,24}$').hasMatch(pair) ||
         !pair.endsWith(quote) ||
-        pair.length <= quote.length)
+        pair.length <= quote.length) {
       return false;
+    }
     final permissions = await _get(
       credentials,
       '/sapi/v1/account/apiRestrictions',
@@ -315,8 +317,9 @@ class BinanceReadOnlyAdapter implements BrokerAdapter {
     required String targetAccountId,
     DateTime? since,
   }) async {
-    if (!await testConnection(credentials))
+    if (!await testConnection(credentials)) {
       throw StateError('Use a read-only key and complete pair details.');
+    }
     final pair = credentials['symbol']!.toUpperCase(),
         quote = credentials['quote']!.toUpperCase();
     final base = pair.substring(0, pair.length - quote.length),

@@ -41,7 +41,7 @@ class SupabaseSyncService {
       );
     }
     if (_initialized) return;
-    await Supabase.initialize(url: trimmedUrl, anonKey: trimmedKey);
+    await Supabase.initialize(url: trimmedUrl, publishableKey: trimmedKey);
     _initialized = true;
   }
 
@@ -226,18 +226,21 @@ class SupabaseSyncService {
     for (final entry in records.entries) {
       final remote = metadata[entry.key];
       if (incoming.containsKey(entry.key) ||
-          (remote != null && !stamp(entry.value).isAfter(remote)))
+          (remote != null && !stamp(entry.value).isAfter(remote))) {
         continue;
+      }
       for (final image in _images(entry.key, entry.value)) {
         final path = image['filePath'] as String;
         final file = File(path);
-        if (!await file.exists())
+        if (!await file.exists()) {
           throw StateError(
             'Missing local screenshot. Restore it or remove its link before syncing.',
           );
+        }
         final actual = await file.resolveSymbolicLinks();
-        if (!p.isWithin(await root.resolveSymbolicLinks(), actual))
+        if (!p.isWithin(await root.resolveSymbolicLinks(), actual)) {
           throw StateError('Invalid screenshot path.');
+        }
         final name = p.basename(actual);
         final key = 'cloud_image_v2/$userId/$name';
         final marker = await (_db.select(
@@ -278,8 +281,9 @@ class SupabaseSyncService {
       final row = entry.value;
       for (final image in _images(entry.key, row)) {
         final name = p.basename(image['filePath'] as String);
-        if (name.isEmpty || name == '.' || name == '..')
+        if (name.isEmpty || name == '.' || name == '..') {
           throw const FormatException('Invalid image name');
+        }
         final dest = File(p.join(folder.path, name));
         if (!await dest.exists()) {
           final bytes = await bucket.download('$userId/$name');
@@ -292,8 +296,9 @@ class SupabaseSyncService {
       }
       for (final child in children.keys) {
         final parts = row.remove(child);
-        if (parts is List)
+        if (parts is List) {
           (delta[child] ??= []).addAll(parts.cast<Map<String, dynamic>>());
+        }
       }
       (delta[kind] ??= []).add(row);
     }
@@ -351,10 +356,11 @@ class SupabaseSyncService {
       for (final row
           in ((data[child.key] as List?) ?? []).cast<Map<String, dynamic>>()) {
         final parent = result['$kind/${row[id]}'];
-        if (parent != null)
+        if (parent != null) {
           (parent[child.key] ??= <Map<String, dynamic>>[]).add(
             Map<String, dynamic>.of(row),
           );
+        }
       }
     }
     return result;
@@ -365,8 +371,9 @@ class SupabaseSyncService {
     Map<String, dynamic> row,
   ) sync* {
     if (key.startsWith('playbookExamples/')) yield row;
-    if (row['attachments'] is List)
+    if (row['attachments'] is List) {
       yield* (row['attachments'] as List).cast<Map<String, dynamic>>();
+    }
   }
 
   /// Requests deletion of the user's cloud rows and signs out.

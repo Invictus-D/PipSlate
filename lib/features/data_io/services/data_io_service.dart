@@ -2,7 +2,6 @@ import 'dart:isolate';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
@@ -197,8 +196,9 @@ class DataIoService {
         final dt = slice.exitAt ?? slice.entryAt;
         final ym = '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
         monthlyPnl[ym] = (monthlyPnl[ym] ?? 0) + slice.netPnl;
-        if (seenMonths.add(ym))
+        if (seenMonths.add(ym)) {
           monthlyCounts[ym] = (monthlyCounts[ym] ?? 0) + 1;
+        }
       }
     }
 
@@ -209,7 +209,7 @@ class DataIoService {
           : v < 0
           ? '-'
           : (sign ? '+' : '');
-      return '${prefix}$absStr';
+      return '$prefix$absStr';
     }
 
     final doc = pw.Document();
@@ -230,7 +230,7 @@ class DataIoService {
                 children: [
                   pw.Text(
                     'Trading Journal Performance Report',
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 18,
                       fontWeight: pw.FontWeight.bold,
                       color: PdfColors.blueGrey900,
@@ -260,7 +260,7 @@ class DataIoService {
           // Summary KPI Grid.
           pw.Text(
             'SUMMARY KPIs',
-            style: pw.TextStyle(
+            style: const pw.TextStyle(
               fontSize: 9,
               fontWeight: pw.FontWeight.bold,
               color: PdfColors.blueGrey700,
@@ -325,7 +325,7 @@ class DataIoService {
           if (equity.length >= 2) ...[
             pw.Text(
               'EQUITY CURVE (CUMULATIVE NET P&L)',
-              style: pw.TextStyle(
+              style: const pw.TextStyle(
                 fontSize: 9,
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.blueGrey700,
@@ -380,7 +380,7 @@ class DataIoService {
           if (sortedMonths.isNotEmpty) ...[
             pw.Text(
               'MONTHLY SUMMARY',
-              style: pw.TextStyle(
+              style: const pw.TextStyle(
                 fontSize: 9,
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.blueGrey700,
@@ -388,7 +388,7 @@ class DataIoService {
             ),
             pw.SizedBox(height: 6),
             pw.TableHelper.fromTextArray(
-              headerStyle: pw.TextStyle(
+              headerStyle: const pw.TextStyle(
                 fontSize: 8.5,
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.white,
@@ -413,7 +413,7 @@ class DataIoService {
           // Detailed Trade List (for review & tax filing).
           pw.Text(
             'TRADE LOG (${trades.length})',
-            style: pw.TextStyle(
+            style: const pw.TextStyle(
               fontSize: 9,
               fontWeight: pw.FontWeight.bold,
               color: PdfColors.blueGrey700,
@@ -421,7 +421,7 @@ class DataIoService {
           ),
           pw.SizedBox(height: 6),
           pw.TableHelper.fromTextArray(
-            headerStyle: pw.TextStyle(
+            headerStyle: const pw.TextStyle(
               fontSize: 7.5,
               fontWeight: pw.FontWeight.bold,
               color: PdfColors.white,
@@ -1081,8 +1081,9 @@ class DataIoService {
         for (final row in listOf('settings')) {
           final key = row['key']?.toString();
           final value = row['value']?.toString();
-          if (key == null || value == null || key.startsWith('cloud_'))
+          if (key == null || value == null || key.startsWith('cloud_')) {
             continue;
+          }
           await _db
               .into(_db.settings)
               .insertOnConflictUpdate(
@@ -1107,8 +1108,9 @@ class DataIoService {
         screenshotsRestored: restoredFiles.length,
       );
     } catch (_) {
-      if (staged != null && await staged.exists())
+      if (staged != null && await staged.exists()) {
         await staged.delete(recursive: true);
+      }
       rethrow;
     }
   }

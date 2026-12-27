@@ -1,6 +1,6 @@
 import 'dart:isolate';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -186,10 +186,11 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
         ),
       );
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Import failed. $e')));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -690,7 +691,7 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
                       mixed
                           ? 'Filter to one currency for PDF'
                           : 'PDF Performance Report',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     Text(
                       'KPI summary, equity curve, monthly breakdown & tax-ready trade log.',
