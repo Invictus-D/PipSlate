@@ -12,6 +12,8 @@ enum BrokerTemplateId {
   mt4Mt5('mt4_mt5', 'MT4 / MT5'),
   binance('binance', 'Binance');
 
+  static const supported = [generic, mt4Mt5, binance];
+
   const BrokerTemplateId(this.key, this.label);
   final String key;
   final String label;
@@ -248,7 +250,12 @@ class ImportEngine {
     'id',
   ];
 
-  static const _marketAliases = <String>['segment', 'exchange', 'asset class'];
+  static const _marketAliases = <String>[
+    'segment',
+    'asset class',
+    'market',
+    'exchange',
+  ];
 
   static String _norm(String s) =>
       s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -380,6 +387,23 @@ class ImportEngine {
   ) {
     final m = (rawMarket ?? '').toLowerCase();
     final sym = symbol.toUpperCase();
+    final pair = sym.replaceAll(RegExp('[^A-Z]'), '');
+    if (m.contains('cfd') || m.contains('contract for difference'))
+      return TradeMarket.cfd;
+    if (m.trim() == 'forex' || m.trim() == 'fx') return TradeMarket.forex;
+    if (m.trim() == 'crypto') return TradeMarket.crypto;
+    if (RegExp(
+      r'^(XAUUSD|XAGUSD|NAS100|US30|US500|USOIL)',
+    ).hasMatch(sym.replaceAll('/', ''))) {
+      return TradeMarket.cfd;
+    }
+    if (RegExp(r'^(BTC|ETH|SOL)(USD|USDC|USDT)$').hasMatch(pair))
+      return TradeMarket.crypto;
+    if (RegExp(
+      r'^(USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD)(USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD)$',
+    ).hasMatch(pair)) {
+      return TradeMarket.forex;
+    }
     if (template == BrokerTemplateId.binance ||
         m.contains('crypto') ||
         sym.endsWith('USDT') ||
@@ -422,9 +446,9 @@ class ImportEngine {
     final exitStamp = exitAt == null
         ? 'open'
         : '${exitAt.year}-${exitAt.month}-${exitAt.day}T${exitAt.hour}:${exitAt.minute}';
-    final exitPx = exitPrice == null ? 'open' : exitPrice.toStringAsFixed(2);
+    final exitPx = exitPrice == null ? 'open' : exitPrice.toString();
     return '${symbol.toUpperCase()}|${direction.name}|'
-        '${entryPrice.toStringAsFixed(2)}|${quantity.toStringAsFixed(4)}|'
+        '$entryPrice|$quantity|'
         '$entryStamp|$exitPx|$exitStamp';
   }
 
@@ -436,6 +460,7 @@ class ImportEngine {
     required String targetAccountId,
     required BrokerTemplateId template,
     required List<TradeRecord> existingTrades,
+    bool supportedOnly = false,
     String? importSourceTag,
   }) {
     if (!mapping.isValidMinimum) {
@@ -488,6 +513,13 @@ class ImportEngine {
       final charges = parseNumber(cell(row, mapping.charges)) ?? 0;
       final refRaw = cell(row, mapping.externalRef);
 
+      final market = _inferMarket(cell(row, mapping.market), symbol, template);
+      if (supportedOnly && !TradeMarket.supported.contains(market)) {
+        errors.add(
+          'Row $rowNum ($symbol): Map the market to Forex, CFD or Crypto.',
+        );
+        continue;
+      }
       fills.add(
         _ParsedFill(
           rowNumber: rowNum,
@@ -499,7 +531,7 @@ class ImportEngine {
           executedAt: dt,
           exitAt: exitAt,
           charges: charges.abs(),
-          market: _inferMarket(cell(row, mapping.market), symbol, template),
+          market: market,
           externalRef: refRaw.isEmpty ? null : refRaw,
         ),
       );
@@ -540,7 +572,7 @@ class ImportEngine {
     }
 
     // Separate direct round-trip rows (have exitPrice) vs execution fills to FIFO-pair.
-    final toPairBySymbol = <String, List<_ParsedFill>>{};
+    final toPairBySymbol = <(String, TradeMarket), List<_ParsedFill>>{};
     for (final f in fills) {
       if (f.exitPrice != null) {
         final tradeId = _newUuid();
@@ -564,7 +596,7 @@ class ImportEngine {
           ),
         );
       } else {
-        toPairBySymbol.putIfAbsent(f.symbol, () => []).add(f);
+        toPairBySymbol.putIfAbsent((f.symbol, f.market), () => []).add(f);
       }
     }
 
@@ -666,7 +698,7 @@ class ImportEngine {
           TradeRecord(
             id: tradeId,
             accountId: targetAccountId,
-            symbol: entry.key,
+            symbol: entry.key.$1,
             market: open.market,
             direction: open.isBuy ? TradeDirection.long : TradeDirection.short,
             status: TradeStatus.open,

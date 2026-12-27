@@ -21,11 +21,9 @@ class AccountsScreen extends ConsumerWidget {
   const AccountsScreen({super.key});
 
   static const _marketTypes = <String, String>{
-    'fno': 'F&O',
-    'equity': 'Equity',
+    'cfd': 'CFD',
     'forex': 'Forex',
     'crypto': 'Crypto',
-    'mixed': 'Mixed',
   };
 
   static const _currencies = <String>['INR', 'USD', 'EUR', 'GBP'];
@@ -105,7 +103,7 @@ class AccountsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  AppFormatters.inr(combined.totalLiveEquity),
+                  AppFormatters.amount(combined.totalLiveEquity),
                   style: tabularStyle(
                     TextStyle(
                       fontSize: 30,
@@ -119,7 +117,7 @@ class AccountsScreen extends ConsumerWidget {
                   children: [
                     _MiniMetric(
                       label: 'Realized P&L',
-                      value: AppFormatters.inr(
+                      value: AppFormatters.amount(
                         combined.totalRealizedPnl,
                         showSign: true,
                       ),
@@ -127,7 +125,7 @@ class AccountsScreen extends ConsumerWidget {
                     ),
                     _MiniMetric(
                       label: 'Today P&L',
-                      value: AppFormatters.inr(
+                      value: AppFormatters.amount(
                         combined.totalTodayPnl,
                         showSign: true,
                       ),
@@ -135,7 +133,7 @@ class AccountsScreen extends ConsumerWidget {
                     ),
                     _MiniMetric(
                       label: 'Net Transfers',
-                      value: AppFormatters.inr(
+                      value: AppFormatters.amount(
                         combined.totalDeposits - combined.totalWithdrawals,
                         showSign: true,
                       ),
@@ -274,9 +272,9 @@ class AccountsScreen extends ConsumerWidget {
                               children: [
                                 Text(
                                   acc.name,
-                                  style: Theme.of(consumerCtx)
-                                      .textTheme
-                                      .titleLarge,
+                                  style: Theme.of(
+                                    consumerCtx,
+                                  ).textTheme.titleLarge,
                                 ),
                                 Text(
                                   '${acc.broker ?? 'No broker'} • ${_marketTypes[acc.marketType] ?? acc.marketType} • ${acc.currency}',
@@ -308,7 +306,7 @@ class AccountsScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Live Equity: ${AppFormatters.inr(summary.liveEquity)}',
+                                  'Live Equity: ${AppFormatters.amount(summary.liveEquity)}',
                                   style: tabularStyle(
                                     const TextStyle(
                                       fontSize: 18,
@@ -321,13 +319,13 @@ class AccountsScreen extends ConsumerWidget {
                                   children: [
                                     _MiniMetric(
                                       label: 'Starting',
-                                      value: AppFormatters.inr(
+                                      value: AppFormatters.amount(
                                         acc.startingBalance,
                                       ),
                                     ),
                                     _MiniMetric(
                                       label: 'Deposits',
-                                      value: AppFormatters.inr(
+                                      value: AppFormatters.amount(
                                         summary.totalDeposits,
                                         showSign: true,
                                       ),
@@ -336,10 +334,10 @@ class AccountsScreen extends ConsumerWidget {
                                     _MiniMetric(
                                       label: 'Withdrawals',
                                       value: summary.totalWithdrawals > 0
-                                          ? AppFormatters.inr(
+                                          ? AppFormatters.amount(
                                               -summary.totalWithdrawals,
                                             )
-                                          : AppFormatters.inr(0),
+                                          : AppFormatters.amount(0),
                                       color: summary.totalWithdrawals > 0
                                           ? c.loss
                                           : null,
@@ -349,7 +347,7 @@ class AccountsScreen extends ConsumerWidget {
                                 const Divider(height: 20),
                                 Text(
                                   'Risk Rules: '
-                                  '${risk.effectiveLossLimit != null ? 'Max Loss ${AppFormatters.inr(risk.effectiveLossLimit!)}/day' : 'No loss cap'}'
+                                  '${risk.effectiveLossLimit != null ? 'Max Loss ${AppFormatters.amount(risk.effectiveLossLimit!)}/day' : 'No loss cap'}'
                                   '  •  '
                                   '${acc.maxTradesPerDay != null ? 'Max ${acc.maxTradesPerDay} trades/day' : 'Unlimited trades'}'
                                   '  •  Default ${acc.defaultRiskPct.toStringAsFixed(1)}% risk',
@@ -415,9 +413,9 @@ class AccountsScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 'Deposits & Withdrawals',
-                                style: Theme.of(consumerCtx)
-                                    .textTheme
-                                    .titleMedium,
+                                style: Theme.of(
+                                  consumerCtx,
+                                ).textTheme.titleMedium,
                               ),
                               const Spacer(),
                               FilledButton.icon(
@@ -485,7 +483,7 @@ class AccountsScreen extends ConsumerWidget {
                                       ),
                                     ),
                                     Text(
-                                      AppFormatters.inr(
+                                      AppFormatters.amount(
                                         tx.type ==
                                                 AccountTransactionType.deposit
                                             ? tx.amount
@@ -720,8 +718,8 @@ class AccountsScreen extends ConsumerWidget {
     final riskPctCtrl = TextEditingController(
       text: fmtNum(existing?.defaultRiskPct ?? 1.0),
     );
-    var marketType = existing?.marketType ?? 'fno';
-    var currency = existing?.currency ?? 'INR';
+    var marketType = existing?.marketType ?? 'cfd';
+    var currency = existing?.currency ?? 'USD';
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -769,7 +767,7 @@ class AccountsScreen extends ConsumerWidget {
                           controller: nameCtrl,
                           decoration: const InputDecoration(
                             labelText: 'Account Name',
-                            hintText: 'e.g. Zerodha F&O, Swing Portfolio',
+                            hintText: 'e.g. Gold CFD, Forex Demo',
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -777,7 +775,7 @@ class AccountsScreen extends ConsumerWidget {
                           controller: brokerCtrl,
                           decoration: const InputDecoration(
                             labelText: 'Broker (optional)',
-                            hintText: 'e.g. Zerodha, Groww, Upstox',
+                            hintText: 'Broker or exchange name',
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -785,21 +783,27 @@ class AccountsScreen extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: DropdownButtonFormField<String>(
-                                initialValue:
-                                    _marketTypes.containsKey(marketType)
-                                    ? marketType
-                                    : 'mixed',
+                                initialValue: marketType,
                                 decoration: const InputDecoration(
                                   labelText: 'Segment',
                                 ),
-                                items: _marketTypes.entries
-                                    .map(
-                                      (e) => DropdownMenuItem(
-                                        value: e.key,
-                                        child: Text(e.value),
-                                      ),
-                                    )
-                                    .toList(),
+                                items:
+                                    <String, String>{
+                                          ..._marketTypes,
+                                          if (existing != null &&
+                                              !_marketTypes.containsKey(
+                                                existing.marketType,
+                                              ))
+                                            existing.marketType:
+                                                '${existing.marketType} (legacy)',
+                                        }.entries
+                                        .map(
+                                          (e) => DropdownMenuItem(
+                                            value: e.key,
+                                            child: Text(e.value),
+                                          ),
+                                        )
+                                        .toList(),
                                 onChanged: (v) {
                                   if (v != null) {
                                     setSheetState(() => marketType = v);
@@ -859,7 +863,7 @@ class AccountsScreen extends ConsumerWidget {
                                       decimal: true,
                                     ),
                                 decoration: const InputDecoration(
-                                  labelText: 'Max Loss / Day (₹)',
+                                  labelText: 'Max loss / day',
                                   hintText: 'e.g. 5000',
                                 ),
                               ),
@@ -1064,11 +1068,11 @@ class _AccountCard extends StatelessWidget {
             children: [
               _MiniMetric(
                 label: 'Live Equity',
-                value: AppFormatters.inr(summary.liveEquity),
+                value: AppFormatters.amount(summary.liveEquity),
               ),
               _MiniMetric(
                 label: 'Today P&L',
-                value: AppFormatters.inr(summary.todayPnl, showSign: true),
+                value: AppFormatters.amount(summary.todayPnl, showSign: true),
                 color: c.pnlColor(summary.todayPnl),
               ),
               _MiniMetric(
@@ -1094,7 +1098,7 @@ class _AccountCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Daily loss used: ${riskStatus!.lossUsedPct.round()}% of ${AppFormatters.inr(riskStatus!.effectiveLossLimit!)}',
+              'Daily loss used: ${riskStatus!.lossUsedPct.round()}% of ${AppFormatters.amount(riskStatus!.effectiveLossLimit!)}',
               style: tabularStyle(TextStyle(fontSize: 10, color: c.textMuted)),
             ),
           ],

@@ -62,28 +62,25 @@ class DriftTradeRepository implements TradeRepository {
         batch.insertAllOnConflictUpdate(_db.accounts, [
           AccountsCompanion.insert(
             id: defaultFnoAccountId,
-            name: 'F&O Main',
-            broker: const Value('Zerodha'),
-            marketType: const Value('fno'),
-            startingBalance: const Value(300000),
-            dailyLossLimit: const Value(6000),
+            name: 'CFD',
+            currency: const Value('USD'),
+            marketType: const Value('cfd'),
             createdAt: now,
             updatedAt: now,
           ),
           AccountsCompanion.insert(
             id: defaultEquityAccountId,
-            name: 'Equity Swing',
-            broker: const Value('Groww'),
-            marketType: const Value('equity'),
-            startingBalance: const Value(500000),
+            name: 'Forex',
+            currency: const Value('USD'),
+            marketType: const Value('forex'),
             createdAt: now,
             updatedAt: now,
           ),
           AccountsCompanion.insert(
             id: defaultPaperAccountId,
-            name: 'Paper Trading',
-            marketType: const Value('mixed'),
-            startingBalance: const Value(100000),
+            name: 'Crypto',
+            currency: const Value('USD'),
+            marketType: const Value('crypto'),
             createdAt: now,
             updatedAt: now,
           ),
@@ -101,7 +98,6 @@ class DriftTradeRepository implements TradeRepository {
         ]);
       });
 
-      final seededTags = <TagModel>[];
       for (var i = 0; i < DemoSeedData.defaultTags.length; i++) {
         final (tagName, tagHex) = DemoSeedData.defaultTags[i];
         final tag = TagModel(
@@ -109,7 +105,6 @@ class DriftTradeRepository implements TradeRepository {
           name: tagName,
           colorHex: tagHex,
         );
-        seededTags.add(tag);
         await _db
             .into(_db.tags)
             .insertOnConflictUpdate(
@@ -190,86 +185,7 @@ class DriftTradeRepository implements TradeRepository {
         ]);
       });
 
-      // Seed demo trades into Drift so Phase 1–5 start with rich realistic data.
-      final baseDate = DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).subtract(const Duration(days: 10));
-      for (var i = 0; i < DemoSeedData.trades.length; i++) {
-        final d = DemoSeedData.trades[i];
-        final isFno = d.marketLabel == 'F&O';
-        final isWin = d.netPnl >= 0;
-        final entryAt = DateTime(
-          baseDate.year,
-          baseDate.month,
-          baseDate.day + i * 2,
-          9 + (i % 5),
-          30,
-        );
-        final exitAt = entryAt.add(Duration(hours: isFno ? 2 : 5));
-        final demoTradeTags = <TagModel>{
-          seededTags[i % seededTags.length],
-          if (d.netPnl > 3000) seededTags[0],
-        }.toList();
-        final demoPlaybookId = d.setup == 'ORB Breakout'
-            ? pbOrbId
-            : d.setup == 'Pullback'
-            ? pbPullbackId
-            : null;
-        final demoMistakes = isWin
-            ? const <TradeMistakeLink>[]
-            : <TradeMistakeLink>[
-                TradeMistakeLink(
-                  mistakeId: 'mistake-default-${i == 1 ? 3 : 0}',
-                  name: DemoSeedData.defaultMistakes[i == 1 ? 3 : 0],
-                  colorHex: '#EF4444',
-                ),
-              ];
-        final trade = TradeRecord(
-          id: d.id,
-          accountId: isFno ? defaultFnoAccountId : defaultEquityAccountId,
-          symbol: d.symbol,
-          market: isFno ? TradeMarket.fno : TradeMarket.equity,
-          direction: d.direction,
-          status: TradeStatus.closed,
-          entryPrice: d.entryPrice,
-          exitPrice: d.exitPrice,
-          quantity: d.quantity,
-          lotSize: isFno ? (d.symbol.contains('BANKNIFTY') ? 30 : 75) : null,
-          stopLoss: d.stopLoss,
-          takeProfit: d.direction == TradeDirection.long
-              ? d.entryPrice + (d.entryPrice - d.stopLoss).abs() * 2
-              : d.entryPrice - (d.entryPrice - d.stopLoss).abs() * 2,
-          entryAt: entryAt,
-          exitAt: exitAt,
-          brokerage: 40,
-          stt: (d.charges * 0.45).roundToDouble(),
-          gst: (d.charges * 0.1).roundToDouble(),
-          otherCharges:
-              (d.charges -
-                      40 -
-                      (d.charges * 0.45).roundToDouble() -
-                      (d.charges * 0.1).roundToDouble())
-                  .clamp(0, d.charges),
-          setup: d.setup,
-          rationale:
-              'Demo ${d.setup} setup aligned with higher timeframe bias.',
-          notes: isWin
-              ? 'Followed entry trigger and respected risk parameters.'
-              : 'Stopped out at planned invalidation level.',
-          tags: demoTradeTags,
-          playbookId: demoPlaybookId,
-          preMood: isWin ? 'Calm' : 'FOMO',
-          postMood: isWin ? 'Satisfied' : 'Frustrated',
-          disciplineScore: isWin ? 90 : 55,
-          mistakes: demoMistakes,
-          createdAt: now,
-          updatedAt: now,
-        );
-        await saveTrade(trade);
-      }
-
+      // Leave new journals empty. Existing trades and IDs stay untouched.
       await _db
           .into(_db.settings)
           .insertOnConflictUpdate(

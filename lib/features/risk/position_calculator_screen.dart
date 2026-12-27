@@ -85,12 +85,8 @@ class _PositionCalculatorScreenState
     return (v != null && v > 0) ? v : null;
   }
 
-  TradeMarket _marketForAccount(String marketType) => switch (marketType) {
-    'equity' => TradeMarket.equity,
-    'forex' => TradeMarket.forex,
-    'crypto' => TradeMarket.crypto,
-    _ => TradeMarket.fno,
-  };
+  TradeMarket _marketForAccount(String marketType) =>
+      TradeMarket.forAccount(marketType);
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +143,7 @@ class _PositionCalculatorScreenState
                           (s) => DropdownMenuItem(
                             value: s.account.id,
                             child: Text(
-                              '${s.account.name} (${AppFormatters.inr(s.liveEquity)})',
+                              '${s.account.name} (${AppFormatters.amount(s.liveEquity)})',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -234,7 +230,7 @@ class _PositionCalculatorScreenState
                         ),
                         decoration: const InputDecoration(
                           labelText: 'Lot Size (opt)',
-                          hintText: 'e.g. 75 for NIFTY',
+                          hintText: 'Units per full lot',
                         ),
                       ),
                     ),
@@ -350,7 +346,7 @@ class _PositionCalculatorScreenState
                         children: [
                           _OutStat(
                             label: 'Max Risk',
-                            value: AppFormatters.inr(result.riskAmount),
+                            value: AppFormatters.amount(result.riskAmount),
                             color: c.loss,
                           ),
                           _OutStat(
@@ -359,7 +355,7 @@ class _PositionCalculatorScreenState
                           ),
                           _OutStat(
                             label: 'Position Value',
-                            value: AppFormatters.inr(result.positionValue),
+                            value: AppFormatters.amount(result.positionValue),
                           ),
                         ],
                       ),
@@ -411,7 +407,7 @@ class _PositionCalculatorScreenState
                       accountId: activeSummary?.account.id,
                       direction: result.direction,
                       market: activeSummary == null
-                          ? TradeMarket.fno
+                          ? TradeMarket.cfd
                           : _marketForAccount(activeSummary.account.marketType),
                       entryPrice: _parse(_entryCtrl),
                       stopLoss: _parse(_slCtrl),
@@ -508,7 +504,7 @@ class _TargetRow extends StatelessWidget {
         SizedBox(
           width: 90,
           child: Text(
-            AppFormatters.inr(profit, showSign: true),
+            AppFormatters.amount(profit, showSign: true),
             textAlign: TextAlign.right,
             style: tabularStyle(
               TextStyle(

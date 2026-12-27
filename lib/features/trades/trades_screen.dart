@@ -263,23 +263,15 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            _QuickFilterChip(
-                              label: 'F&O',
-                              active: filter.markets.contains(TradeMarket.fno),
-                              activeColor: c.accent,
-                              onTap: () =>
-                                  notifier.toggleMarket(TradeMarket.fno),
-                            ),
-                            const SizedBox(width: 6),
-                            _QuickFilterChip(
-                              label: 'Equity',
-                              active: filter.markets.contains(
-                                TradeMarket.equity,
+                            for (final market in TradeMarket.supported) ...[
+                              _QuickFilterChip(
+                                label: market.label,
+                                active: filter.markets.contains(market),
+                                activeColor: c.accent,
+                                onTap: () => notifier.toggleMarket(market),
                               ),
-                              activeColor: c.accent,
-                              onTap: () =>
-                                  notifier.toggleMarket(TradeMarket.equity),
-                            ),
+                              const SizedBox(width: 6),
+                            ],
                             if (filter.hasActiveFilters ||
                                 filter.hasNonDefaultSort) ...[
                               const SizedBox(width: 8),
@@ -318,7 +310,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                           ),
                           const Spacer(),
                           Text(
-                            AppFormatters.inr(netTotal, showSign: true),
+                            AppFormatters.amount(netTotal, showSign: true),
                             style: tabularStyle(
                               TextStyle(
                                 fontSize: 15,
@@ -639,7 +631,7 @@ class _TradeLogCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                AppFormatters.inr(net, showSign: true),
+                AppFormatters.amount(net, showSign: true),
                 style: tabularStyle(
                   TextStyle(
                     fontSize: 14,

@@ -1,16 +1,31 @@
 import '../../../core/utils/trade_math.dart';
+import '../../../core/utils/formatters.dart';
 import '../../psychology/domain/psychology_models.dart';
 
 /// Market segment values matching DB `market` column.
 enum TradeMarket {
   equity('equity', 'Equity'),
   fno('fno', 'F&O'),
+  cfd('cfd', 'CFD'),
   forex('forex', 'Forex'),
   crypto('crypto', 'Crypto');
 
   const TradeMarket(this.key, this.label);
   final String key;
   final String label;
+
+  // Keep legacy keys readable without offering them on new trades.
+  static const supported = [forex, cfd, crypto];
+
+  static TradeMarket forAccount(String? key) =>
+      supported.firstWhere((m) => m.key == key, orElse: () => cfd);
+
+  List<String> get shortcuts => switch (this) {
+    TradeMarket.forex => const ['EURUSD', 'GBPUSD', 'USDJPY'],
+    TradeMarket.cfd => const ['XAUUSD', 'US30', 'NAS100'],
+    TradeMarket.crypto => const ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'],
+    _ => const [],
+  };
 
   static TradeMarket fromKey(String key) {
     return TradeMarket.values.firstWhere(
@@ -426,20 +441,13 @@ class TradeRecord {
     return netPnl >= 0 ? 'Early Profit' : 'Cut Loss';
   }
 
-  /// Human-readable quantity display (shows lots if F&O lotSize set).
   String get quantitySummary {
-    final qtyText = totalEntryQty % 1 == 0
-        ? totalEntryQty.toStringAsFixed(0)
-        : totalEntryQty.toStringAsFixed(2);
-    if (lotSize != null && lotSize! > 0) {
-      final lots = totalEntryQty / lotSize!;
-      final lotsText = lots % 1 == 0
-          ? lots.toStringAsFixed(0)
-          : lots.toStringAsFixed(1);
-      final suffix = lots == 1 ? 'Lot' : 'Lots';
-      return '$lotsText $suffix ($qtyText)';
+    final units = AppFormatters.price(totalEntryQty);
+    if (lotSize != null && lotSize! > 0 && market != TradeMarket.crypto) {
+      final lots = AppFormatters.price(totalEntryQty / lotSize!);
+      return '$lots ${lots == "1" ? "Lot" : "Lots"} ($units)';
     }
-    return '$qtyText Qty';
+    return '$units Qty';
   }
 
   ClosedTradeSummary? toClosedSummary() {

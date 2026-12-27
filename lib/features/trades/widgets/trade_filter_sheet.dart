@@ -174,7 +174,7 @@ class _SheetContent extends ConsumerWidget {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: TradeMarket.values.map((m) {
+                children: TradeMarket.supported.map((m) {
                   return FilterChip(
                     label: Text(m.label),
                     selected: filter.markets.contains(m),

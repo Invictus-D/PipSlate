@@ -136,7 +136,7 @@ class DashboardScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          AppFormatters.inr(report.netPnl, showSign: true),
+                          AppFormatters.amount(report.netPnl, showSign: true),
                           style: tabularStyle(
                             TextStyle(
                               fontSize: 32,
@@ -148,8 +148,8 @@ class DashboardScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Gross ${AppFormatters.inr(report.grossPnl, showSign: true)}'
-                          '  •  Fees ${AppFormatters.inr(report.totalCharges)}'
+                          'Gross ${AppFormatters.amount(report.grossPnl, showSign: true)}'
+                          '  •  Fees ${AppFormatters.amount(report.totalCharges)}'
                           '  •  ${report.tradeCount} Closed',
                           style: tabularStyle(
                             TextStyle(fontSize: 12, color: c.textMuted),
@@ -210,7 +210,7 @@ class DashboardScreen extends ConsumerWidget {
                       Expanded(
                         child: _KpiTile(
                           label: 'Expectancy',
-                          value: AppFormatters.inr(
+                          value: AppFormatters.amount(
                             report.expectancy,
                             showSign: true,
                           ),
@@ -224,7 +224,7 @@ class DashboardScreen extends ConsumerWidget {
                       Expanded(
                         child: _KpiTile(
                           label: 'Max Drawdown',
-                          value: AppFormatters.inr(
+                          value: AppFormatters.amount(
                             -report.maxDrawdown,
                             showSign: true,
                           ),
@@ -376,7 +376,7 @@ class _EquityChart extends StatelessWidget {
                 final idx = spot.spotIndex.clamp(0, points.length - 1);
                 final pt = points[idx];
                 return LineTooltipItem(
-                  '${pt.label} • ${AppFormatters.inr(spot.y, showSign: true)}',
+                  '${pt.label} • ${AppFormatters.amount(spot.y, showSign: true)}',
                   tabularStyle(
                     TextStyle(
                       color: colors.pnlColor(spot.y),
@@ -533,7 +533,7 @@ class _TradeRowCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                AppFormatters.inr(net, showSign: true),
+                AppFormatters.amount(net, showSign: true),
                 style: tabularStyle(
                   TextStyle(
                     fontSize: 14,

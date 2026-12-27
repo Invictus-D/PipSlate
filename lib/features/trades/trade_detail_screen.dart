@@ -257,8 +257,9 @@ class TradeDetailScreen extends ConsumerWidget {
                         _PillBadge(
                           label: tag.name,
                           fg: parseHexColor(tag.colorHex),
-                          bg: parseHexColor(tag.colorHex)
-                              .withValues(alpha: 0.14),
+                          bg: parseHexColor(
+                            tag.colorHex,
+                          ).withValues(alpha: 0.14),
                         ),
                     ],
                   ),
@@ -281,7 +282,7 @@ class TradeDetailScreen extends ConsumerWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      AppFormatters.inr(net, showSign: true),
+                      AppFormatters.amount(net, showSign: true),
                       style: tabularStyle(
                         TextStyle(
                           fontSize: 32,
@@ -424,7 +425,7 @@ class TradeDetailScreen extends ConsumerWidget {
                           ),
                           if (leg.charges > 0)
                             Text(
-                              '-${AppFormatters.inr(leg.charges)}',
+                              '-${AppFormatters.amount(leg.charges)}',
                               style: tabularStyle(
                                 TextStyle(fontSize: 12, color: c.textMuted),
                               ),
@@ -464,27 +465,35 @@ class TradeDetailScreen extends ConsumerWidget {
                 const SizedBox(height: 10),
                 _AmountRow(
                   label: 'Gross P&L',
-                  value: AppFormatters.inr(trade.grossPnl, showSign: true),
+                  value: AppFormatters.amount(trade.grossPnl, showSign: true),
                   valueColor: c.pnlColor(trade.grossPnl),
                 ),
                 _AmountRow(
-                  label: 'Brokerage',
-                  value: AppFormatters.inr(-trade.brokerage),
+                  label: 'Commission',
+                  value: AppFormatters.amount(-trade.brokerage),
                 ),
-                _AmountRow(label: 'STT', value: AppFormatters.inr(-trade.stt)),
-                _AmountRow(label: 'GST', value: AppFormatters.inr(-trade.gst)),
+                if (trade.stt != 0)
+                  _AmountRow(
+                    label: 'STT',
+                    value: AppFormatters.amount(-trade.stt),
+                  ),
+                if (trade.gst != 0)
+                  _AmountRow(
+                    label: 'GST',
+                    value: AppFormatters.amount(-trade.gst),
+                  ),
                 _AmountRow(
-                  label: 'Stamp / Exch / Other',
-                  value: AppFormatters.inr(-trade.otherCharges),
+                  label: 'Other fees',
+                  value: AppFormatters.amount(-trade.otherCharges),
                 ),
                 _AmountRow(
                   label: 'Slippage',
-                  value: AppFormatters.inr(-trade.slippage),
+                  value: AppFormatters.amount(-trade.slippage),
                 ),
                 const Divider(height: 18),
                 _AmountRow(
                   label: 'Net P&L',
-                  value: AppFormatters.inr(trade.netPnl, showSign: true),
+                  value: AppFormatters.amount(trade.netPnl, showSign: true),
                   valueColor: c.pnlColor(trade.netPnl),
                   bold: true,
                 ),
@@ -942,8 +951,9 @@ class _PsychologySummaryCard extends ConsumerWidget {
                 _PillBadge(
                   label: 'Playbook: ${linkedPlaybook.name}',
                   fg: parseHexColor(linkedPlaybook.colorHex),
-                  bg: parseHexColor(linkedPlaybook.colorHex)
-                      .withValues(alpha: 0.14),
+                  bg: parseHexColor(
+                    linkedPlaybook.colorHex,
+                  ).withValues(alpha: 0.14),
                 ),
               if (trade.preMood != null && trade.preMood!.isNotEmpty)
                 _PillBadge(
@@ -985,7 +995,7 @@ class _PsychologySummaryCard extends ConsumerWidget {
                 for (final m in trade.mistakes)
                   _PillBadge(
                     label: m.estimatedCost != null
-                        ? '${m.name} (${AppFormatters.inr(m.estimatedCost!)})'
+                        ? '${m.name} (${AppFormatters.amount(m.estimatedCost!)})'
                         : m.name,
                     fg: parseHexColor(m.colorHex),
                     bg: parseHexColor(m.colorHex).withValues(alpha: 0.14),

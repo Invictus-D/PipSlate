@@ -18,7 +18,7 @@ final dataIoServiceProvider = Provider<DataIoService>((ref) {
 });
 
 /// Phase 7 Data Import / Export & Backups screen:
-/// - Tab 1: CSV / XLSX Import wizard with 6 broker templates, column mapping, preview & FIFO pairing
+/// - Tab 1: CSV / XLSX Import wizard with Forex, CFD and crypto templates, column mapping, preview & FIFO pairing
 /// - Tab 2: Export filtered or all trades to CSV, Excel (`.xlsx`), and PDF Performance Report
 /// - Tab 3: Full local ZIP / JSON backup & safe schema-versioned restore/merge
 class DataIoScreen extends ConsumerWidget {
@@ -94,7 +94,10 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
         return;
       }
       final headers = rows.first;
-      final detected = ImportEngine.detectTemplate(headers);
+      final guess = ImportEngine.detectTemplate(headers);
+      final detected = BrokerTemplateId.supported.contains(guess)
+          ? guess
+          : BrokerTemplateId.generic;
       final mapped = ImportEngine.autoMapColumns(headers, detected);
       if (!mounted) return;
       setState(() {
@@ -106,8 +109,9 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
       });
     } catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not read file: $err')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not read file: $err')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -134,6 +138,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
         mapping: _mapping,
         targetAccountId: targetId,
         template: _template,
+        supportedOnly: true,
         existingTrades: existing,
       );
       final actions = ref.read(tradesActionsProvider);
@@ -202,14 +207,14 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
               if (_headers.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Text(
-                  'Broker Template',
+                  'Template · import quantities in units',
                   style: TextStyle(fontSize: 12, color: c.textMuted),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: BrokerTemplateId.values.map((tpl) {
+                  children: BrokerTemplateId.supported.map((tpl) {
                     return ChoiceChip(
                       label: Text(tpl.label),
                       selected: _template == tpl,
@@ -468,8 +473,9 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
       await task();
     } catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Export failed: $err')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Export failed: $err')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -649,8 +655,9 @@ class _BackupTabState extends ConsumerState<_BackupTab> {
           .exportAndShareBackup(includeScreenshots: includeScreenshots);
     } catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Backup failed: $err')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Backup failed: $err')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -684,8 +691,9 @@ class _BackupTabState extends ConsumerState<_BackupTab> {
       );
     } catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Restore failed: $err')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Restore failed: $err')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

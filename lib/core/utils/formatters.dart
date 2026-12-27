@@ -40,7 +40,19 @@ class AppFormatters {
 
   static String price(double value) {
     if (value % 1 == 0) return value.toStringAsFixed(0);
-    return value.toStringAsFixed(2);
+    final fixed = value.toStringAsFixed(10);
+    if (fixed.contains('e') || double.tryParse(fixed) == 0)
+      return value.toString();
+    return fixed
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
+  }
+
+  /// Amount in the instrument's quote currency, with no implied FX conversion.
+  static String amount(double value, {bool showSign = false}) {
+    final sign = showSign && value > 0 ? '+' : '';
+    return sign +
+        (value.abs() < 0.01 ? price(value) : value.toStringAsFixed(2));
   }
 
   static const _months = [

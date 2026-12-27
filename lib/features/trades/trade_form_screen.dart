@@ -22,13 +22,7 @@ import 'application/tags_controller.dart';
 import 'application/trades_controller.dart';
 import 'domain/trade_models.dart';
 
-/// Phase 1 Add / Edit Trade Form supporting:
-/// - Symbol, Account, Market, Direction, Status, Setup
-/// - Single entry/exit OR multi-leg scaling & partial exits
-/// - Stop Loss & Take Profit with live Planned Risk / R:R preview
-/// - Itemized Charges breakdown (Brokerage, STT, GST, Other, Slippage)
-/// - Entry & Exit chart screenshots (Gallery / Camera)
-/// - Rationale & freeform post-trade notes
+/// Quick entry for linear positions. Persist quantities in underlying units.
 class TradeFormScreen extends ConsumerStatefulWidget {
   const TradeFormScreen({this.existingTrade, this.prefill, super.key});
 
@@ -67,6 +61,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   late DateTime _entryAt;
   DateTime? _exitAt;
   bool _useScalingLegs = false;
+  bool _lots = false;
+  bool _details = false;
+  bool _journal = false;
+  bool _journalOpened = false;
   bool _showCharges = false;
   bool _isSaving = false;
 
@@ -97,7 +95,13 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
         p?.accountId ??
         ref.read(activeAccountIdProvider) ??
         DriftTradeRepository.defaultFnoAccountId;
-    _market = t?.market ?? p?.market ?? TradeMarket.fno;
+    final selected = ref
+        .read(accountsStreamProvider)
+        .value
+        ?.where((a) => a.id == _accountId)
+        .firstOrNull;
+    _market =
+        t?.market ?? p?.market ?? TradeMarket.forAccount(selected?.marketType);
     _direction = t?.direction ?? p?.direction ?? TradeDirection.long;
     _status = t?.status ?? (p != null ? TradeStatus.open : TradeStatus.closed);
     _entryAt = t?.entryAt ?? now;
@@ -134,8 +138,11 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       text: _numText(t?.entryPrice ?? p?.entryPrice),
     );
     _exitPriceCtrl = TextEditingController(text: _numText(t?.exitPrice));
+    final size = t?.lotSize ?? p?.lotSize;
+    final units = t?.quantity ?? p?.quantity;
+    _lots = _market != TradeMarket.crypto && size != null && size > 0;
     _qtyCtrl = TextEditingController(
-      text: _numText(t?.quantity ?? p?.quantity),
+      text: _numText(_lots && units != null ? units / size! : units),
     );
     _lotSizeCtrl = TextEditingController(
       text: _numText(t?.lotSize ?? p?.lotSize),
@@ -160,6 +167,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       _entryPriceCtrl,
       _exitPriceCtrl,
       _qtyCtrl,
+      _lotSizeCtrl,
       _slCtrl,
       _tpCtrl,
       _brokerageCtrl,
@@ -215,6 +223,44 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     return double.tryParse(s);
   }
 
+  double get _units => _parse(_qtyCtrl) * (_lots ? _parse(_lotSizeCtrl) : 1);
+
+  void _selectMarket(TradeMarket next, List<AccountItem> accounts) {
+    if (_market == next || _isEditing || _useScalingLegs) return;
+    final match = accounts.where((a) => a.marketType == next.key).firstOrNull;
+    setState(() {
+      if (match != null && widget.prefill == null) _accountId = match.id;
+      _legs.clear();
+      _market = next;
+      _symbolCtrl.clear();
+      if (_lots) {
+        _qtyCtrl.text = _numText(_units);
+      }
+      _lots = false;
+      _lotSizeCtrl.clear();
+    });
+  }
+
+  Widget _number(TextEditingController ctrl, String label) {
+    return TextFormField(
+      key: ObjectKey(ctrl),
+      controller: ctrl,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      decoration: InputDecoration(labelText: label),
+      validator: (text) {
+        final value = double.tryParse(text?.trim() ?? '');
+        if (value == null || !value.isFinite || value <= 0)
+          return 'Enter a positive number';
+        if (ctrl == _qtyCtrl &&
+            (!_units.isFinite ||
+                (_lots && _parse(_lotSizeCtrl) > 0 && _units == 0)))
+          return 'Check size';
+        return null;
+      },
+    );
+  }
+
   TradeRecord _buildPreviewRecord() {
     final now = DateTime.now();
     return TradeRecord(
@@ -230,8 +276,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       exitPrice: _status == TradeStatus.closed
           ? _parseOpt(_exitPriceCtrl)
           : null,
-      quantity: _parse(_qtyCtrl),
-      lotSize: _parseOpt(_lotSizeCtrl),
+      quantity: _units,
+      lotSize: _lots ? _parseOpt(_lotSizeCtrl) : null,
       stopLoss: _parseOpt(_slCtrl),
       takeProfit: _parseOpt(_tpCtrl),
       entryAt: _entryAt,
@@ -262,7 +308,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       playbookId: _playbookId,
       preMood: _preMood,
       postMood: _postMood,
-      disciplineScore: _manualDisciplineOverride
+      disciplineScore: !_journalOpened
+          ? widget.existingTrade?.disciplineScore
+          : _manualDisciplineOverride
           ? _disciplineSliderValue.round()
           : PsychologyEngine.computeDisciplineScore(
               checklist: _checklistItems,
@@ -318,7 +366,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       _useScalingLegs = enabled;
       if (enabled && _legs.isEmpty) {
         final ePrice = _parse(_entryPriceCtrl);
-        final qty = _parse(_qtyCtrl);
+        final qty = _units;
         if (ePrice > 0 && qty > 0) {
           _legs.add(
             TradeExecutionModel(
@@ -383,7 +431,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(labelText: 'Quantity'),
+                      decoration: const InputDecoration(
+                        labelText: 'Quantity in units',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
@@ -444,7 +494,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   onPressed: () {
                     final p = double.tryParse(priceCtrl.text.trim()) ?? 0;
                     final q = double.tryParse(qtyCtrl.text.trim()) ?? 0;
-                    if (p <= 0 || q <= 0) return;
+                    if (!p.isFinite || !q.isFinite || p <= 0 || q <= 0) return;
                     Navigator.of(dialogCtx).pop(
                       TradeExecutionModel(
                         id: _uuid.v4(),
@@ -530,6 +580,14 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_status == TradeStatus.closed &&
+        (_exitAt ?? DateTime.now()).isBefore(_entryAt)) {
+      setState(() => _details = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Exit time must follow entry time.')),
+      );
+      return;
+    }
 
     if (_useScalingLegs) {
       final hasEntry = _legs.any((l) => l.legType == ExecutionLegType.entry);
@@ -608,6 +666,13 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               )
               .toList()
         : (ref.watch(bootstrapProvider).value ?? const <AccountItem>[]);
+    if (!_isEditing &&
+        accounts.isNotEmpty &&
+        !accounts.any((a) => a.id == _accountId)) {
+      _accountId =
+          accounts.where((a) => a.marketType == _market.key).firstOrNull?.id ??
+          accounts.first.id;
+    }
     final riskStatus = ref.watch(riskStatusForAccountProvider(_accountId));
     final preview = _buildPreviewRecord();
 
@@ -636,1078 +701,1066 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (!_isEditing &&
-                riskStatus != null &&
-                riskStatus.level != DailyRiskLevel.safe) ...[
-              RiskAlertBanner(
-                status: riskStatus,
-                onTap: () => context.push('/accounts'),
-              ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!_isEditing &&
+                  riskStatus != null &&
+                  riskStatus.level != DailyRiskLevel.safe) ...[
+                RiskAlertBanner(
+                  status: riskStatus,
+                  onTap: () => context.push('/accounts'),
+                ),
+                const SizedBox(height: 12),
+              ],
+
+              if (_isEditing || _useScalingLegs)
+                Text(
+                  _market.label,
+                  style: Theme.of(context).textTheme.titleMedium,
+                )
+              else
+                SegmentedButton<TradeMarket>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final market in TradeMarket.supported)
+                      ButtonSegment(value: market, label: Text(market.label)),
+                  ],
+                  selected: {_market},
+                  onSelectionChanged: (v) => _selectMarket(v.first, accounts),
+                ),
               const SizedBox(height: 12),
-            ],
-            // Live Gross/Net P&L + R:R preview card.
-            _LivePreviewBanner(trade: preview),
-            const SizedBox(height: 16),
-
-            // Symbol, Account & Setup.
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextFormField(
-                    controller: _symbolCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Symbol / Instrument',
-                      hintText: 'e.g. NIFTY 24500 CE, RELIANCE',
-                    ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  if (accounts.isNotEmpty) ...[
-                    DropdownButtonFormField<String>(
-                      initialValue: accounts.any((a) => a.id == _accountId)
-                          ? _accountId
-                          : accounts.first.id,
-                      decoration: const InputDecoration(labelText: 'Account'),
-                      items: accounts
-                          .map(
-                            (a) => DropdownMenuItem(
-                              value: a.id,
-                              child: Text(a.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => _accountId = v);
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Text(
-                    'Market / Segment',
-                    style: TextStyle(fontSize: 12, color: c.textMuted),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: TradeMarket.values.map((m) {
-                      final selected = _market == m;
-                      return ChoiceChip(
-                        label: Text(m.label),
-                        selected: selected,
-                        onSelected: (_) => setState(() => _market = m),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SegmentedButton<TradeDirection>(
-                          segments: const [
-                            ButtonSegment(
-                              value: TradeDirection.long,
-                              label: Text('LONG'),
-                            ),
-                            ButtonSegment(
-                              value: TradeDirection.short,
-                              label: Text('SHORT'),
-                            ),
-                          ],
-                          selected: {_direction},
-                          onSelectionChanged: (s) =>
-                              setState(() => _direction = s.first),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: SegmentedButton<TradeStatus>(
-                          segments: const [
-                            ButtonSegment(
-                              value: TradeStatus.open,
-                              label: Text('OPEN'),
-                            ),
-                            ButtonSegment(
-                              value: TradeStatus.closed,
-                              label: Text('CLOSED'),
-                            ),
-                          ],
-                          selected: {_status},
-                          onSelectionChanged: (s) =>
-                              setState(() => _status = s.first),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _setupCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Setup / Playbook tag (optional)',
-                      hintText: 'e.g. ORB Breakout, Pullback',
-                    ),
-                  ),
-                ],
+              TextFormField(
+                controller: _symbolCtrl,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                onChanged: (_) {
+                  if (_lots && !_isEditing && widget.prefill == null)
+                    _lotSizeCtrl.clear();
+                },
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: 'Symbol',
+                  hintText: _market.shortcuts.firstOrNull,
+                  prefixIcon: const Icon(Icons.search_rounded),
+                ),
+                validator: (s) => s == null || s.trim().isEmpty
+                    ? 'Choose or type a symbol'
+                    : null,
               ),
-            ),
-            const SizedBox(height: 14),
-
-            // Prices, Quantity, Scaling Mode & Dates.
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Executions & Size',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const Spacer(),
-                      Text(
-                        'Scale / Partial',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
-                      ),
-                      Switch(
-                        value: _useScalingLegs,
-                        onChanged: _toggleScalingMode,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (!_useScalingLegs) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _entryPriceCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Entry Price',
-                            ),
-                            validator: (v) {
-                              if (_useScalingLegs) return null;
-                              final n = double.tryParse((v ?? '').trim());
-                              return (n == null || n <= 0) ? 'Invalid' : null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _exitPriceCtrl,
-                            enabled: _status == TradeStatus.closed,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText: _status == TradeStatus.closed
-                                  ? 'Exit Price'
-                                  : 'Exit (Open)',
-                            ),
-                            validator: (v) {
-                              if (_useScalingLegs ||
-                                  _status == TradeStatus.open) {
-                                return null;
-                              }
-                              final n = double.tryParse((v ?? '').trim());
-                              return (n == null || n <= 0) ? 'Invalid' : null;
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _qtyCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Quantity',
-                            ),
-                            validator: (v) {
-                              if (_useScalingLegs) return null;
-                              final n = double.tryParse((v ?? '').trim());
-                              return (n == null || n <= 0) ? 'Invalid' : null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _lotSizeCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText: _market == TradeMarket.fno
-                                  ? 'Lot Size (opt)'
-                                  : 'Lot Size (opt)',
-                              hintText: _market == TradeMarket.fno
-                                  ? 'e.g. 75'
-                                  : '',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ] else ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () =>
-                                _openLegDialog(ExecutionLegType.entry),
-                            icon: Icon(
-                              Icons.add_circle_outline_rounded,
-                              color: c.profit,
-                              size: 18,
-                            ),
-                            label: const Text('Entry Leg'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () =>
-                                _openLegDialog(ExecutionLegType.exit),
-                            icon: Icon(
-                              Icons.remove_circle_outline_rounded,
-                              color: c.loss,
-                              size: 18,
-                            ),
-                            label: const Text('Exit Leg'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    if (_legs.isEmpty)
-                      Text(
-                        'No execution legs added yet. Add entry & partial exit legs.',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
-                      )
-                    else ...[
-                      for (var i = 0; i < _legs.length; i++) ...[
-                        _LegRowTile(
-                          leg: _legs[i],
-                          onDelete: () => setState(() => _legs.removeAt(i)),
-                        ),
-                        const SizedBox(height: 6),
-                      ],
-                      const Divider(height: 18),
-                      Text(
-                        'Avg Entry: ${AppFormatters.price(preview.avgEntryPrice)}'
-                        '  •  Avg Exit: ${preview.avgExitPrice == null ? "—" : AppFormatters.price(preview.avgExitPrice!)}'
-                        '  •  Open Qty: ${AppFormatters.price(preview.remainingQty)}',
-                        style: tabularStyle(
-                          TextStyle(fontSize: 12, color: c.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _DateButton(
-                          label: 'Entry Time',
-                          value: AppFormatters.dateTime(_entryAt),
-                          onTap: () => _pickDateTime(isEntry: true),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _DateButton(
-                          label: 'Exit Time',
-                          value: _exitAt == null
-                              ? 'Not exited'
-                              : AppFormatters.dateTime(_exitAt!),
-                          onTap: () => _pickDateTime(isEntry: false),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Stop Loss & Target Tracking.
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Stop Loss & Target',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const Spacer(),
-                      if (preview.plannedRr != null)
-                        Text(
-                          '1 : ${preview.plannedRr!.toStringAsFixed(2)} R:R',
-                          style: tabularStyle(
-                            TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: c.accent,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _slCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Planned Stop Loss',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _tpCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Planned Target',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (preview.plannedRisk != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Planned Risk: ${AppFormatters.inr(preview.plannedRisk!)}'
-                      '${preview.plannedReward != null ? '  •  Reward: ${AppFormatters.inr(preview.plannedReward!)}' : ''}',
-                      style: tabularStyle(
-                        TextStyle(fontSize: 12, color: c.textMuted),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Charges Breakdown (collapsible).
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => setState(() => _showCharges = !_showCharges),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Charges & Slippage',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const Spacer(),
-                        Text(
-                          AppFormatters.inr(preview.totalCharges),
-                          style: tabularStyle(
-                            TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: c.textSecondary,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          _showCharges
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
-                          color: c.textMuted,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_showCharges) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _brokerageCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Brokerage',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _sttCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(labelText: 'STT'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _gstCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(labelText: 'GST'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _otherChargesCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Stamp / Exch / SEBI',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _slippageCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(labelText: 'Slippage'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Chart Screenshots.
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Chart Screenshots',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _addScreenshot(AttachmentKind.entryChart),
-                          icon: const Icon(
-                            Icons.add_photo_alternate_outlined,
-                            size: 18,
-                          ),
-                          label: const Text('Entry Chart'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _addScreenshot(AttachmentKind.exitChart),
-                          icon: const Icon(
-                            Icons.add_photo_alternate_outlined,
-                            size: 18,
-                          ),
-                          label: const Text('Exit Chart'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_attachments.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 92,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _attachments.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 10),
-                        itemBuilder: (context, idx) {
-                          final att = _attachments[idx];
-                          final file = File(att.filePath);
-                          return Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  width: 120,
-                                  height: 92,
-                                  color: c.surfaceElevated,
-                                  child: file.existsSync()
-                                      ? Image.file(file, fit: BoxFit.cover)
-                                      : Center(
-                                          child: Text(
-                                            att.kind.label,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: c.textMuted,
-                                            ),
-                                          ),
-                                        ),
-                                ),
-                              ),
-                              Positioned(
-                                top: 4,
-                                right: 4,
-                                child: InkWell(
-                                  onTap: () => setState(
-                                    () => _attachments.removeAt(idx),
-                                  ),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(3),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.black54,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.close_rounded,
-                                      size: 14,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
+              if (!_isEditing)
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final symbol in _market.shortcuts)
+                      ActionChip(
+                        label: Text(symbol),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          if (_symbolCtrl.text != symbol &&
+                              _lots &&
+                              widget.prefill == null) {
+                            _lotSizeCtrl.clear();
+                          }
+                          _symbolCtrl.text = symbol;
                         },
                       ),
-                    ),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Custom Tags (Phase 2).
-            Builder(
-              builder: (context) {
-                final tags =
-                    ref.watch(tagsStreamProvider).value ?? const <TagModel>[];
-                return AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            'Tags',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () => context.push('/tags'),
-                            icon: const Icon(Icons.edit_outlined, size: 15),
-                            label: const Text('Manage'),
-                          ),
-                        ],
-                      ),
-                      if (tags.isEmpty)
-                        Text(
-                          'No custom tags yet. Tap Manage to create tags.',
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
-                        )
-                      else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: tags.map((tag) {
-                            final color = parseHexColor(tag.colorHex);
-                            final selected = _selectedTagIds.contains(tag.id);
-                            return FilterChip(
-                              avatar: Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              label: Text(tag.name),
-                              selected: selected,
-                              onSelected: (_) {
-                                setState(() {
-                                  if (!_selectedTagIds.add(tag.id)) {
-                                    _selectedTagIds.remove(tag.id);
-                                  }
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                    ],
+                ),
+              SegmentedButton<TradeDirection>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: TradeDirection.long,
+                    label: Text('Buy / Long'),
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 14),
-
-            // Psychology, Playbook, Checklist & Mistakes (Phase 5).
-            Builder(
-              builder: (context) {
-                final playbooks =
-                    ref.watch(playbooksStreamProvider).value ??
-                    const <PlaybookModel>[];
-                final mistakes =
-                    ref.watch(mistakesStreamProvider).value ??
-                    const <MistakeModel>[];
-                final templatesAsync = ref.watch(
-                  checklistTemplatesStreamProvider,
-                );
-                if (!_checklistSeeded && templatesAsync.hasValue) {
-                  final templates =
-                      templatesAsync.value ?? const <ChecklistTemplateModel>[];
-                  ChecklistTemplateModel? defaultTpl;
-                  for (final tpl in templates) {
-                    if (tpl.isDefault) {
-                      defaultTpl = tpl;
-                      break;
-                    }
-                  }
-                  defaultTpl ??= templates.isNotEmpty ? templates.first : null;
-                  if (defaultTpl != null) {
-                    _checklistItems = [
-                      for (var i = 0; i < defaultTpl.items.length; i++)
-                        TradeChecklistItemModel(
-                          id: _uuid.v4(),
-                          tradeId: _tradeId,
-                          label: defaultTpl.items[i].label,
-                          isChecked: false,
-                          sortOrder: i,
-                        ),
-                    ];
-                  }
-                  _checklistSeeded = true;
-                }
-
-                final autoScore = PsychologyEngine.computeDisciplineScore(
-                  checklist: _checklistItems,
-                  mistakeCount: _selectedMistakes.length,
-                );
-                final effectiveScore = _manualDisciplineOverride
-                    ? _disciplineSliderValue.round()
-                    : autoScore;
-
-                final validPlaybookValue =
-                    playbooks.any((pb) => pb.id == _playbookId)
-                    ? _playbookId
-                    : null;
-
-                return AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            'Psychology & Playbook',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () => context.push('/psychology'),
-                            icon: const Icon(
-                              Icons.psychology_outlined,
-                              size: 15,
-                            ),
-                            label: const Text('Analytics'),
-                          ),
-                        ],
+                  ButtonSegment(
+                    value: TradeDirection.short,
+                    label: Text('Sell / Short'),
+                  ),
+                ],
+                selected: {_direction},
+                onSelectionChanged: (v) => setState(() => _direction = v.first),
+              ),
+              const SizedBox(height: 6),
+              SegmentedButton<TradeStatus>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: TradeStatus.open, label: Text('Open')),
+                  ButtonSegment(
+                    value: TradeStatus.closed,
+                    label: Text('Closed'),
+                  ),
+                ],
+                selected: {_status},
+                onSelectionChanged: (v) => setState(() => _status = v.first),
+              ),
+              const SizedBox(height: 12),
+              if (!_useScalingLegs) ...[
+                Row(
+                  children: [
+                    Expanded(child: _number(_entryPriceCtrl, 'Entry price')),
+                    if (_status == TradeStatus.closed) ...[
+                      const SizedBox(width: 10),
+                      Expanded(child: _number(_exitPriceCtrl, 'Exit price')),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _number(
+                        _qtyCtrl,
+                        _lots
+                            ? 'Lots'
+                            : _market == TradeMarket.crypto
+                            ? 'Coin quantity'
+                            : 'Units',
                       ),
-                      const SizedBox(height: 8),
-
-                      // Playbook selector.
-                      DropdownButtonFormField<String?>(
-                        initialValue: validPlaybookValue,
-                        decoration: const InputDecoration(
-                          labelText: 'Linked Playbook (optional)',
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('None'),
-                          ),
-                          ...playbooks.map(
-                            (pb) => DropdownMenuItem<String?>(
-                              value: pb.id,
-                              child: Text(pb.name),
-                            ),
-                          ),
+                    ),
+                    if (_market == TradeMarket.forex ||
+                        _market == TradeMarket.cfd) ...[
+                      const SizedBox(width: 10),
+                      SegmentedButton<bool>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(value: false, label: Text('Units')),
+                          ButtonSegment(value: true, label: Text('Lots')),
                         ],
-                        onChanged: (v) => setState(() {
-                          _playbookId = v;
-                          if (v != null && _setupCtrl.text.trim().isEmpty) {
-                            for (final pb in playbooks) {
-                              if (pb.id == v) {
-                                _setupCtrl.text = pb.name;
-                                break;
-                              }
-                            }
-                          }
+                        selected: {_lots},
+                        onSelectionChanged: (v) => setState(() {
+                          final size = _parse(_lotSizeCtrl);
+                          final units = _units;
+                          _lots = v.first;
+                          _qtyCtrl.text = size <= 0
+                              ? ''
+                              : _numText(_lots ? units / size : units);
                         }),
                       ),
-                      const SizedBox(height: 14),
-
-                      // Pre-trade Mood.
-                      Text(
-                        'Pre-Trade Mood',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: MoodOptions.preTrade.map((mood) {
-                          final selected = _preMood == mood;
-                          return ChoiceChip(
-                            label: Text(mood),
-                            selected: selected,
-                            onSelected: (_) => setState(
-                              () => _preMood = selected ? null : mood,
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Post-trade Mood.
-                      Text(
-                        'Post-Trade Mood',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: MoodOptions.postTrade.map((mood) {
-                          final selected = _postMood == mood;
-                          return ChoiceChip(
-                            label: Text(mood),
-                            selected: selected,
-                            onSelected: (_) => setState(
-                              () => _postMood = selected ? null : mood,
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Pre-trade rule checklist.
-                      if (_checklistItems.isNotEmpty) ...[
-                        Text(
-                          'Pre-Trade Checklist',
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                    ],
+                  ],
+                ),
+                if (_lots) ...[
+                  const SizedBox(height: 12),
+                  _number(_lotSizeCtrl, 'Units per lot (from broker)'),
+                  if (_units > 0) Text('${AppFormatters.price(_units)} units'),
+                ],
+              ] else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openLegDialog(ExecutionLegType.entry),
+                        icon: Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: c.profit,
+                          size: 18,
                         ),
-                        const SizedBox(height: 4),
-                        for (var i = 0; i < _checklistItems.length; i++)
-                          CheckboxListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            title: Text(
-                              _checklistItems[i].label,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            value: _checklistItems[i].isChecked,
-                            onChanged: (checked) {
-                              setState(() {
-                                _checklistItems[i] = _checklistItems[i]
-                                    .copyWith(isChecked: checked ?? false);
-                              });
-                            },
-                          ),
-                        const SizedBox(height: 10),
-                      ],
-
-                      // Mistake tags.
-                      Text(
-                        'Mistakes Flagged',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                        label: const Text('Entry Leg'),
                       ),
-                      const SizedBox(height: 6),
-                      if (mistakes.isEmpty)
-                        Text(
-                          'No mistake tags available. Add them in Psychology > Manage.',
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
-                        )
-                      else ...[
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: mistakes.map((m) {
-                            final selected = _selectedMistakes.containsKey(
-                              m.id,
-                            );
-                            final color = parseHexColor(m.colorHex);
-                            return FilterChip(
-                              avatar: Container(
-                                width: 9,
-                                height: 9,
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  shape: BoxShape.circle,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openLegDialog(ExecutionLegType.exit),
+                        icon: Icon(
+                          Icons.remove_circle_outline_rounded,
+                          color: c.loss,
+                          size: 18,
+                        ),
+                        label: const Text('Exit Leg'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_legs.isEmpty)
+                  Text(
+                    'No execution legs added yet. Add entry & partial exit legs.',
+                    style: TextStyle(fontSize: 12, color: c.textMuted),
+                  )
+                else ...[
+                  for (var i = 0; i < _legs.length; i++) ...[
+                    _LegRowTile(
+                      leg: _legs[i],
+                      onDelete: () => setState(() => _legs.removeAt(i)),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  const Divider(height: 18),
+                  Text(
+                    'Avg Entry: ${AppFormatters.price(preview.avgEntryPrice)}'
+                    '  •  Avg Exit: ${preview.avgExitPrice == null ? "—" : AppFormatters.price(preview.avgExitPrice!)}'
+                    '  •  Open Qty: ${AppFormatters.price(preview.remainingQty)}',
+                    style: tabularStyle(
+                      TextStyle(fontSize: 12, color: c.textSecondary),
+                    ),
+                  ),
+                ],
+              ],
+
+              const SizedBox(height: 10),
+              if (accounts.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  key: ValueKey(_accountId),
+                  initialValue: _accountId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Account'),
+                  items: [
+                    if (!accounts.any((a) => a.id == _accountId))
+                      DropdownMenuItem(
+                        value: _accountId,
+                        child: const Text('Original account'),
+                      ),
+                    for (final a in accounts)
+                      DropdownMenuItem(
+                        value: a.id,
+                        child: Text('${a.name} · ${a.currency}'),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _accountId = v);
+                  },
+                ),
+              const SizedBox(height: 10),
+              if (preview.totalEntryQty > 0 &&
+                  preview.avgEntryPrice > 0 &&
+                  preview.totalExitQty > 0 &&
+                  (preview.avgExitPrice ?? 0) > 0)
+                _LivePreviewBanner(trade: preview),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Trade details'),
+                subtitle: const Text('Time, SL / TP, fees & partial exits'),
+                trailing: Icon(
+                  _details ? Icons.expand_less : Icons.expand_more,
+                ),
+                onTap: () => setState(() => _details = !_details),
+              ),
+              if (_details) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Multiple fills (units)'),
+                  value: _useScalingLegs,
+                  onChanged: _toggleScalingMode,
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _DateButton(
+                        label: 'Entry Time',
+                        value: AppFormatters.dateTime(_entryAt),
+                        onTap: () => _pickDateTime(isEntry: true),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _DateButton(
+                        label: 'Exit Time',
+                        value: _exitAt == null
+                            ? 'Not exited'
+                            : AppFormatters.dateTime(_exitAt!),
+                        onTap: () => _pickDateTime(isEntry: false),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+                // Stop Loss & Target Tracking.
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'Stop Loss & Target',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const Spacer(),
+                          if (preview.plannedRr != null)
+                            Text(
+                              '1 : ${preview.plannedRr!.toStringAsFixed(2)} R:R',
+                              style: tabularStyle(
+                                TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.accent,
                                 ),
                               ),
-                              label: Text(m.name),
-                              selected: selected,
-                              onSelected: (_) {
-                                setState(() {
-                                  if (selected) {
-                                    _selectedMistakes.remove(m.id);
-                                  } else {
-                                    _selectedMistakes[m.id] = TradeMistakeLink(
-                                      mistakeId: m.id,
-                                      name: m.name,
-                                      colorHex: m.colorHex,
-                                    );
-                                  }
-                                });
-                              },
-                            );
-                          }).toList(),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _slCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Stop loss',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _tpCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Target',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (preview.plannedRisk != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Planned Risk: ${AppFormatters.amount(preview.plannedRisk!)}'
+                          '${preview.plannedReward != null ? '  •  Reward: ${AppFormatters.amount(preview.plannedReward!)}' : ''}',
+                          style: tabularStyle(
+                            TextStyle(fontSize: 12, color: c.textMuted),
+                          ),
                         ),
-                        if (_selectedMistakes.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          for (final link in _selectedMistakes.values)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Row(
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Charges Breakdown (collapsible).
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () =>
+                            setState(() => _showCharges = !_showCharges),
+                        child: Row(
+                          children: [
+                            Text(
+                              'Fees',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const Spacer(),
+                            Text(
+                              AppFormatters.amount(preview.totalCharges),
+                              style: tabularStyle(
+                                TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              _showCharges
+                                  ? Icons.expand_less_rounded
+                                  : Icons.expand_more_rounded,
+                              color: c.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_showCharges) ...[
+                        const SizedBox(height: 12),
+
+                        TextFormField(
+                          controller: _brokerageCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Commission / trading fees',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextFormField(
+                          controller: _otherChargesCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Other costs / funding paid',
+                          ),
+                        ),
+                        if (_sttCtrl.text.isNotEmpty ||
+                            _gstCtrl.text.isNotEmpty) ...[
+                          TextFormField(
+                            controller: _sttCtrl,
+                            decoration: const InputDecoration(labelText: 'STT'),
+                          ),
+                          TextFormField(
+                            controller: _gstCtrl,
+                            decoration: const InputDecoration(labelText: 'GST'),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        TextFormField(
+                          controller: _slippageCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Slippage',
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Journal'),
+                subtitle: const Text('Notes, screenshots, tags & psychology'),
+                trailing: Icon(
+                  _journal ? Icons.expand_less : Icons.expand_more,
+                ),
+                onTap: () => setState(() {
+                  _journalOpened = true;
+                  _journal = !_journal;
+                }),
+              ),
+              if (_journal) ...[
+                TextFormField(
+                  controller: _setupCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Setup / Playbook tag (optional)',
+                    hintText: 'e.g. ORB Breakout, Pullback',
+                  ),
+                ),
+                // Trade Rationale & Notes.
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Rationale & Notes',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _rationaleCtrl,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Trade Rationale',
+                          hintText: 'Why did you take this trade?',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _notesCtrl,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Execution / Post-Trade Notes',
+                          hintText: 'What happened? Anything to improve?',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                // Chart Screenshots.
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Chart Screenshots',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  _addScreenshot(AttachmentKind.entryChart),
+                              icon: const Icon(
+                                Icons.add_photo_alternate_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Entry Chart'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  _addScreenshot(AttachmentKind.exitChart),
+                              icon: const Icon(
+                                Icons.add_photo_alternate_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Exit Chart'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_attachments.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 92,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _attachments.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 10),
+                            itemBuilder: (context, idx) {
+                              final att = _attachments[idx];
+                              final file = File(att.filePath);
+                              return Stack(
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${link.name} cost: '
-                                      '${link.estimatedCost == null ? 'Auto (from loss)' : AppFormatters.inr(link.estimatedCost!)}',
-                                      style: tabularStyle(
-                                        TextStyle(
-                                          fontSize: 12,
-                                          color: c.textSecondary,
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      width: 120,
+                                      height: 92,
+                                      color: c.surfaceElevated,
+                                      child: file.existsSync()
+                                          ? Image.file(file, fit: BoxFit.cover)
+                                          : Center(
+                                              child: Text(
+                                                att.kind.label,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: c.textMuted,
+                                                ),
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 4,
+                                    right: 4,
+                                    child: InkWell(
+                                      onTap: () => setState(
+                                        () => _attachments.removeAt(idx),
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black54,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.close_rounded,
+                                          size: 14,
+                                          color: Colors.white,
                                         ),
                                       ),
                                     ),
                                   ),
-                                  TextButton(
-                                    style: TextButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                    ),
-                                    onPressed: () async {
-                                      final ctrl = TextEditingController(
-                                        text: link.estimatedCost == null
-                                            ? ''
-                                            : _numText(link.estimatedCost),
-                                      );
-                                      final ok = await showDialog<bool>(
-                                        context: context,
-                                        builder: (dialogCtx) => AlertDialog(
-                                          title: Text(
-                                            'Estimated Cost: ${link.name}',
-                                          ),
-                                          content: TextField(
-                                            controller: ctrl,
-                                            keyboardType:
-                                                const TextInputType.numberWithOptions(
-                                                  decimal: true,
-                                                ),
-                                            decoration: const InputDecoration(
-                                              labelText:
-                                                  'Cost in ₹ (blank = auto)',
-                                            ),
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(dialogCtx)
-                                                      .pop(false),
-                                              child: const Text('Cancel'),
-                                            ),
-                                            FilledButton(
-                                              onPressed: () =>
-                                                  Navigator.of(dialogCtx)
-                                                      .pop(true),
-                                              child: const Text('Set'),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                      final raw = ctrl.text.trim();
-                                      Future<void>.delayed(
-                                        const Duration(milliseconds: 300),
-                                        ctrl.dispose,
-                                      );
-                                      if (ok != true || !mounted) return;
-                                      final parsed = raw.isEmpty
-                                          ? null
-                                          : double.tryParse(raw);
-                                      setState(() {
-                                        _selectedMistakes[link.mistakeId] =
-                                            TradeMistakeLink(
-                                              mistakeId: link.mistakeId,
-                                              name: link.name,
-                                              colorHex: link.colorHex,
-                                              estimatedCost: parsed,
-                                            );
-                                      });
-                                    },
-                                    child: const Text('Set ₹'),
-                                  ),
                                 ],
-                              ),
-                            ),
-                        ],
+                              );
+                            },
+                          ),
+                        ),
                       ],
-                      const Divider(height: 22),
-
-                      // Discipline score (Auto or Manual Override).
-                      Row(
-                        children: [
-                          Text(
-                            'Discipline Score',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '$effectiveScore / 100',
-                            style: tabularStyle(
-                              TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: effectiveScore >= 80
-                                    ? c.profit
-                                    : effectiveScore >= 60
-                                    ? c.warning
-                                    : c.loss,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SwitchListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          _manualDisciplineOverride
-                              ? 'Manual override (auto: $autoScore)'
-                              : 'Auto-calculated from checklist & mistakes',
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
-                        ),
-                        value: _manualDisciplineOverride,
-                        onChanged: (v) {
-                          setState(() {
-                            _manualDisciplineOverride = v;
-                            if (v) {
-                              _disciplineSliderValue = autoScore.toDouble();
-                            }
-                          });
-                        },
-                      ),
-                      if (_manualDisciplineOverride)
-                        Slider(
-                          value: _disciplineSliderValue.clamp(0, 100),
-                          min: 0,
-                          max: 100,
-                          divisions: 20,
-                          activeColor: c.accent,
-                          onChanged: (v) =>
-                              setState(() => _disciplineSliderValue = v),
-                        ),
                     ],
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 14),
+                ),
+                const SizedBox(height: 14),
 
-            // Trade Rationale & Notes.
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Rationale & Notes',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: _rationaleCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Trade Rationale',
-                      hintText: 'Why did you take this trade?',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _notesCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Execution / Post-Trade Notes',
-                      hintText: 'What happened? Anything to improve?',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
+                // Custom Tags (Phase 2).
+                Builder(
+                  builder: (context) {
+                    final tags =
+                        ref.watch(tagsStreamProvider).value ??
+                        const <TagModel>[];
+                    return AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Tags',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () => context.push('/tags'),
+                                icon: const Icon(Icons.edit_outlined, size: 15),
+                                label: const Text('Manage'),
+                              ),
+                            ],
+                          ),
+                          if (tags.isEmpty)
+                            Text(
+                              'No custom tags yet. Tap Manage to create tags.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
+                            )
+                          else
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: tags.map((tag) {
+                                final color = parseHexColor(tag.colorHex);
+                                final selected = _selectedTagIds.contains(
+                                  tag.id,
+                                );
+                                return FilterChip(
+                                  avatar: Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: color,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  label: Text(tag.name),
+                                  selected: selected,
+                                  onSelected: (_) {
+                                    setState(() {
+                                      if (!_selectedTagIds.add(tag.id)) {
+                                        _selectedTagIds.remove(tag.id);
+                                      }
+                                    });
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 14),
 
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: c.accent,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                // Psychology, Playbook, Checklist & Mistakes (Phase 5).
+                Builder(
+                  builder: (context) {
+                    final playbooks =
+                        ref.watch(playbooksStreamProvider).value ??
+                        const <PlaybookModel>[];
+                    final mistakes =
+                        ref.watch(mistakesStreamProvider).value ??
+                        const <MistakeModel>[];
+                    final templatesAsync = ref.watch(
+                      checklistTemplatesStreamProvider,
+                    );
+                    if (!_checklistSeeded && templatesAsync.hasValue) {
+                      final templates =
+                          templatesAsync.value ??
+                          const <ChecklistTemplateModel>[];
+                      ChecklistTemplateModel? defaultTpl;
+                      for (final tpl in templates) {
+                        if (tpl.isDefault) {
+                          defaultTpl = tpl;
+                          break;
+                        }
+                      }
+                      defaultTpl ??= templates.isNotEmpty
+                          ? templates.first
+                          : null;
+                      if (defaultTpl != null) {
+                        _checklistItems = [
+                          for (var i = 0; i < defaultTpl.items.length; i++)
+                            TradeChecklistItemModel(
+                              id: _uuid.v4(),
+                              tradeId: _tradeId,
+                              label: defaultTpl.items[i].label,
+                              isChecked: false,
+                              sortOrder: i,
+                            ),
+                        ];
+                      }
+                      _checklistSeeded = true;
+                    }
+
+                    final autoScore = PsychologyEngine.computeDisciplineScore(
+                      checklist: _checklistItems,
+                      mistakeCount: _selectedMistakes.length,
+                    );
+                    final effectiveScore = _manualDisciplineOverride
+                        ? _disciplineSliderValue.round()
+                        : autoScore;
+
+                    final validPlaybookValue =
+                        playbooks.any((pb) => pb.id == _playbookId)
+                        ? _playbookId
+                        : null;
+
+                    return AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Psychology & Playbook',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () => context.push('/psychology'),
+                                icon: const Icon(
+                                  Icons.psychology_outlined,
+                                  size: 15,
+                                ),
+                                label: const Text('Analytics'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Playbook selector.
+                          DropdownButtonFormField<String?>(
+                            initialValue: validPlaybookValue,
+                            decoration: const InputDecoration(
+                              labelText: 'Linked Playbook (optional)',
+                            ),
+                            items: [
+                              const DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text('None'),
+                              ),
+                              ...playbooks.map(
+                                (pb) => DropdownMenuItem<String?>(
+                                  value: pb.id,
+                                  child: Text(pb.name),
+                                ),
+                              ),
+                            ],
+                            onChanged: (v) => setState(() {
+                              _playbookId = v;
+                              if (v != null && _setupCtrl.text.trim().isEmpty) {
+                                for (final pb in playbooks) {
+                                  if (pb.id == v) {
+                                    _setupCtrl.text = pb.name;
+                                    break;
+                                  }
+                                }
+                              }
+                            }),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Pre-trade Mood.
+                          Text(
+                            'Pre-Trade Mood',
+                            style: TextStyle(fontSize: 12, color: c.textMuted),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: MoodOptions.preTrade.map((mood) {
+                              final selected = _preMood == mood;
+                              return ChoiceChip(
+                                label: Text(mood),
+                                selected: selected,
+                                onSelected: (_) => setState(
+                                  () => _preMood = selected ? null : mood,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Post-trade Mood.
+                          Text(
+                            'Post-Trade Mood',
+                            style: TextStyle(fontSize: 12, color: c.textMuted),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: MoodOptions.postTrade.map((mood) {
+                              final selected = _postMood == mood;
+                              return ChoiceChip(
+                                label: Text(mood),
+                                selected: selected,
+                                onSelected: (_) => setState(
+                                  () => _postMood = selected ? null : mood,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Pre-trade rule checklist.
+                          if (_checklistItems.isNotEmpty) ...[
+                            Text(
+                              'Pre-Trade Checklist',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            for (var i = 0; i < _checklistItems.length; i++)
+                              CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                title: Text(
+                                  _checklistItems[i].label,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                                value: _checklistItems[i].isChecked,
+                                onChanged: (checked) {
+                                  setState(() {
+                                    _checklistItems[i] = _checklistItems[i]
+                                        .copyWith(isChecked: checked ?? false);
+                                  });
+                                },
+                              ),
+                            const SizedBox(height: 10),
+                          ],
+
+                          // Mistake tags.
+                          Text(
+                            'Mistakes Flagged',
+                            style: TextStyle(fontSize: 12, color: c.textMuted),
+                          ),
+                          const SizedBox(height: 6),
+                          if (mistakes.isEmpty)
+                            Text(
+                              'No mistake tags available. Add them in Psychology > Manage.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
+                            )
+                          else ...[
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: mistakes.map((m) {
+                                final selected = _selectedMistakes.containsKey(
+                                  m.id,
+                                );
+                                final color = parseHexColor(m.colorHex);
+                                return FilterChip(
+                                  avatar: Container(
+                                    width: 9,
+                                    height: 9,
+                                    decoration: BoxDecoration(
+                                      color: color,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  label: Text(m.name),
+                                  selected: selected,
+                                  onSelected: (_) {
+                                    setState(() {
+                                      if (selected) {
+                                        _selectedMistakes.remove(m.id);
+                                      } else {
+                                        _selectedMistakes[m.id] =
+                                            TradeMistakeLink(
+                                              mistakeId: m.id,
+                                              name: m.name,
+                                              colorHex: m.colorHex,
+                                            );
+                                      }
+                                    });
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                            if (_selectedMistakes.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              for (final link in _selectedMistakes.values)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${link.name} cost: '
+                                          '${link.estimatedCost == null ? 'Auto (from loss)' : AppFormatters.amount(link.estimatedCost!)}',
+                                          style: tabularStyle(
+                                            TextStyle(
+                                              fontSize: 12,
+                                              color: c.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                        onPressed: () async {
+                                          final ctrl = TextEditingController(
+                                            text: link.estimatedCost == null
+                                                ? ''
+                                                : _numText(link.estimatedCost),
+                                          );
+                                          final ok = await showDialog<bool>(
+                                            context: context,
+                                            builder: (dialogCtx) => AlertDialog(
+                                              title: Text(
+                                                'Estimated Cost: ${link.name}',
+                                              ),
+                                              content: TextField(
+                                                controller: ctrl,
+                                                keyboardType:
+                                                    const TextInputType.numberWithOptions(
+                                                      decimal: true,
+                                                    ),
+                                                decoration:
+                                                    const InputDecoration(
+                                                      labelText:
+                                                          'Cost (blank = auto)',
+                                                    ),
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () => Navigator.of(
+                                                    dialogCtx,
+                                                  ).pop(false),
+                                                  child: const Text('Cancel'),
+                                                ),
+                                                FilledButton(
+                                                  onPressed: () => Navigator.of(
+                                                    dialogCtx,
+                                                  ).pop(true),
+                                                  child: const Text('Set'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                          final raw = ctrl.text.trim();
+                                          Future<void>.delayed(
+                                            const Duration(milliseconds: 300),
+                                            ctrl.dispose,
+                                          );
+                                          if (ok != true || !mounted) return;
+                                          final parsed = raw.isEmpty
+                                              ? null
+                                              : double.tryParse(raw);
+                                          setState(() {
+                                            _selectedMistakes[link.mistakeId] =
+                                                TradeMistakeLink(
+                                                  mistakeId: link.mistakeId,
+                                                  name: link.name,
+                                                  colorHex: link.colorHex,
+                                                  estimatedCost: parsed,
+                                                );
+                                          });
+                                        },
+                                        child: const Text('Set cost'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ],
+                          const Divider(height: 22),
+
+                          // Discipline score (Auto or Manual Override).
+                          Row(
+                            children: [
+                              Text(
+                                'Discipline Score',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '$effectiveScore / 100',
+                                style: tabularStyle(
+                                  TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: effectiveScore >= 80
+                                        ? c.profit
+                                        : effectiveScore >= 60
+                                        ? c.warning
+                                        : c.loss,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SwitchListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              _manualDisciplineOverride
+                                  ? 'Manual override (auto: $autoScore)'
+                                  : 'Auto-calculated from checklist & mistakes',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
+                            ),
+                            value: _manualDisciplineOverride,
+                            onChanged: (v) {
+                              setState(() {
+                                _manualDisciplineOverride = v;
+                                if (v) {
+                                  _disciplineSliderValue = autoScore.toDouble();
+                                }
+                              });
+                            },
+                          ),
+                          if (_manualDisciplineOverride)
+                            Slider(
+                              value: _disciplineSliderValue.clamp(0, 100),
+                              min: 0,
+                              max: 100,
+                              divisions: 20,
+                              activeColor: c.accent,
+                              onChanged: (v) =>
+                                  setState(() => _disciplineSliderValue = v),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.accent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _isSaving ? null : _save,
+                child: Text(
+                  _isEditing ? 'Update Trade' : 'Save Trade',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              onPressed: _isSaving ? null : _save,
-              child: Text(
-                _isEditing ? 'Update Trade' : 'Save Trade',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1734,7 +1787,7 @@ class _LivePreviewBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'EST. NET P&L',
+                  'NET P&L · QUOTE CURRENCY',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -1744,7 +1797,7 @@ class _LivePreviewBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  AppFormatters.inr(net, showSign: true),
+                  AppFormatters.amount(net, showSign: true),
                   style: tabularStyle(
                     TextStyle(
                       fontSize: 22,
@@ -1754,8 +1807,8 @@ class _LivePreviewBanner extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Gross ${AppFormatters.inr(trade.grossPnl, showSign: true)}'
-                  '  •  Fees ${AppFormatters.inr(trade.totalCharges)}',
+                  'Gross ${AppFormatters.amount(trade.grossPnl, showSign: true)}'
+                  '  •  Fees ${AppFormatters.amount(trade.totalCharges)}',
                   style: tabularStyle(
                     TextStyle(fontSize: 11, color: c.textMuted),
                   ),
