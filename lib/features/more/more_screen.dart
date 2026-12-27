@@ -14,9 +14,7 @@ class MoreScreen extends ConsumerWidget {
     final c = context.colors;
     final themeMode = ref.watch(themeModeProvider);
 
-    const plannedTools = [
-      (Icons.cloud_sync_outlined, 'Auth, Cloud Sync & Broker APIs', 'Phase 8'),
-    ];
+    const plannedTools = <(IconData, String, String)>[];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tools & Settings')),
@@ -96,6 +94,26 @@ class MoreScreen extends ConsumerWidget {
                 const Expanded(
                   child: Text(
                     'Analytics & Breakdowns',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Active Phase 8 tool: Auth, Cloud Sync & Broker APIs.
+          AppCard(
+            onTap: () => context.push('/cloud'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.cloud_sync_outlined, size: 20, color: c.accent),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Cloud Sync & Broker APIs',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),

@@ -7,6 +7,7 @@ import '../features/analytics/analytics_screen.dart';
 import '../features/calendar/calendar_screen.dart';
 import '../features/calendar/daily_review_screen.dart';
 import '../features/calendar/weekly_review_screen.dart';
+import '../features/cloud/cloud_sync_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/data_io/data_io_screen.dart';
 import '../features/more/more_screen.dart';
@@ -100,6 +101,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/data-io',
         builder: (context, state) => const DataIoScreen(),
+      ),
+      GoRoute(
+        path: '/cloud',
+        builder: (context, state) => const CloudSyncScreen(),
       ),
       GoRoute(
         path: '/trades/new',

@@ -1,0 +1,425 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../trades/application/trades_controller.dart';
+import '../domain/broker_adapter.dart';
+import '../domain/cloud_models.dart';
+import '../services/secure_credentials_store.dart';
+import '../services/supabase_sync_service.dart';
+
+final secureCredentialsStoreProvider = Provider<SecureCredentialsStore>((ref) {
+  return SecureCredentialsStore();
+});
+
+final supabaseSyncServiceProvider = Provider<SupabaseSyncService>((ref) {
+  return SupabaseSyncService(ref.watch(appDatabaseProvider));
+});
+
+class UserPreferencesNotifier extends Notifier<UserPreferencesModel> {
+  static const _prefKey = 'phase8_user_preferences_v1';
+
+  @override
+  UserPreferencesModel build() {
+    _load();
+    return const UserPreferencesModel();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) return;
+    final raw = prefs.getString(_prefKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        state = UserPreferencesModel.fromJson(decoded);
+      }
+    } catch (_) {
+      // Ignore corrupt preference cache gracefully.
+    }
+  }
+
+  Future<void> update(UserPreferencesModel next) async {
+    state = next;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefKey, jsonEncode(next.toJson()));
+  }
+}
+
+final userPreferencesProvider =
+    NotifierProvider<UserPreferencesNotifier, UserPreferencesModel>(
+      UserPreferencesNotifier.new,
+    );
+
+class CloudSessionState {
+  const CloudSessionState({
+    this.isConfigured = false,
+    this.isSignedIn = false,
+    this.email,
+    this.userId,
+    this.syncStatus = SyncStateStatus.offline,
+    this.lastSyncedAt,
+    this.statusMessage = 'Offline-first mode active',
+  });
+
+  final bool isConfigured;
+  final bool isSignedIn;
+  final String? email;
+  final String? userId;
+  final SyncStateStatus syncStatus;
+  final DateTime? lastSyncedAt;
+  final String statusMessage;
+
+  CloudSessionState copyWith({
+    bool? isConfigured,
+    bool? isSignedIn,
+    String? email,
+    bool clearEmail = false,
+    String? userId,
+    bool clearUserId = false,
+    SyncStateStatus? syncStatus,
+    DateTime? lastSyncedAt,
+    String? statusMessage,
+  }) {
+    return CloudSessionState(
+      isConfigured: isConfigured ?? this.isConfigured,
+      isSignedIn: isSignedIn ?? this.isSignedIn,
+      email: clearEmail ? null : (email ?? this.email),
+      userId: clearUserId ? null : (userId ?? this.userId),
+      syncStatus: syncStatus ?? this.syncStatus,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      statusMessage: statusMessage ?? this.statusMessage,
+    );
+  }
+}
+
+class CloudSessionNotifier extends Notifier<CloudSessionState> {
+  @override
+  CloudSessionState build() {
+    _hydrate();
+    return const CloudSessionState();
+  }
+
+  Future<void> _hydrate() async {
+    final store = ref.read(secureCredentialsStoreProvider);
+    final cfg = await store.readSupabaseConfig();
+    if (!ref.mounted || cfg == null) return;
+    try {
+      final svc = ref.read(supabaseSyncServiceProvider);
+      await svc.initialize(url: cfg.url, anonKey: cfg.anonKey);
+      if (!ref.mounted) return;
+      final user = svc.currentUser;
+      state = CloudSessionState(
+        isConfigured: true,
+        isSignedIn: user != null,
+        email: user?.email,
+        userId: user?.id,
+        syncStatus: user != null
+            ? SyncStateStatus.idle
+            : SyncStateStatus.offline,
+        statusMessage: user != null
+            ? 'Connected as ${user.email}'
+            : 'Supabase ready — sign in to sync',
+      );
+    } catch (err) {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        syncStatus: SyncStateStatus.error,
+        statusMessage: 'Config error: $err',
+      );
+    }
+  }
+
+  Future<void> configureSupabase({
+    required String url,
+    required String anonKey,
+  }) async {
+    final svc = ref.read(supabaseSyncServiceProvider);
+    await svc.initialize(url: url, anonKey: anonKey);
+    await ref
+        .read(secureCredentialsStoreProvider)
+        .saveSupabaseConfig(url: url, anonKey: anonKey);
+    if (!ref.mounted) return;
+    final user = svc.currentUser;
+    state = state.copyWith(
+      isConfigured: true,
+      isSignedIn: user != null,
+      email: user?.email,
+      userId: user?.id,
+      syncStatus: SyncStateStatus.idle,
+      statusMessage: 'Supabase connected. Sign in or create an account.',
+    );
+  }
+
+  Future<void> signIn({required String email, required String password}) async {
+    final svc = ref.read(supabaseSyncServiceProvider);
+    final res = await svc.signIn(email: email, password: password);
+    final user = res.user;
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      isSignedIn: user != null,
+      email: user?.email,
+      userId: user?.id,
+      syncStatus: SyncStateStatus.idle,
+      statusMessage: 'Signed in as ${user?.email ?? email}',
+    );
+  }
+
+  Future<void> signUp({required String email, required String password}) async {
+    final svc = ref.read(supabaseSyncServiceProvider);
+    final res = await svc.signUp(email: email, password: password);
+    final user = res.user;
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      isSignedIn: res.session != null,
+      email: user?.email,
+      userId: user?.id,
+      syncStatus: SyncStateStatus.idle,
+      statusMessage: res.session != null
+          ? 'Account created & signed in.'
+          : 'Account created! Verify your email to sign in.',
+    );
+  }
+
+  Future<void> resetPassword(String email) =>
+      ref.read(supabaseSyncServiceProvider).sendPasswordReset(email);
+
+  Future<void> signOut() async {
+    await ref.read(supabaseSyncServiceProvider).signOut();
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      isSignedIn: false,
+      clearEmail: true,
+      clearUserId: true,
+      syncStatus: SyncStateStatus.offline,
+      statusMessage: 'Signed out — local offline data preserved.',
+    );
+  }
+
+  Future<SyncResultSummary> syncNow() async {
+    state = state.copyWith(
+      syncStatus: SyncStateStatus.syncing,
+      statusMessage: 'Syncing records & screenshots...',
+    );
+    try {
+      final prefs = ref.read(userPreferencesProvider);
+      final summary = await ref
+          .read(supabaseSyncServiceProvider)
+          .syncAll(prefs: prefs);
+      final now = DateTime.now();
+      if (ref.mounted) {
+        state = state.copyWith(
+          syncStatus: SyncStateStatus.synced,
+          lastSyncedAt: now,
+          statusMessage:
+              'Synced ↑${summary.uploadedRecords} ↓${summary.downloadedRecords} '
+              '(imgs ↑${summary.uploadedImages} ↓${summary.downloadedImages})',
+        );
+        ref
+            .read(syncLogsProvider.notifier)
+            .add(
+              CloudSyncLogEntry(
+                timestamp: now,
+                source: 'Supabase Cloud',
+                success: true,
+                message: state.statusMessage,
+                uploadedCount: summary.uploadedRecords,
+                downloadedCount: summary.downloadedRecords,
+                conflictCount: summary.conflictsResolved,
+              ),
+            );
+      }
+      return summary;
+    } catch (err) {
+      if (ref.mounted) {
+        state = state.copyWith(
+          syncStatus: SyncStateStatus.error,
+          statusMessage: 'Sync failed: $err',
+        );
+        ref
+            .read(syncLogsProvider.notifier)
+            .add(
+              CloudSyncLogEntry(
+                timestamp: DateTime.now(),
+                source: 'Supabase Cloud',
+                success: false,
+                message: '$err',
+              ),
+            );
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> deleteAccountAndWipeLocal() async {
+    final svc = ref.read(supabaseSyncServiceProvider);
+    if (svc.isSignedIn) {
+      await svc.deleteCloudUserDataAndSignOut();
+    }
+    await svc.wipeLocalDatabase();
+    await ref.read(secureCredentialsStoreProvider).wipeAll();
+    if (!ref.mounted) return;
+    state = const CloudSessionState(
+      statusMessage: 'Cloud & local data deleted.',
+    );
+  }
+}
+
+final cloudSessionProvider =
+    NotifierProvider<CloudSessionNotifier, CloudSessionState>(
+      CloudSessionNotifier.new,
+    );
+
+class SyncLogsNotifier extends Notifier<List<CloudSyncLogEntry>> {
+  @override
+  List<CloudSyncLogEntry> build() => const [];
+
+  void add(CloudSyncLogEntry entry) {
+    state = [entry, ...state].take(25).toList();
+  }
+}
+
+final syncLogsProvider =
+    NotifierProvider<SyncLogsNotifier, List<CloudSyncLogEntry>>(
+      SyncLogsNotifier.new,
+    );
+
+class BrokerConnectionsNotifier
+    extends Notifier<Map<String, BrokerConnectionConfig>> {
+  @override
+  Map<String, BrokerConnectionConfig> build() {
+    _loadAll();
+    return const {};
+  }
+
+  Future<void> _loadAll() async {
+    final store = ref.read(secureCredentialsStoreProvider);
+    final loaded = <String, BrokerConnectionConfig>{};
+    for (final adapter in BrokerAdapterRegistry.adapters) {
+      final creds = await store.readBrokerCredentials(adapter.providerId);
+      if (creds.isNotEmpty) {
+        loaded[adapter.providerId] = BrokerConnectionConfig(
+          providerId: adapter.providerId,
+          credentials: creds,
+          connected: true,
+        );
+      }
+    }
+    if (!ref.mounted) return;
+    state = loaded;
+  }
+
+  Future<void> saveCredentials(
+    BrokerAdapter adapter,
+    Map<String, String> credentials,
+  ) async {
+    await ref
+        .read(secureCredentialsStoreProvider)
+        .saveBrokerCredentials(adapter.providerId, credentials);
+    final valid = await adapter.testConnection(credentials);
+    if (!ref.mounted) return;
+    state = {
+      ...state,
+      adapter.providerId: BrokerConnectionConfig(
+        providerId: adapter.providerId,
+        credentials: credentials,
+        connected: valid,
+        lastError: valid ? null : 'Credentials failed format check.',
+      ),
+    };
+  }
+
+  Future<void> disconnect(String providerId) async {
+    await ref
+        .read(secureCredentialsStoreProvider)
+        .deleteBrokerCredentials(providerId);
+    if (!ref.mounted) return;
+    final next = {...state}..remove(providerId);
+    state = next;
+  }
+
+  Future<void> runBrokerSync({
+    required BrokerAdapter adapter,
+    required String targetAccountId,
+  }) async {
+    final cfg = state[adapter.providerId];
+    if (cfg == null) {
+      throw StateError('Connect ${adapter.displayName} first.');
+    }
+    try {
+      final fetched = await adapter.fetchExecutedTrades(
+        credentials: cfg.credentials,
+        targetAccountId: targetAccountId,
+        since: cfg.lastSyncedAt,
+      );
+      final existing = ref.read(allTradesStreamProvider).value ?? const [];
+      final rec = SyncReconciliationEngine.reconcile(
+        incoming: fetched.trades,
+        existing: existing,
+        incomingRefs: fetched.externalRefs,
+      );
+      final actions = ref.read(tradesActionsProvider);
+      for (final t in rec.newTrades) {
+        await actions.save(t);
+      }
+      final now = DateTime.now();
+      if (!ref.mounted) return;
+      state = {
+        ...state,
+        adapter.providerId: BrokerConnectionConfig(
+          providerId: adapter.providerId,
+          credentials: cfg.credentials,
+          connected: true,
+          lastSyncedAt: now,
+        ),
+      };
+      ref
+          .read(syncLogsProvider.notifier)
+          .add(
+            CloudSyncLogEntry(
+              timestamp: now,
+              source: adapter.displayName,
+              success: true,
+              message:
+                  'Imported ${rec.newTrades.length}, matched ${rec.matchedExisting.length}, '
+                  'conflicts ${rec.conflicts.length}.',
+              uploadedCount: rec.newTrades.length,
+              skippedCount: rec.matchedExisting.length,
+              conflictCount: rec.conflicts.length,
+            ),
+          );
+    } catch (err) {
+      if (ref.mounted) {
+        state = {
+          ...state,
+          adapter.providerId: BrokerConnectionConfig(
+            providerId: adapter.providerId,
+            credentials: cfg.credentials,
+            connected: cfg.connected,
+            lastSyncedAt: cfg.lastSyncedAt,
+            lastError: '$err',
+          ),
+        };
+        ref
+            .read(syncLogsProvider.notifier)
+            .add(
+              CloudSyncLogEntry(
+                timestamp: DateTime.now(),
+                source: adapter.displayName,
+                success: false,
+                message: '$err',
+              ),
+            );
+      }
+      rethrow;
+    }
+  }
+}
+
+final brokerConnectionsProvider =
+    NotifierProvider<
+      BrokerConnectionsNotifier,
+      Map<String, BrokerConnectionConfig>
+    >(BrokerConnectionsNotifier.new);

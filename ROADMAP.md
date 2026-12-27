@@ -14,7 +14,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 | **Phase 5** | Psychology, Discipline & Playbooks | ✅ Complete |
 | **Phase 6** | Risk Management & Multi-Account Support | ✅ Complete |
 | **Phase 7** | Data Import / Export & Backups | ✅ Complete |
-| **Phase 8** | Auth, Cloud Sync & Broker API Automation | ⬜ Not Started |
+| **Phase 8** | Auth, Cloud Sync & Broker API Automation | ✅ Complete |
 
 ---
 
@@ -222,18 +222,18 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 ## Phase 8: Auth, Cloud Sync & Broker API Automation
 **Goal:** Make the journal accessible everywhere with automated trade syncing.
 
-- [ ] **Authentication & User Profiles**
-  - [ ] Sign up / Login / Logout / Password reset
-  - [ ] User preferences (base currency, timezone, default risk %, charge presets)
-- [ ] **Cloud Database & Storage Sync**
-  - [ ] Sync all journal entities & chart screenshots across devices
-  - [ ] Migrate local-first data seamlessly on first login
-  - [ ] Data privacy, account export, and account deletion support
-- [ ] **Broker API Sync (Advanced)**
-  - [ ] Plugin/adapter architecture for broker integrations
-  - [ ] Read-only OAuth/API key connection setup (encrypted credentials)
-  - [ ] One-click / scheduled auto-sync of executed trades & charges
-  - [ ] Sync status, error logs, and reconciliation against existing manual entries
+- [x] **Authentication & User Profiles**
+  - [x] Sign up / Login / Logout / Password reset
+  - [x] User preferences (base currency, timezone, default risk %, charge presets)
+- [x] **Cloud Database & Storage Sync**
+  - [x] Sync all journal entities & chart screenshots across devices
+  - [x] Migrate local-first data seamlessly on first login
+  - [x] Data privacy, account export, and account deletion support
+- [x] **Broker API Sync (Advanced)**
+  - [x] Plugin/adapter architecture for broker integrations
+  - [x] Read-only OAuth/API key connection setup (encrypted credentials)
+  - [x] One-click / scheduled auto-sync of executed trades & charges
+  - [x] Sync status, error logs, and reconciliation against existing manual entries
 
 **Exit Criteria:** Users can securely sign in across devices with synced data/screenshots and automatically pull trades from supported broker APIs.
 
