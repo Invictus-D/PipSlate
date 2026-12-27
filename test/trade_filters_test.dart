@@ -211,7 +211,7 @@ void main() {
         'Pullback',
         'Reversal Fade',
       ]);
-      final state = TradeFilterState(
+      const state = TradeFilterState(
         query: 'nifty',
         markets: {TradeMarket.fno},
         tagIds: {'tag-a'},

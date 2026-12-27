@@ -11,6 +11,7 @@ import '../features/dashboard/dashboard_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/tags/tags_screen.dart';
 import '../features/trades/application/trades_controller.dart';
+import '../features/trades/domain/trade_models.dart';
 import '../features/trades/trade_detail_screen.dart';
 import '../features/trades/trade_form_screen.dart';
 import '../features/trades/trades_screen.dart';

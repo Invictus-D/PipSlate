@@ -26,7 +26,7 @@ class TradeFilterSheet extends ConsumerWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         side: BorderSide(color: c.border),
       ),
-      builder: (_) => const DraggableScrollableSheet(
+      builder: (_) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.78,
         minChildSize: 0.45,
@@ -103,7 +103,7 @@ class _SheetContent extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             children: [
               // Sort order.
-              _SectionTitle('Sort By'),
+              const _SectionTitle('Sort By'),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -118,7 +118,7 @@ class _SheetContent extends ConsumerWidget {
               const SizedBox(height: 20),
 
               // Date range.
-              _SectionTitle('Date Range'),
+              const _SectionTitle('Date Range'),
               Row(
                 children: [
                   Expanded(
@@ -146,7 +146,7 @@ class _SheetContent extends ConsumerWidget {
 
               // Account.
               if (accounts.isNotEmpty) ...[
-                _SectionTitle('Account'),
+                const _SectionTitle('Account'),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -170,7 +170,7 @@ class _SheetContent extends ConsumerWidget {
               ],
 
               // Market / Segment.
-              _SectionTitle('Market / Segment'),
+              const _SectionTitle('Market / Segment'),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -185,7 +185,7 @@ class _SheetContent extends ConsumerWidget {
               const SizedBox(height: 20),
 
               // Direction & Status.
-              _SectionTitle('Direction'),
+              const _SectionTitle('Direction'),
               Wrap(
                 spacing: 8,
                 children: [
@@ -216,7 +216,7 @@ class _SheetContent extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
 
-              _SectionTitle('Outcome'),
+              const _SectionTitle('Outcome'),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -230,7 +230,7 @@ class _SheetContent extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
 
-              _SectionTitle('Status'),
+              const _SectionTitle('Status'),
               Wrap(
                 spacing: 8,
                 children: [
@@ -262,7 +262,7 @@ class _SheetContent extends ConsumerWidget {
 
               if (setups.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                _SectionTitle('Setup / Playbook'),
+                const _SectionTitle('Setup / Playbook'),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -285,7 +285,7 @@ class _SheetContent extends ConsumerWidget {
 
               if (tags.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                _SectionTitle('Tags'),
+                const _SectionTitle('Tags'),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,

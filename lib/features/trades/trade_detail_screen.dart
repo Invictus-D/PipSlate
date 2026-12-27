@@ -634,9 +634,9 @@ class _SlTpComparisonCard extends StatelessWidget {
 
     final values = <double>[
       entry,
-      if (sl != null) sl,
-      if (tp != null) tp,
-      if (exit != null) exit,
+      ?sl,
+      ?tp,
+      ?exit,
     ];
     final minVal = values.reduce((a, b) => a < b ? a : b);
     final maxVal = values.reduce((a, b) => a > b ? a : b);
