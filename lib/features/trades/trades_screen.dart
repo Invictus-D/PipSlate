@@ -4,25 +4,46 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/blur_pill.dart';
 import 'application/trades_controller.dart';
+import 'domain/trade_filters.dart';
 import 'domain/trade_models.dart';
+import 'widgets/trade_filter_sheet.dart';
 
-/// Phase 1 live Trades log backed by Drift SQLite.
-/// Supports tap-to-open detail, quick Edit/Duplicate/Delete menu, and
-/// swipe-to-delete with Undo snackbar.
-class TradesScreen extends ConsumerWidget {
+/// Phase 1 & Phase 2 live Trades log with text search (symbol, notes, rationale,
+/// setup, tags), frosted Blur Pill filter/sort bar, quick filter chips, color-
+/// coded tag pills, quick actions, and swipe-to-delete Undo.
+class TradesScreen extends ConsumerStatefulWidget {
   const TradesScreen({super.key});
 
-  Future<void> _deleteWithUndo(
-    BuildContext context,
-    WidgetRef ref,
-    TradeRecord trade,
-  ) async {
+  @override
+  ConsumerState<TradesScreen> createState() => _TradesScreenState();
+}
+
+class _TradesScreenState extends ConsumerState<TradesScreen> {
+  late final TextEditingController _searchCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchCtrl = TextEditingController(
+      text: ref.read(tradeFilterProvider).query,
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _deleteWithUndo(TradeRecord trade) async {
     await ref.read(tradesActionsProvider).delete(trade.id);
-    if (!context.mounted) return;
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${trade.symbol} deleted'),
@@ -34,15 +55,28 @@ class TradesScreen extends ConsumerWidget {
     );
   }
 
+  void _resetFilters() {
+    _searchCtrl.clear();
+    ref.read(tradeFilterProvider.notifier).reset();
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.colors;
-    final tradesAsync = ref.watch(tradesStreamProvider);
+    final tradesAsync = ref.watch(allTradesStreamProvider);
+    final filter = ref.watch(tradeFilterProvider);
+    final notifier = ref.read(tradeFilterProvider.notifier);
+    final filteredTrades = ref.watch(filteredTradesProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Trades'),
         actions: [
+          IconButton(
+            tooltip: 'Manage Tags',
+            onPressed: () => context.push('/tags'),
+            icon: Icon(Icons.label_outline_rounded, color: c.textSecondary),
+          ),
           IconButton(
             tooltip: 'Log Trade',
             onPressed: () => context.push('/trades/new'),
@@ -62,8 +96,8 @@ class TradesScreen extends ConsumerWidget {
             ),
           ),
         ),
-        data: (trades) {
-          if (trades.isEmpty) {
+        data: (allTrades) {
+          if (allTrades.isEmpty) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
@@ -83,7 +117,7 @@ class TradesScreen extends ConsumerWidget {
                     const SizedBox(height: 6),
                     Text(
                       'Tap below to log your first trade with SL/TP, charges, '
-                      'and chart screenshots.',
+                      'tags, and chart screenshots.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: c.textMuted),
                     ),
@@ -103,85 +137,323 @@ class TradesScreen extends ConsumerWidget {
             );
           }
 
-          final openCount = trades
+          final openCount = filteredTrades
               .where((t) => t.status == TradeStatus.open)
               .length;
-          final closedCount = trades.length - openCount;
-          final netTotal = trades.fold<double>(0, (sum, t) => sum + t.netPnl);
+          final closedCount = filteredTrades.length - openCount;
+          final netTotal = filteredTrades.fold<double>(
+            0,
+            (sum, t) => sum + t.netPnl,
+          );
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
-            children: [
-              // Compact summary strip.
-              Row(
-                children: [
-                  _SummaryChip(
-                    label: 'Total',
-                    value: '${trades.length}',
-                    color: c.textPrimary,
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      // Search field across symbol, notes, rationale, setup, and tags.
+                      TextField(
+                        controller: _searchCtrl,
+                        onChanged: notifier.setQuery,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: 'Search symbol, notes, setup, tag…',
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            size: 20,
+                            color: c.textMuted,
+                          ),
+                          suffixIcon: filter.query.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    notifier.setQuery('');
+                                  },
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                  ),
+                                )
+                              : null,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Horizontal frosted Blur Pill filter & quick-chip strip.
+                      SizedBox(
+                        height: 36,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            BlurPill(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              borderColor: filter.hasActiveFilters
+                                  ? c.accent
+                                  : c.blurBorder,
+                              onTap: () => TradeFilterSheet.open(context),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.tune_rounded,
+                                    size: 15,
+                                    color: filter.hasActiveFilters
+                                        ? c.accent
+                                        : c.textPrimary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    filter.activeFilterCount > 0
+                                        ? 'Filters (${filter.activeFilterCount})'
+                                        : 'Filters',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: filter.hasActiveFilters
+                                          ? c.accent
+                                          : c.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _QuickFilterChip(
+                              label: 'Win',
+                              active: filter.outcome == TradeOutcomeFilter.win,
+                              activeColor: c.profit,
+                              onTap: () => notifier.setOutcome(
+                                filter.outcome == TradeOutcomeFilter.win
+                                    ? TradeOutcomeFilter.all
+                                    : TradeOutcomeFilter.win,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _QuickFilterChip(
+                              label: 'Loss',
+                              active: filter.outcome == TradeOutcomeFilter.loss,
+                              activeColor: c.loss,
+                              onTap: () => notifier.setOutcome(
+                                filter.outcome == TradeOutcomeFilter.loss
+                                    ? TradeOutcomeFilter.all
+                                    : TradeOutcomeFilter.loss,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _QuickFilterChip(
+                              label: 'Open',
+                              active: filter.status == TradeStatus.open,
+                              activeColor: c.accent,
+                              onTap: () => notifier.setStatus(
+                                filter.status == TradeStatus.open
+                                    ? null
+                                    : TradeStatus.open,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _QuickFilterChip(
+                              label: 'F&O',
+                              active: filter.markets.contains(TradeMarket.fno),
+                              activeColor: c.accent,
+                              onTap: () =>
+                                  notifier.toggleMarket(TradeMarket.fno),
+                            ),
+                            const SizedBox(width: 6),
+                            _QuickFilterChip(
+                              label: 'Equity',
+                              active: filter.markets.contains(
+                                TradeMarket.equity,
+                              ),
+                              activeColor: c.accent,
+                              onTap: () =>
+                                  notifier.toggleMarket(TradeMarket.equity),
+                            ),
+                            if (filter.hasActiveFilters ||
+                                filter.hasNonDefaultSort) ...[
+                              const SizedBox(width: 8),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: _resetFilters,
+                                child: const Text('Reset'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Summary strip reflecting currently filtered trades.
+                      Row(
+                        children: [
+                          _SummaryChip(
+                            label: 'Shown',
+                            value: '${filteredTrades.length}',
+                            color: c.textPrimary,
+                          ),
+                          const SizedBox(width: 8),
+                          _SummaryChip(
+                            label: 'Open',
+                            value: '$openCount',
+                            color: openCount > 0 ? c.accent : c.textMuted,
+                          ),
+                          const SizedBox(width: 8),
+                          _SummaryChip(
+                            label: 'Closed',
+                            value: '$closedCount',
+                            color: c.textSecondary,
+                          ),
+                          const Spacer(),
+                          Text(
+                            AppFormatters.inr(netTotal, showSign: true),
+                            style: tabularStyle(
+                              TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: c.pnlColor(netTotal),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  _SummaryChip(
-                    label: 'Open',
-                    value: '$openCount',
-                    color: openCount > 0 ? c.accent : c.textMuted,
-                  ),
-                  const SizedBox(width: 8),
-                  _SummaryChip(
-                    label: 'Closed',
-                    value: '$closedCount',
-                    color: c.textSecondary,
-                  ),
-                  const Spacer(),
-                  Text(
-                    AppFormatters.inr(netTotal, showSign: true),
-                    style: tabularStyle(
-                      TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: c.pnlColor(netTotal),
+                ),
+              ),
+              if (filteredTrades.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.filter_alt_off_outlined,
+                            size: 40,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'No matching trades',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Try clearing your search or active filters.',
+                            style: TextStyle(color: c.textMuted),
+                          ),
+                          const SizedBox(height: 14),
+                          OutlinedButton(
+                            onPressed: _resetFilters,
+                            child: const Text('Reset Filters'),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              for (final trade in trades) ...[
-                Dismissible(
-                  key: ValueKey(trade.id),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    decoration: BoxDecoration(
-                      color: c.lossSoft,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(Icons.delete_outline_rounded, color: c.loss),
-                  ),
-                  onDismissed: (_) => _deleteWithUndo(context, ref, trade),
-                  child: _TradeLogCard(
-                    trade: trade,
-                    onTap: () => context.push('/trades/${trade.id}'),
-                    onEdit: () => context.push('/trades/${trade.id}/edit'),
-                    onDuplicate: () async {
-                      final copy = await ref
-                          .read(tradesActionsProvider)
-                          .duplicate(trade);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Duplicated ${copy.symbol}')),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 110),
+                  sliver: SliverList.separated(
+                    itemCount: filteredTrades.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final trade = filteredTrades[index];
+                      return Dismissible(
+                        key: ValueKey(trade.id),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          decoration: BoxDecoration(
+                            color: c.lossSoft,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            color: c.loss,
+                          ),
+                        ),
+                        onDismissed: (_) => _deleteWithUndo(trade),
+                        child: _TradeLogCard(
+                          trade: trade,
+                          onTap: () => context.push('/trades/${trade.id}'),
+                          onEdit: () =>
+                              context.push('/trades/${trade.id}/edit'),
+                          onDuplicate: () async {
+                            final copy = await ref
+                                .read(tradesActionsProvider)
+                                .duplicate(trade);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text('Duplicated ${copy.symbol}'),
+                              ),
+                            );
+                          },
+                          onDelete: () => _deleteWithUndo(trade),
+                        ),
                       );
                     },
-                    onDelete: () => _deleteWithUndo(context, ref, trade),
                   ),
                 ),
-                const SizedBox(height: 10),
-              ],
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _QuickFilterChip extends StatelessWidget {
+  const _QuickFilterChip({
+    required this.label,
+    required this.active,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? activeColor.withValues(alpha: 0.16) : c.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: active ? activeColor : c.border),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: active ? activeColor : c.textSecondary,
+          ),
+        ),
       ),
     );
   }
@@ -255,19 +527,23 @@ class _TradeLogCard extends StatelessWidget {
       borderRadius: 14,
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: BoxDecoration(
-              color: isLong ? c.profitSoft : c.lossSoft,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              isLong ? 'LONG' : 'SHORT',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: isLong ? c.profit : c.loss,
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: isLong ? c.profitSoft : c.lossSoft,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                isLong ? 'LONG' : 'SHORT',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: isLong ? c.profit : c.loss,
+                ),
               ),
             ),
           ),
@@ -333,6 +609,26 @@ class _TradeLogCard extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (trade.tags.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
+                    children: [
+                      for (final tag in trade.tags.take(2))
+                        _CompactTagPill(tag: tag),
+                      if (trade.tags.length > 2)
+                        Text(
+                          '+${trade.tags.length - 2}',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: c.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -384,6 +680,32 @@ class _TradeLogCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CompactTagPill extends StatelessWidget {
+  const _CompactTagPill({required this.tag});
+
+  final TagModel tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = parseHexColor(tag.colorHex);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        tag.name,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
       ),
     );
   }

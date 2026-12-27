@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
@@ -240,6 +241,22 @@ class TradeDetailScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+                if (trade.tags.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final tag in trade.tags)
+                        _PillBadge(
+                          label: tag.name,
+                          fg: parseHexColor(tag.colorHex),
+                          bg: parseHexColor(tag.colorHex)
+                              .withValues(alpha: 0.14),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Text(
                   trade.status == TradeStatus.open && trade.totalExitQty == 0

@@ -9,9 +9,11 @@ import 'package:uuid/uuid.dart';
 import '../../core/database/trade_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import 'application/tags_controller.dart';
 import 'application/trades_controller.dart';
 import 'domain/trade_models.dart';
 
@@ -64,6 +66,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
 
   late List<TradeExecutionModel> _legs;
   late List<TradeAttachmentModel> _attachments;
+  late Set<String> _selectedTagIds;
 
   bool get _isEditing => widget.existingTrade != null;
 
@@ -88,6 +91,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
 
     _legs = [...(t?.executions ?? const [])];
     _attachments = [...(t?.attachments ?? const [])];
+    _selectedTagIds = {...(t?.tagIds ?? const <String>{})};
 
     _symbolCtrl = TextEditingController(text: t?.symbol ?? '');
     _setupCtrl = TextEditingController(text: t?.setup ?? '');
@@ -197,6 +201,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       setup: _emptyToNull(_setupCtrl.text),
       executions: _useScalingLegs ? _legs : const [],
       attachments: _attachments,
+      tags: (ref.read(tagsStreamProvider).value ?? const <TagModel>[])
+          .where((tag) => _selectedTagIds.contains(tag.id))
+          .toList(),
       createdAt: widget.existingTrade?.createdAt ?? now,
       updatedAt: now,
     );
@@ -1080,6 +1087,69 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   ],
                 ],
               ),
+            ),
+            const SizedBox(height: 14),
+
+            // Custom Tags (Phase 2).
+            Builder(
+              builder: (context) {
+                final tags =
+                    ref.watch(tagsStreamProvider).value ?? const <TagModel>[];
+                return AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'Tags',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () => context.push('/tags'),
+                            icon: const Icon(Icons.edit_outlined, size: 15),
+                            label: const Text('Manage'),
+                          ),
+                        ],
+                      ),
+                      if (tags.isEmpty)
+                        Text(
+                          'No custom tags yet. Tap Manage to create tags.',
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: tags.map((tag) {
+                            final color = parseHexColor(tag.colorHex);
+                            final selected = _selectedTagIds.contains(tag.id);
+                            return FilterChip(
+                              avatar: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              label: Text(tag.name),
+                              selected: selected,
+                              onSelected: (_) {
+                                setState(() {
+                                  if (!_selectedTagIds.add(tag.id)) {
+                                    _selectedTagIds.remove(tag.id);
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 14),
 

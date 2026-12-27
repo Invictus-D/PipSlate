@@ -69,6 +69,14 @@ class DemoSeedData {
     'Rule Break',
   ];
 
+  static const defaultTags = <(String, String)>[
+    ('A+ Setup', '#10B981'),
+    ('High Conviction', '#3B82F6'),
+    ('Trend Follow', '#06B6D4'),
+    ('Reversal', '#F59E0B'),
+    ('News Play', '#EC4899'),
+  ];
+
   static const defaultChecklist = <String>[
     'Market structure / trend aligned',
     'Risk <= 1% of account capital',

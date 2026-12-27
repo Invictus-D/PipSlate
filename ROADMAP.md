@@ -8,7 +8,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 | :--- | :--- | :---: |
 | **Phase 0** | Architecture, Tech Stack & Project Setup | ✅ Complete (code scaffolded; run `pub get`/`build_runner` online) |
 | **Phase 1** | Core Trade Logging (MVP Foundation) | ✅ Complete (run `pub get`/`build_runner` online) |
-| **Phase 2** | Search, Filters, Tags, Dark Mode & Mobile UX | ⬜ Not Started |
+| **Phase 2** | Search, Filters, Tags, Dark Mode & Mobile UX | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 3** | Analytics Dashboard & Performance Metrics | ⬜ Not Started |
 | **Phase 4** | P&L Calendar & Daily / Weekly Reviews | ⬜ Not Started |
 | **Phase 5** | Psychology, Discipline & Playbooks | ⬜ Not Started |
@@ -90,16 +90,16 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 ## Phase 2: Search, Filters, Tags, Dark Mode & Mobile UX
 **Goal:** Make daily trade lookup fast and ensure the app feels great on both desktop and mobile.
 
-- [ ] **Custom Tags System**
-  - [ ] Create, rename, color-code, and delete custom tags
-  - [ ] Assign multiple tags per trade
-- [ ] **Search & Filters**
-  - [ ] Text search across symbol and notes
-  - [ ] Filter by Date Range, Market/Segment, Direction, Outcome (Win / Loss / Breakeven), Status (Open / Closed), Setup/Playbook, Tags, Account
-  - [ ] Sortable columns and saved/resettable filter state
-- [ ] **Theme & Responsiveness**
-  - [ ] Full **Dark Mode / Light Mode** toggle (with system preference support & persistence)
-  - [ ] Mobile-friendly navigation, cards, and quick-log trade form
+- [x] **Custom Tags System**
+  - [x] Create, rename, color-code, and delete custom tags *(`/tags` manager + curated Dark/Light contrast palette)*
+  - [x] Assign multiple tags per trade *(form picker, card pills, detail hero pills)*
+- [x] **Search & Filters**
+  - [x] Text search across symbol, notes, rationale, setup, and tags
+  - [x] Filter by Date Range, Market/Segment, Direction, Outcome (Win / Loss / Breakeven), Status (Open / Closed), Setup/Playbook, Tags, Account
+  - [x] Sortable options *(Newest, Oldest, Highest/Lowest P&L, Highest R, Symbol A–Z)* and resettable filter state
+- [x] **Theme & Responsiveness**
+  - [x] Full **Dark Mode / Light Mode / System** toggle with persistence *(Settings 3-way selector + Dashboard quick toggle)*
+  - [x] Mobile-friendly navigation, cards, frosted Blur Pill filter bar, and quick-log trade form
 
 **Exit Criteria:** Any trade can be found in seconds via search/filters/tags, and logging works comfortably on mobile screens.
 

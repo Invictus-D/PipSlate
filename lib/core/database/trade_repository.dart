@@ -32,6 +32,9 @@ abstract class TradeRepository {
   Future<void> saveTrade(TradeRecord trade);
   Future<void> softDeleteTrade(String tradeId);
   Future<void> restoreTrade(String tradeId);
+  Stream<List<TagModel>> watchTags();
+  Future<void> saveTag(TagModel tag);
+  Future<void> deleteTag(String tagId);
 }
 
 /// Offline-first Drift implementation matching `docs/SCHEMA.md`.
@@ -101,7 +104,29 @@ class DriftTradeRepository implements TradeRepository {
         );
       });
 
-      final templateId = 'tpl-default-pretrade';
+      final seededTags = <TagModel>[];
+      for (var i = 0; i < DemoSeedData.defaultTags.length; i++) {
+        final (tagName, tagHex) = DemoSeedData.defaultTags[i];
+        final tag = TagModel(
+          id: 'tag-default-$i',
+          name: tagName,
+          colorHex: tagHex,
+        );
+        seededTags.add(tag);
+        await _db
+            .into(_db.tags)
+            .insertOnConflictUpdate(
+              TagsCompanion.insert(
+                id: tag.id,
+                name: tag.name,
+                colorHex: Value(tag.colorHex),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      }
+
+      const templateId = 'tpl-default-pretrade';
       await _db
           .into(_db.checklistTemplates)
           .insertOnConflictUpdate(
@@ -126,7 +151,7 @@ class DriftTradeRepository implements TradeRepository {
             );
       }
 
-      // Seed demo trades into Drift so Phase 1 starts with rich realistic data.
+      // Seed demo trades into Drift so Phase 1/2 starts with rich realistic data.
       final baseDate = DateTime(
         now.year,
         now.month,
@@ -137,6 +162,10 @@ class DriftTradeRepository implements TradeRepository {
         final isFno = d.marketLabel == 'F&O';
         final entryAt = baseDate.add(Duration(days: i * 2, hours: 4));
         final exitAt = entryAt.add(Duration(hours: isFno ? 2 : 5));
+        final demoTradeTags = <TagModel>{
+          seededTags[i % seededTags.length],
+          if (d.netPnl > 3000) seededTags[0],
+        }.toList();
         final trade = TradeRecord(
           id: d.id,
           accountId: isFno ? defaultFnoAccountId : defaultEquityAccountId,
@@ -169,6 +198,7 @@ class DriftTradeRepository implements TradeRepository {
           notes: d.netPnl >= 0
               ? 'Followed entry trigger and respected risk parameters.'
               : 'Stopped out at planned invalidation level.',
+          tags: demoTradeTags,
           createdAt: now,
           updatedAt: now,
         );
@@ -232,6 +262,30 @@ class DriftTradeRepository implements TradeRepository {
                 ..where((a) => a.tradeId.isIn(ids) & a.deletedAt.isNull())
                 ..orderBy([(a) => OrderingTerm.asc(a.createdAt)]))
               .get();
+      final tagLinkRows = await (_db.select(
+        _db.tradeTags,
+      )..where((tt) => tt.tradeId.isIn(ids))).get();
+      final activeTagRows =
+          await (_db.select(_db.tags)
+                ..where((t) => t.deletedAt.isNull())
+                ..orderBy([(t) => OrderingTerm.asc(t.name)]))
+              .get();
+
+      final tagById = <String, TagModel>{
+        for (final t in activeTagRows)
+          t.id: TagModel(
+            id: t.id,
+            name: t.name,
+            colorHex: t.colorHex ?? '#3B82F6',
+          ),
+      };
+      final tagsByTrade = <String, List<TagModel>>{};
+      for (final link in tagLinkRows) {
+        final tag = tagById[link.tagId];
+        if (tag != null) {
+          tagsByTrade.putIfAbsent(link.tradeId, () => []).add(tag);
+        }
+      }
 
       final execByTrade = <String, List<TradeExecutionModel>>{};
       for (final e in execRows) {
@@ -296,6 +350,7 @@ class DriftTradeRepository implements TradeRepository {
               setup: r.sector,
               executions: execByTrade[r.id] ?? const [],
               attachments: attachByTrade[r.id] ?? const [],
+              tags: tagsByTrade[r.id] ?? const [],
               createdAt: r.createdAt,
               updatedAt: r.updatedAt,
             ),
@@ -393,6 +448,22 @@ class DriftTradeRepository implements TradeRepository {
           );
         });
       }
+
+      // Replace trade_tags links cleanly inside the transaction.
+      await (_db.delete(
+        _db.tradeTags,
+      )..where((tt) => tt.tradeId.equals(trade.id))).go();
+      if (trade.tags.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.tradeTags,
+            trade.tags.map(
+              (tag) =>
+                  TradeTagsCompanion.insert(tradeId: trade.id, tagId: tag.id),
+            ),
+          );
+        });
+      }
     });
   }
 
@@ -410,5 +481,76 @@ class DriftTradeRepository implements TradeRepository {
     await (_db.update(_db.trades)..where((t) => t.id.equals(tradeId))).write(
       TradesCompanion(deletedAt: const Value(null), updatedAt: Value(now)),
     );
+  }
+
+  @override
+  Stream<List<TagModel>> watchTags() {
+    final query = _db.select(_db.tags)
+      ..where((t) => t.deletedAt.isNull())
+      ..orderBy([(t) => OrderingTerm.asc(t.name)]);
+    return query.watch().map(
+      (rows) => rows
+          .map(
+            (r) => TagModel(
+              id: r.id,
+              name: r.name,
+              colorHex: r.colorHex ?? '#3B82F6',
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  @override
+  Future<void> saveTag(TagModel tag) async {
+    final now = DateTime.now().toUtc();
+    await _db.transaction(() async {
+      await _db
+          .into(_db.tags)
+          .insertOnConflictUpdate(
+            TagsCompanion.insert(
+              id: tag.id,
+              name: tag.name.trim(),
+              colorHex: Value(tag.colorHex),
+              createdAt: now,
+              updatedAt: now,
+              deletedAt: const Value(null),
+            ),
+          );
+
+      // Touch linked trades so active trade streams refresh renamed/recolored tags.
+      final links = await (_db.select(
+        _db.tradeTags,
+      )..where((tt) => tt.tagId.equals(tag.id))).get();
+      if (links.isNotEmpty) {
+        final tradeIds = links.map((l) => l.tradeId).toList();
+        await (_db.update(_db.trades)..where((t) => t.id.isIn(tradeIds))).write(
+          TradesCompanion(updatedAt: Value(now)),
+        );
+      }
+    });
+  }
+
+  @override
+  Future<void> deleteTag(String tagId) async {
+    final now = DateTime.now().toUtc();
+    await _db.transaction(() async {
+      final links = await (_db.select(
+        _db.tradeTags,
+      )..where((tt) => tt.tagId.equals(tagId))).get();
+      await (_db.delete(
+        _db.tradeTags,
+      )..where((tt) => tt.tagId.equals(tagId))).go();
+      await (_db.update(_db.tags)..where((t) => t.id.equals(tagId))).write(
+        TagsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
+
+      if (links.isNotEmpty) {
+        final tradeIds = links.map((l) => l.tradeId).toList();
+        await (_db.update(_db.trades)..where((t) => t.id.isIn(tradeIds))).write(
+          TradesCompanion(updatedAt: Value(now)),
+        );
+      }
+    });
   }
 }

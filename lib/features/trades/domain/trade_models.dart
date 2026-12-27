@@ -156,7 +156,40 @@ class TradeAttachmentModel {
   }
 }
 
-/// Rich domain entity for Phase 1 Core Trade Logging.
+/// Custom color-coded tag matching DB `tags` table (Phase 2).
+class TagModel {
+  const TagModel({
+    required this.id,
+    required this.name,
+    required this.colorHex,
+  });
+
+  final String id;
+  final String name;
+  final String colorHex;
+
+  TagModel copyWith({String? id, String? name, String? colorHex}) {
+    return TagModel(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      colorHex: colorHex ?? this.colorHex,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TagModel &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          colorHex == other.colorHex;
+
+  @override
+  int get hashCode => Object.hash(id, name, colorHex);
+}
+
+/// Rich domain entity for Phase 1 & Phase 2 Trade Logging.
 /// Computes weighted averages for scaled entries/partial exits, gross/net P&L,
 /// % return, R-multiple, and planned SL/TP outcome automatically.
 class TradeRecord {
@@ -187,6 +220,7 @@ class TradeRecord {
     this.setup,
     this.executions = const [],
     this.attachments = const [],
+    this.tags = const [],
   });
 
   final String id;
@@ -213,8 +247,11 @@ class TradeRecord {
   final String? setup;
   final List<TradeExecutionModel> executions;
   final List<TradeAttachmentModel> attachments;
+  final List<TagModel> tags;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  Set<String> get tagIds => tags.map((t) => t.id).toSet();
 
   List<TradeExecutionModel> get entryLegs =>
       executions.where((e) => e.legType == ExecutionLegType.entry).toList();
@@ -430,6 +467,7 @@ class TradeRecord {
     String? setup,
     List<TradeExecutionModel>? executions,
     List<TradeAttachmentModel>? attachments,
+    List<TagModel>? tags,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -458,6 +496,7 @@ class TradeRecord {
       setup: setup ?? this.setup,
       executions: executions ?? this.executions,
       attachments: attachments ?? this.attachments,
+      tags: tags ?? this.tags,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

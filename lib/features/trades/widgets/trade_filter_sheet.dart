@@ -1,0 +1,363 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/database/trade_repository.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/color_utils.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/utils/trade_math.dart';
+import '../application/tags_controller.dart';
+import '../application/trades_controller.dart';
+import '../domain/trade_filters.dart';
+import '../domain/trade_models.dart';
+
+/// Comprehensive Phase 2 Filter & Sort bottom sheet covering Date Range,
+/// Account, Market/Segment, Direction, Outcome, Status, Setup, Tags, and Sort.
+class TradeFilterSheet extends ConsumerWidget {
+  const TradeFilterSheet({super.key});
+
+  static Future<void> open(BuildContext context) {
+    final c = context.colors;
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: c.border),
+      ),
+      builder: (_) => const DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.78,
+        minChildSize: 0.45,
+        maxChildSize: 0.94,
+        builder: (_, controller) => _SheetContent(scrollController: controller),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => const SizedBox.shrink();
+}
+
+class _SheetContent extends ConsumerWidget {
+  const _SheetContent({required this.scrollController});
+
+  final ScrollController scrollController;
+
+  Future<void> _pickDateRange(
+    BuildContext context,
+    WidgetRef ref,
+    TradeFilterState filter,
+  ) async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2015),
+      lastDate: DateTime(now.year + 2),
+      initialDateRange: (filter.startDate != null && filter.endDate != null)
+          ? DateTimeRange(start: filter.startDate!, end: filter.endDate!)
+          : null,
+    );
+    if (picked == null) return;
+    ref
+        .read(tradeFilterProvider.notifier)
+        .setDateRange(picked.start, picked.end);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final filter = ref.watch(tradeFilterProvider);
+    final notifier = ref.read(tradeFilterProvider.notifier);
+    final accounts =
+        ref.watch(bootstrapProvider).value ?? const <AccountItem>[];
+    final tags = ref.watch(tagsStreamProvider).value ?? const <TagModel>[];
+    final setups = ref.watch(availableSetupsProvider);
+    final resultCount = ref.watch(filteredTradesProvider).length;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+          child: Row(
+            children: [
+              Text(
+                'Filters & Sort',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: filter.hasActiveFilters || filter.hasNonDefaultSort
+                    ? notifier.reset
+                    : null,
+                child: const Text('Reset All'),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            children: [
+              // Sort order.
+              _SectionTitle('Sort By'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: TradeSortBy.values.map((mode) {
+                  return ChoiceChip(
+                    label: Text(mode.label),
+                    selected: filter.sortBy == mode,
+                    onSelected: (_) => notifier.setSort(mode),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 20),
+
+              // Date range.
+              _SectionTitle('Date Range'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pickDateRange(context, ref, filter),
+                      icon: const Icon(Icons.date_range_rounded, size: 18),
+                      label: Text(
+                        (filter.startDate != null && filter.endDate != null)
+                            ? '${AppFormatters.shortDate(filter.startDate!)} – ${AppFormatters.shortDate(filter.endDate!)}'
+                            : 'Select date range',
+                      ),
+                    ),
+                  ),
+                  if (filter.startDate != null || filter.endDate != null) ...[
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Clear dates',
+                      onPressed: () => notifier.setDateRange(null, null),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Account.
+              if (accounts.isNotEmpty) ...[
+                _SectionTitle('Account'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('All Accounts'),
+                      selected: filter.accountId == null,
+                      onSelected: (_) => notifier.setAccount(null),
+                    ),
+                    for (final acc in accounts)
+                      ChoiceChip(
+                        label: Text(acc.name),
+                        selected: filter.accountId == acc.id,
+                        onSelected: (_) => notifier.setAccount(
+                          filter.accountId == acc.id ? null : acc.id,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+              ],
+
+              // Market / Segment.
+              _SectionTitle('Market / Segment'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: TradeMarket.values.map((m) {
+                  return FilterChip(
+                    label: Text(m.label),
+                    selected: filter.markets.contains(m),
+                    onSelected: (_) => notifier.toggleMarket(m),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 20),
+
+              // Direction & Status.
+              _SectionTitle('Direction'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: filter.direction == null,
+                    onSelected: (_) => notifier.setDirection(null),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Long'),
+                    selected: filter.direction == TradeDirection.long,
+                    onSelected: (_) => notifier.setDirection(
+                      filter.direction == TradeDirection.long
+                          ? null
+                          : TradeDirection.long,
+                    ),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Short'),
+                    selected: filter.direction == TradeDirection.short,
+                    onSelected: (_) => notifier.setDirection(
+                      filter.direction == TradeDirection.short
+                          ? null
+                          : TradeDirection.short,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              _SectionTitle('Outcome'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: TradeOutcomeFilter.values.map((o) {
+                  return ChoiceChip(
+                    label: Text(o.label),
+                    selected: filter.outcome == o,
+                    onSelected: (_) => notifier.setOutcome(o),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 20),
+
+              _SectionTitle('Status'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: filter.status == null,
+                    onSelected: (_) => notifier.setStatus(null),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Open'),
+                    selected: filter.status == TradeStatus.open,
+                    onSelected: (_) => notifier.setStatus(
+                      filter.status == TradeStatus.open
+                          ? null
+                          : TradeStatus.open,
+                    ),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Closed'),
+                    selected: filter.status == TradeStatus.closed,
+                    onSelected: (_) => notifier.setStatus(
+                      filter.status == TradeStatus.closed
+                          ? null
+                          : TradeStatus.closed,
+                    ),
+                  ),
+                ],
+              ),
+
+              if (setups.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _SectionTitle('Setup / Playbook'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Any Setup'),
+                      selected: filter.setup == null,
+                      onSelected: (_) => notifier.setSetup(null),
+                    ),
+                    for (final s in setups)
+                      ChoiceChip(
+                        label: Text(s),
+                        selected: filter.setup == s,
+                        onSelected: (_) =>
+                            notifier.setSetup(filter.setup == s ? null : s),
+                      ),
+                  ],
+                ),
+              ],
+
+              if (tags.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _SectionTitle('Tags'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: tags.map((tag) {
+                    final color = parseHexColor(tag.colorHex);
+                    final selected = filter.tagIds.contains(tag.id);
+                    return FilterChip(
+                      avatar: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      label: Text(tag.name),
+                      selected: selected,
+                      onSelected: (_) => notifier.toggleTag(tag.id),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.accent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(
+                  'Show $resultCount ${resultCount == 1 ? 'Trade' : 'Trades'}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+          color: context.colors.textMuted,
+        ),
+      ),
+    );
+  }
+}

@@ -6,6 +6,7 @@ import '../core/widgets/floating_nav_dock.dart';
 import '../features/calendar/calendar_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/more/more_screen.dart';
+import '../features/tags/tags_screen.dart';
 import '../features/trades/application/trades_controller.dart';
 import '../features/trades/trade_detail_screen.dart';
 import '../features/trades/trade_form_screen.dart';
@@ -54,6 +55,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(path: '/tags', builder: (context, state) => const TagsScreen()),
       GoRoute(
         path: '/trades/new',
         builder: (context, state) => const TradeFormScreen(),

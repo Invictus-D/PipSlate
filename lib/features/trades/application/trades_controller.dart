@@ -5,6 +5,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/trade_repository.dart';
 import '../../../core/services/screenshot_storage_service.dart';
 import '../../../core/utils/trade_math.dart';
+import '../domain/trade_filters.dart';
 import '../domain/trade_models.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -46,9 +47,94 @@ final tradesStreamProvider = StreamProvider<List<TradeRecord>>((ref) async* {
   yield* repo.watchTrades(accountId: accountId);
 });
 
-/// Single trade lookup by ID from the reactive trade list.
+/// Unfiltered stream across all accounts for the Trades search/filter tab.
+final allTradesStreamProvider = StreamProvider<List<TradeRecord>>((ref) async* {
+  await ref.watch(bootstrapProvider.future);
+  final repo = ref.watch(tradeRepositoryProvider);
+  yield* repo.watchTrades();
+});
+
+/// Phase 2 search, filter & sort controller for the Trades screen.
+class TradeFilterNotifier extends Notifier<TradeFilterState> {
+  @override
+  TradeFilterState build() => const TradeFilterState();
+
+  void setQuery(String value) => state = state.copyWith(query: value);
+
+  void setDateRange(DateTime? start, DateTime? end) {
+    state = state.copyWith(
+      startDate: start,
+      clearStartDate: start == null,
+      endDate: end,
+      clearEndDate: end == null,
+    );
+  }
+
+  void toggleMarket(TradeMarket market) {
+    final next = {...state.markets};
+    if (!next.add(market)) next.remove(market);
+    state = state.copyWith(markets: next);
+  }
+
+  void setDirection(TradeDirection? direction) {
+    state = state.copyWith(
+      direction: direction,
+      clearDirection: direction == null,
+    );
+  }
+
+  void setOutcome(TradeOutcomeFilter outcome) {
+    state = state.copyWith(outcome: outcome);
+  }
+
+  void setStatus(TradeStatus? status) {
+    state = state.copyWith(status: status, clearStatus: status == null);
+  }
+
+  void setSetup(String? setup) {
+    state = state.copyWith(
+      setup: setup,
+      clearSetup: setup == null || setup.isEmpty,
+    );
+  }
+
+  void toggleTag(String tagId) {
+    final next = {...state.tagIds};
+    if (!next.add(tagId)) next.remove(tagId);
+    state = state.copyWith(tagIds: next);
+  }
+
+  void setAccount(String? accountId) {
+    state = state.copyWith(
+      accountId: accountId,
+      clearAccountId: accountId == null,
+    );
+  }
+
+  void setSort(TradeSortBy sortBy) => state = state.copyWith(sortBy: sortBy);
+
+  void reset() => state = state.reset();
+}
+
+final tradeFilterProvider =
+    NotifierProvider<TradeFilterNotifier, TradeFilterState>(
+      TradeFilterNotifier.new,
+    );
+
+final filteredTradesProvider = Provider<List<TradeRecord>>((ref) {
+  final allTrades = ref.watch(allTradesStreamProvider).value ?? const [];
+  final filter = ref.watch(tradeFilterProvider);
+  return TradeFilterEngine.apply(allTrades, filter);
+});
+
+final availableSetupsProvider = Provider<List<String>>((ref) {
+  final allTrades = ref.watch(allTradesStreamProvider).value ?? const [];
+  return TradeFilterEngine.uniqueSetups(allTrades);
+});
+
+/// Single trade lookup by ID from all loaded trades.
 final tradeByIdProvider = Provider.family<TradeRecord?, String>((ref, id) {
-  final trades = ref.watch(tradesStreamProvider).value ?? const [];
+  final trades = ref.watch(allTradesStreamProvider).value ?? const [];
   for (final t in trades) {
     if (t.id == id) return t;
   }
@@ -118,6 +204,7 @@ class TradesActions {
             (a) => a.copyWith(id: _uuid.v4(), tradeId: newId, createdAt: now),
           )
           .toList(),
+      tags: [...source.tags],
       createdAt: now,
       updatedAt: now,
     );

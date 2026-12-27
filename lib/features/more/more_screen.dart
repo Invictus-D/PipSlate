@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
@@ -11,7 +12,7 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    final themeMode = ref.watch(themeModeProvider);
 
     const plannedTools = [
       (Icons.analytics_outlined, 'Analytics Breakdowns', 'Phase 3'),
@@ -37,40 +38,87 @@ class MoreScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
         children: [
           AppCard(
-            onTap: () => ref.read(themeModeProvider.notifier).toggle(),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                  color: c.accent,
+                Row(
+                  children: [
+                    Icon(
+                      themeMode == ThemeMode.light
+                          ? Icons.light_mode_rounded
+                          : themeMode == ThemeMode.system
+                          ? Icons.brightness_auto_rounded
+                          : Icons.dark_mode_rounded,
+                      color: c.accent,
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Appearance',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(switch (themeMode) {
+                          ThemeMode.dark => 'Dark Fintech Terminal',
+                          ThemeMode.light => 'Minimalist Light Journal',
+                          ThemeMode.system => 'Follow System Theme',
+                        }, style: TextStyle(fontSize: 12, color: c.textMuted)),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Appearance',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                        icon: Icon(Icons.dark_mode_outlined, size: 16),
                       ),
-                      Text(
-                        isDark
-                            ? 'Dark Fintech Terminal (Default)'
-                            : 'Minimalist Light Journal',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                        icon: Icon(Icons.light_mode_outlined, size: 16),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('System'),
+                        icon: Icon(Icons.brightness_auto_outlined, size: 16),
                       ),
                     ],
+                    selected: {themeMode},
+                    onSelectionChanged: (s) =>
+                        ref.read(themeModeProvider.notifier).setMode(s.first),
                   ),
-                ),
-                Switch(
-                  value: isDark,
-                  onChanged: (_) =>
-                      ref.read(themeModeProvider.notifier).toggle(),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 14),
+
+          // Active Phase 2 tool: Custom Tags Manager.
+          AppCard(
+            onTap: () => context.push('/tags'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.label_outline_rounded, size: 20, color: c.accent),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Custom Tags',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
+
           for (final item in plannedTools) ...[
             AppCard(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
