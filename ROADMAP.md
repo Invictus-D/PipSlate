@@ -13,7 +13,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 | **Phase 4** | P&L Calendar & Daily / Weekly Reviews | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 5** | Psychology, Discipline & Playbooks | ✅ Complete |
 | **Phase 6** | Risk Management & Multi-Account Support | ✅ Complete |
-| **Phase 7** | Data Import / Export & Backups | ⬜ Not Started |
+| **Phase 7** | Data Import / Export & Backups | ✅ Complete |
 | **Phase 8** | Auth, Cloud Sync & Broker API Automation | ⬜ Not Started |
 
 ---
@@ -201,19 +201,19 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 ## Phase 7: Data Import / Export & Backups
 **Goal:** Eliminate tedious manual entry and ensure zero vendor lock-in.
 
-- [ ] **CSV / Excel Trade Import**
-  - [ ] Generic CSV/XLSX column-mapping wizard with preview & validation
-  - [ ] Pre-built broker templates:
-    - [ ] Indian brokers: **Zerodha**, **Upstox**, **Groww**, **Angel One**
-    - [ ] Global / Crypto: **MT4/MT5**, **Binance**
-  - [ ] Smart trade pairing (group buy/sell fills into round-trip trades / partial exits)
-  - [ ] Duplicate detection & import summary log (imported / skipped / errors)
-- [ ] **Export & Reporting**
-  - [ ] Export trades to **CSV / Excel** (honoring current filters)
-  - [ ] Export **PDF Performance Reports** (summary KPIs, equity curve, calendar, trade list — useful for review & tax filing)
-- [ ] **Local Backup & Restore**
-  - [ ] One-click full JSON/ZIP backup (trades, settings, playbooks, reviews, tags, screenshots)
-  - [ ] Safe restore / merge with schema version check
+- [x] **CSV / Excel Trade Import**
+  - [x] Generic CSV/XLSX column-mapping wizard with preview & validation
+  - [x] Pre-built broker templates:
+    - [x] Indian brokers: **Zerodha**, **Upstox**, **Groww**, **Angel One**
+    - [x] Global / Crypto: **MT4/MT5**, **Binance**
+  - [x] Smart trade pairing (group buy/sell fills into round-trip trades / partial exits)
+  - [x] Duplicate detection & import summary log (imported / skipped / errors)
+- [x] **Export & Reporting**
+  - [x] Export trades to **CSV / Excel** (honoring current filters)
+  - [x] Export **PDF Performance Reports** (summary KPIs, equity curve, calendar, trade list — useful for review & tax filing)
+- [x] **Local Backup & Restore**
+  - [x] One-click full JSON/ZIP backup (trades, settings, playbooks, reviews, tags, screenshots)
+  - [x] Safe restore / merge with schema version check
 
 **Exit Criteria:** User can bulk-import broker tradebooks without duplicates, export CSV/PDF reports, and fully back up/restore their journal data.
 

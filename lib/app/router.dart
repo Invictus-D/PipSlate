@@ -8,6 +8,7 @@ import '../features/calendar/calendar_screen.dart';
 import '../features/calendar/daily_review_screen.dart';
 import '../features/calendar/weekly_review_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/data_io/data_io_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/psychology/playbooks_screen.dart';
 import '../features/psychology/psychology_screen.dart';
@@ -95,6 +96,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/calculator',
         builder: (context, state) => const PositionCalculatorScreen(),
+      ),
+      GoRoute(
+        path: '/data-io',
+        builder: (context, state) => const DataIoScreen(),
       ),
       GoRoute(
         path: '/trades/new',

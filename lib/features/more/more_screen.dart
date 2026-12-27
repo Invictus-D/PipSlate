@@ -15,11 +15,6 @@ class MoreScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     const plannedTools = [
-      (
-        Icons.upload_file_outlined,
-        'CSV / Excel Import & PDF Export',
-        'Phase 7',
-      ),
       (Icons.cloud_sync_outlined, 'Auth, Cloud Sync & Broker APIs', 'Phase 8'),
     ];
 
@@ -101,6 +96,26 @@ class MoreScreen extends ConsumerWidget {
                 const Expanded(
                   child: Text(
                     'Analytics & Breakdowns',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Active Phase 7 tool: Import, Export & Local Backups.
+          AppCard(
+            onTap: () => context.push('/data-io'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.import_export_rounded, size: 20, color: c.accent),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Import, Export & Backup',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),
