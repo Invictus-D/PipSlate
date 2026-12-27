@@ -1,0 +1,779 @@
+import 'dart:math' as math;
+
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/app_card.dart';
+import 'application/analytics_controller.dart';
+import 'domain/analytics_engine.dart';
+import 'widgets/dashboard_filter_bar.dart';
+
+/// Phase 3 full Analytics & Performance Metrics screen:
+/// - Gross/Net P&L, Charges, Win/Loss/BE, PF, Expectancy (₹ & R), Avg/Largest W/L
+/// - Equity Curve + Drawdown Histogram + Max DD (₹ & %) + Recovery tracking
+/// - R-Multiple Distribution Bar Chart
+/// - Multi-dimension Breakdown Reports (Day, Hour, Setup, Symbol, Hold Time, Market, Side)
+class AnalyticsScreen extends ConsumerStatefulWidget {
+  const AnalyticsScreen({super.key});
+
+  @override
+  ConsumerState<AnalyticsScreen> createState() => _AnalyticsScreenState();
+}
+
+enum _BreakdownTab {
+  weekday('Day'),
+  hour('Hour'),
+  setup('Setup'),
+  symbol('Symbol'),
+  holding('Hold Time'),
+  market('Market'),
+  direction('Side');
+
+  const _BreakdownTab(this.label);
+  final String label;
+}
+
+class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
+  _BreakdownTab _activeTab = _BreakdownTab.weekday;
+
+  List<BreakdownRow> _rowsForTab(AnalyticsReport report) {
+    return switch (_activeTab) {
+      _BreakdownTab.weekday => report.byWeekday,
+      _BreakdownTab.hour => report.byHour,
+      _BreakdownTab.setup => report.bySetup,
+      _BreakdownTab.symbol => report.bySymbol,
+      _BreakdownTab.holding => report.byHoldingTime,
+      _BreakdownTab.market => report.byMarket,
+      _BreakdownTab.direction => report.byDirection,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final report = ref.watch(analyticsReportProvider);
+    final breakdownRows = _rowsForTab(report);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Analytics'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 16),
+            child: Center(child: GlobalAccountPill()),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        children: [
+          const GlobalAnalyticsFilterBar(),
+          const SizedBox(height: 16),
+
+          if (report.tradeCount == 0)
+            AppCard(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                children: [
+                  Icon(Icons.analytics_outlined, size: 44, color: c.textMuted),
+                  const SizedBox(height: 10),
+                  Text(
+                    'No closed trades for these filters',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Log closed trades or widen your timeframe/filters to inspect analytics.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.textMuted, fontSize: 13),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            // Overview KPI summary card (Gross vs Net + Charges + W/L/BE).
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'PERFORMANCE OVERVIEW',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: c.textMuted,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: report.isInDrawdown
+                              ? c.lossSoft
+                              : c.profitSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          report.isInDrawdown
+                              ? 'In Drawdown'
+                              : 'At Equity Peak',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: report.isInDrawdown ? c.loss : c.profit,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        AppFormatters.inr(report.netPnl, showSign: true),
+                        style: tabularStyle(
+                          TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: c.pnlColor(report.netPnl),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Net P&L',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Gross ${AppFormatters.inr(report.grossPnl, showSign: true)}'
+                    '  •  Charges ${AppFormatters.inr(report.totalCharges)}'
+                    '  •  ${report.tradeCount} Closed'
+                    '${report.openCount > 0 ? ' (${report.openCount} Open)' : ''}',
+                    style: tabularStyle(
+                      TextStyle(fontSize: 12, color: c.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Detailed 2-column KPI grid.
+            Row(
+              children: [
+                Expanded(
+                  child: _StatCard(
+                    label: 'Win Rate',
+                    value: AppFormatters.pct(report.winRatePct),
+                    subtext:
+                        '${report.winCount}W / ${report.lossCount}L / ${report.breakevenCount}BE',
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _StatCard(
+                    label: 'Profit Factor',
+                    value: report.profitFactor.isFinite
+                        ? report.profitFactor.toStringAsFixed(2)
+                        : '∞',
+                    subtext: 'Gross win / loss',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _StatCard(
+                    label: 'Expectancy',
+                    value: AppFormatters.inr(report.expectancy, showSign: true),
+                    valueColor: c.pnlColor(report.expectancy),
+                    subtext: report.avgRMultiple == null
+                        ? 'Per closed trade'
+                        : '${AppFormatters.rMultiple(report.avgRMultiple!)} avg R',
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _StatCard(
+                    label: 'Max Drawdown',
+                    value: AppFormatters.inr(
+                      -report.maxDrawdown,
+                      showSign: true,
+                    ),
+                    valueColor: report.maxDrawdown > 0 ? c.loss : c.textPrimary,
+                    subtext: report.maxDrawdownPct > 0
+                        ? '${report.maxDrawdownPct.toStringAsFixed(2)}% peak-to-trough'
+                        : 'Peak-to-trough',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _StatCard(
+                    label: 'Avg Win / Loss',
+                    value: AppFormatters.inr(report.avgWin),
+                    valueColor: c.profit,
+                    subtext: 'Avg Loss ${AppFormatters.inr(-report.avgLoss)}',
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _StatCard(
+                    label: 'Largest Win / Loss',
+                    value: AppFormatters.inr(report.largestWin, showSign: true),
+                    valueColor: c.profit,
+                    subtext:
+                        'Worst ${AppFormatters.inr(report.largestLoss, showSign: true)}',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Equity Curve & Drawdown Chart.
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Equity & Drawdown',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const Spacer(),
+                      if (report.isInDrawdown)
+                        Text(
+                          'DD ${AppFormatters.inr(-report.currentDrawdown)}'
+                          '${report.recoveryNeededPct > 0 ? ' (+${report.recoveryNeededPct.toStringAsFixed(1)}% to recover)' : ''}',
+                          style: tabularStyle(
+                            TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: c.loss,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 150,
+                    child: _CumulativeEquityChart(
+                      points: report.equityCurve,
+                      colors: c,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'DRAWDOWN',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                      color: c.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 64,
+                    child: _DrawdownBarChart(
+                      points: report.equityCurve,
+                      colors: c,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // R-Multiple Distribution Chart.
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'R-Multiple Distribution',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const Spacer(),
+                      if (report.avgRMultiple != null)
+                        Text(
+                          'Avg ${AppFormatters.rMultiple(report.avgRMultiple!)}',
+                          style: tabularStyle(
+                            TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: c.pnlColor(report.avgRMultiple!),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 160,
+                    child: _RDistributionChart(
+                      bins: report.rDistribution,
+                      colors: c,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Multi-dimension Breakdown Reports.
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Performance Breakdowns',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 34,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _BreakdownTab.values.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                      itemBuilder: (context, idx) {
+                        final tab = _BreakdownTab.values[idx];
+                        final active = tab == _activeTab;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => setState(() => _activeTab = tab),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active ? c.accent : c.surfaceElevated,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              tab.label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: active ? Colors.white : c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (breakdownRows.isEmpty)
+                    Text(
+                      'No data for this breakdown.',
+                      style: TextStyle(fontSize: 13, color: c.textMuted),
+                    )
+                  else
+                    _BreakdownList(rows: breakdownRows, colors: c),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.subtext,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final String subtext;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: c.textMuted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: tabularStyle(
+              TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: valueColor ?? c.textPrimary,
+              ),
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtext,
+            style: tabularStyle(TextStyle(fontSize: 11, color: c.textMuted)),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CumulativeEquityChart extends StatelessWidget {
+  const _CumulativeEquityChart({required this.points, required this.colors});
+
+  final List<EquityPoint> points;
+  final AppColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final lineColor = points.last.cumulativePnl >= 0
+        ? colors.profit
+        : colors.loss;
+    return LineChart(
+      LineChartData(
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (_) =>
+              FlLine(color: colors.border, strokeWidth: 1),
+        ),
+        titlesData: const FlTitlesData(show: false),
+        borderData: FlBorderData(show: false),
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => colors.blurFill,
+            tooltipBorder: BorderSide(color: colors.blurBorder),
+            tooltipRoundedRadius: 999,
+            getTooltipItems: (items) {
+              return items.map((spot) {
+                final pt = points[spot.spotIndex];
+                return LineTooltipItem(
+                  '${pt.label} • ${AppFormatters.inr(spot.y, showSign: true)}',
+                  tabularStyle(
+                    TextStyle(
+                      color: colors.pnlColor(spot.y),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                    ),
+                  ),
+                );
+              }).toList();
+            },
+          ),
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: [
+              for (final p in points)
+                FlSpot(p.index.toDouble(), p.cumulativePnl),
+            ],
+            isCurved: true,
+            curveSmoothness: 0.3,
+            color: lineColor,
+            barWidth: 2.5,
+            isStrokeCapRound: true,
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(
+              show: true,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  lineColor.withValues(alpha: 0.25),
+                  lineColor.withValues(alpha: 0.0),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DrawdownBarChart extends StatelessWidget {
+  const _DrawdownBarChart({required this.points, required this.colors});
+
+  final List<EquityPoint> points;
+  final AppColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxDd = points.fold<double>(
+      0,
+      (prev, p) => math.max(prev, p.drawdownAmount),
+    );
+    return BarChart(
+      BarChartData(
+        maxY: 0,
+        minY: maxDd > 0 ? -maxDd * 1.15 : -100,
+        gridData: const FlGridData(show: false),
+        titlesData: const FlTitlesData(show: false),
+        borderData: FlBorderData(show: false),
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => colors.blurFill,
+            tooltipBorder: BorderSide(color: colors.blurBorder),
+            tooltipRoundedRadius: 999,
+            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+              final pt = points[group.x];
+              return BarTooltipItem(
+                '${pt.label} • ${AppFormatters.inr(-pt.drawdownAmount)}',
+                tabularStyle(
+                  TextStyle(
+                    color: colors.loss,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        barGroups: [
+          for (var i = 0; i < points.length; i++)
+            BarChartGroupData(
+              x: i,
+              barRods: [
+                BarChartRodData(
+                  toY: -points[i].drawdownAmount,
+                  color: colors.loss.withValues(alpha: 0.72),
+                  width: points.length > 20 ? 5 : 10,
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(3),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RDistributionChart extends StatelessWidget {
+  const _RDistributionChart({required this.bins, required this.colors});
+
+  final List<DistributionBin> bins;
+  final AppColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxCount = bins.fold<int>(0, (prev, b) => math.max(prev, b.count));
+    if (maxCount == 0) {
+      return Center(
+        child: Text(
+          'Add Stop Loss values to trades to compute R-Multiples.',
+          style: TextStyle(fontSize: 12, color: colors.textMuted),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    return BarChart(
+      BarChartData(
+        maxY: maxCount.toDouble() + 1,
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (_) =>
+              FlLine(color: colors.border, strokeWidth: 1),
+        ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 28,
+              getTitlesWidget: (value, meta) {
+                final idx = value.toInt();
+                if (idx < 0 || idx >= bins.length)
+                  return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    bins[idx].label,
+                    style: tabularStyle(
+                      TextStyle(fontSize: 10, color: colors.textMuted),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => colors.blurFill,
+            tooltipBorder: BorderSide(color: colors.blurBorder),
+            tooltipRoundedRadius: 12,
+            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+              final b = bins[group.x];
+              return BarTooltipItem(
+                '${b.label}\n${b.count} trades • ${AppFormatters.inr(b.netPnl, showSign: true)}',
+                tabularStyle(
+                  TextStyle(
+                    color: colors.textPrimary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        barGroups: [
+          for (var i = 0; i < bins.length; i++)
+            BarChartGroupData(
+              x: i,
+              barRods: [
+                BarChartRodData(
+                  toY: bins[i].count.toDouble(),
+                  color: bins[i].isNegative ? colors.loss : colors.profit,
+                  width: 22,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(6),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BreakdownList extends StatelessWidget {
+  const _BreakdownList({required this.rows, required this.colors});
+
+  final List<BreakdownRow> rows;
+  final AppColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxAbsPnl = rows.fold<double>(
+      1,
+      (prev, r) => math.max(prev, r.netPnl.abs()),
+    );
+
+    return Column(
+      children: [
+        for (final row in rows) ...[
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      row.label,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    AppFormatters.inr(row.netPnl, showSign: true),
+                    style: tabularStyle(
+                      TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.pnlColor(row.netPnl),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  height: 6,
+                  width: double.infinity,
+                  color: colors.surfaceElevated,
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: (row.netPnl.abs() / maxAbsPnl).clamp(
+                      0.04,
+                      1.0,
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: colors.pnlColor(row.netPnl),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${row.tradeCount} trades'
+                '  •  Win ${AppFormatters.pct(row.winRatePct, decimals: 0)}'
+                '  •  PF ${row.profitFactor.isFinite ? row.profitFactor.toStringAsFixed(2) : "∞"}'
+                '${row.avgR != null ? '  •  ${AppFormatters.rMultiple(row.avgR!)}' : ''}',
+                style: tabularStyle(
+                  TextStyle(fontSize: 11, color: colors.textMuted),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}

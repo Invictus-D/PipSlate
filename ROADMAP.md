@@ -9,7 +9,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 | **Phase 0** | Architecture, Tech Stack & Project Setup | ✅ Complete (code scaffolded; run `pub get`/`build_runner` online) |
 | **Phase 1** | Core Trade Logging (MVP Foundation) | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 2** | Search, Filters, Tags, Dark Mode & Mobile UX | ✅ Complete (run `pub get`/`build_runner` online) |
-| **Phase 3** | Analytics Dashboard & Performance Metrics | ⬜ Not Started |
+| **Phase 3** | Analytics Dashboard & Performance Metrics | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 4** | P&L Calendar & Daily / Weekly Reviews | ⬜ Not Started |
 | **Phase 5** | Psychology, Discipline & Playbooks | ⬜ Not Started |
 | **Phase 6** | Risk Management & Multi-Account Support | ⬜ Not Started |
@@ -108,26 +108,26 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 ## Phase 3: Analytics Dashboard & Performance Metrics
 **Goal:** Turn raw trade logs into clear, actionable performance insights.
 
-- [ ] **Dashboard Overview KPIs**
-  - [ ] Total Gross & Net P&L
-  - [ ] Win Rate % (and Wins / Losses / Breakeven counts)
-  - [ ] Profit Factor
-  - [ ] Expectancy (per trade in currency & R)
-  - [ ] Average Win vs Average Loss & Largest Win / Loss
-  - [ ] Total Charges Paid
-- [ ] **Risk-Reward (R-Multiple) Tracking**
-  - [ ] Auto-calculate planned Risk, planned R:R, and realized **R-Multiple** (e.g., `+2.4R`, `-1.0R`)
-  - [ ] R-Multiple distribution chart
-- [ ] **Equity Curve & Drawdown Chart**
-  - [ ] Cumulative P&L / Equity curve over time
-  - [ ] Drawdown curve, **Max Drawdown** (amount & %), and recovery tracking
-- [ ] **Breakdown Reports**
-  - [ ] By **Day of Week** & **Hour of Day** (session performance)
-  - [ ] By **Strategy / Setup** (e.g., Breakout vs Pullback)
-  - [ ] By **Symbol / Sector**
-  - [ ] By **Holding Time** (Scalp vs Intraday vs Swing)
-  - [ ] By **Market / Segment** and **Long vs Short**
-- [ ] Global dashboard filter bar (date range, account, market, tag, strategy)
+- [x] **Dashboard Overview KPIs**
+  - [x] Total Gross & Net P&L
+  - [x] Win Rate % (and Wins / Losses / Breakeven counts)
+  - [x] Profit Factor
+  - [x] Expectancy (per trade in currency & R)
+  - [x] Average Win vs Average Loss & Largest Win / Loss
+  - [x] Total Charges Paid
+- [x] **Risk-Reward (R-Multiple) Tracking**
+  - [x] Auto-calculate planned Risk, planned R:R, and realized **R-Multiple** (e.g., `+2.4R`, `-1.0R`)
+  - [x] R-Multiple distribution chart *(`fl_chart` `BarChart` with frosted tooltips)*
+- [x] **Equity Curve & Drawdown Chart**
+  - [x] Cumulative P&L / Equity curve over time
+  - [x] Drawdown curve, **Max Drawdown** (amount & %), and recovery tracking
+- [x] **Breakdown Reports**
+  - [x] By **Day of Week** & **Hour of Day** (session performance)
+  - [x] By **Strategy / Setup** (e.g., Breakout vs Pullback)
+  - [x] By **Symbol / Sector**
+  - [x] By **Holding Time** (`Scalp (<30m)` vs `Intraday (30m–6h)` vs `Short Swing (6h–3d)` vs `Swing (3d+)`)
+  - [x] By **Market / Segment** and **Long vs Short**
+- [x] Global dashboard filter bar (timeframe, account, market, tag, strategy)
 
 **Exit Criteria:** All KPIs, R-multiples, curves, and breakdowns update accurately from filtered trade data and match manual verification.
 

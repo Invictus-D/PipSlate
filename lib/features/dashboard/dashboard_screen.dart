@@ -3,108 +3,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/database/trade_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
-import '../../core/widgets/blur_pill.dart';
+import '../analytics/application/analytics_controller.dart';
+import '../analytics/domain/analytics_engine.dart';
+import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../settings/theme_controller.dart';
-import '../trades/application/trades_controller.dart';
 import '../trades/domain/trade_models.dart';
 
-/// Live Dashboard driven by Drift SQLite trades (`tradesStreamProvider`).
-/// Matches the locked `1+2 Combo`: Dark Fintech Terminal + Minimalist Light
-/// Journal with selective frosted Blur Pills.
-class DashboardScreen extends ConsumerStatefulWidget {
+/// Live Dashboard wired to the Phase 3 [analyticsReportProvider] & shared
+/// global filter bar (timeframe, account, market, tag, strategy).
+class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
-  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
-}
-
-class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  static const _timeframes = ['7D', '30D', 'MTD', 'YTD'];
-
-  int _selectedTimeframeIndex = 1;
-
-  void _openAccountSheet(List<AccountItem> accounts, String? activeId) {
-    final c = context.colors;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        side: BorderSide(color: c.border),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-                child: Text(
-                  'Select Account',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.layers_outlined),
-                title: const Text('All Accounts'),
-                trailing: activeId == null
-                    ? Icon(Icons.check_rounded, color: c.accent)
-                    : null,
-                onTap: () {
-                  ref.read(activeAccountIdProvider.notifier).select(null);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-              for (final acc in accounts)
-                ListTile(
-                  leading: const Icon(Icons.account_balance_wallet_outlined),
-                  title: Text(acc.name),
-                  subtitle: acc.broker != null ? Text(acc.broker!) : null,
-                  trailing: activeId == acc.id
-                      ? Icon(Icons.check_rounded, color: c.accent)
-                      : null,
-                  onTap: () {
-                    ref.read(activeAccountIdProvider.notifier).select(acc.id);
-                    Navigator.of(ctx).pop();
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final themeMode = ref.watch(themeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
 
-    final accounts =
-        ref.watch(bootstrapProvider).value ?? const <AccountItem>[];
-    final activeAccountId = ref.watch(activeAccountIdProvider);
-    final activeAccountName = activeAccountId == null
-        ? 'All Accounts'
-        : accounts
-                  .where((a) => a.id == activeAccountId)
-                  .map((a) => a.name)
-                  .firstOrNull ??
-              'All Accounts';
-
-    final tradesAsync = ref.watch(tradesStreamProvider);
-    final trades = tradesAsync.value ?? const <TradeRecord>[];
-    final metrics = ref.watch(dashboardMetricsProvider);
-    final equity = ref.watch(dashboardEquitySeriesProvider);
-    final recentTrades = trades.take(4).toList();
+    final filteredTrades = ref.watch(filteredDashboardTradesProvider);
+    final report = ref.watch(analyticsReportProvider);
+    final recentTrades = filteredTrades.take(4).toList();
 
     return Scaffold(
       body: SafeArea(
@@ -123,33 +46,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
                       const Spacer(),
-                      BlurPill(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        onTap: () =>
-                            _openAccountSheet(accounts, activeAccountId),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              activeAccountName,
-                              style: TextStyle(
-                                color: c.textPrimary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 16,
-                              color: c.textSecondary,
-                            ),
-                          ],
-                        ),
-                      ),
+                      const GlobalAccountPill(),
                       const SizedBox(width: 8),
                       IconButton.outlined(
                         tooltip: isDark
@@ -171,47 +68,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
-                  // Timeframe selector pills (full date filtering arrives in Phase 2/3).
-                  SizedBox(
-                    height: 36,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _timeframes.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final active = index == _selectedTimeframeIndex;
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () =>
-                              setState(() => _selectedTimeframeIndex = index),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: active ? c.accent : c.surface,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: active ? c.accent : c.border,
-                              ),
-                            ),
-                            child: Text(
-                              _timeframes[index],
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: active ? Colors.white : c.textSecondary,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                  // Global synced filter bar (7D | 30D | MTD | YTD | ALL + More).
+                  const GlobalAnalyticsFilterBar(),
                   const SizedBox(height: 16),
 
                   // Hero Net P&L + Equity Curve Card.
@@ -232,23 +92,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               ),
                             ),
                             const Spacer(),
-                            if (metrics.avgRMultiple != null)
+                            if (report.avgRMultiple != null)
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: c.pnlSoftColor(metrics.avgRMultiple!),
+                                  color: c.pnlSoftColor(report.avgRMultiple!),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
-                                  '${AppFormatters.rMultiple(metrics.avgRMultiple!)} avg',
+                                  '${AppFormatters.rMultiple(report.avgRMultiple!)} avg',
                                   style: tabularStyle(
                                     TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: c.pnlColor(metrics.avgRMultiple!),
+                                      color: c.pnlColor(report.avgRMultiple!),
                                     ),
                                   ),
                                 ),
@@ -257,19 +117,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          AppFormatters.inr(metrics.netPnl, showSign: true),
+                          AppFormatters.inr(report.netPnl, showSign: true),
                           style: tabularStyle(
                             TextStyle(
                               fontSize: 32,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.8,
-                              color: c.pnlColor(metrics.netPnl),
+                              color: c.pnlColor(report.netPnl),
                             ),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${metrics.tradeCount} closed trades  •  Charges ${AppFormatters.inr(metrics.totalCharges)}',
+                          'Gross ${AppFormatters.inr(report.grossPnl, showSign: true)}'
+                          '  •  Fees ${AppFormatters.inr(report.totalCharges)}'
+                          '  •  ${report.tradeCount} Closed',
                           style: tabularStyle(
                             TextStyle(fontSize: 12, color: c.textMuted),
                           ),
@@ -277,11 +139,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         const SizedBox(height: 18),
                         SizedBox(
                           height: 150,
-                          child: equity.length > 1
-                              ? _EquityChart(series: equity, colors: c)
+                          child: report.equityCurve.length > 1
+                              ? _EquityChart(
+                                  points: report.equityCurve,
+                                  colors: c,
+                                )
                               : Center(
                                   child: Text(
-                                    'Log trades to build your equity curve',
+                                    'Log closed trades to build your equity curve',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: c.textMuted,
@@ -300,9 +165,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       Expanded(
                         child: _KpiTile(
                           label: 'Win Rate',
-                          value: AppFormatters.pct(metrics.winRatePct),
+                          value: AppFormatters.pct(report.winRatePct),
                           subtext:
-                              '${metrics.winCount}W / ${metrics.lossCount}L',
+                              '${report.winCount}W / ${report.lossCount}L'
+                              '${report.breakevenCount > 0 ? ' / ${report.breakevenCount}BE' : ''}',
                           valueColor: c.textPrimary,
                         ),
                       ),
@@ -310,8 +176,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       Expanded(
                         child: _KpiTile(
                           label: 'Profit Factor',
-                          value: metrics.profitFactor.isFinite
-                              ? metrics.profitFactor.toStringAsFixed(2)
+                          value: report.profitFactor.isFinite
+                              ? report.profitFactor.toStringAsFixed(2)
                               : '∞',
                           subtext: 'Gross win / loss',
                           valueColor: c.textPrimary,
@@ -326,11 +192,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         child: _KpiTile(
                           label: 'Expectancy',
                           value: AppFormatters.inr(
-                            metrics.expectancy,
+                            report.expectancy,
                             showSign: true,
                           ),
-                          subtext: 'Per trade',
-                          valueColor: c.pnlColor(metrics.expectancy),
+                          subtext: report.avgRMultiple == null
+                              ? 'Per trade'
+                              : '${AppFormatters.rMultiple(report.avgRMultiple!)} per trade',
+                          valueColor: c.pnlColor(report.expectancy),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -338,18 +206,62 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         child: _KpiTile(
                           label: 'Max Drawdown',
                           value: AppFormatters.inr(
-                            -metrics.maxDrawdown,
+                            -report.maxDrawdown,
                             showSign: true,
                           ),
-                          subtext: 'Peak to trough',
-                          valueColor: metrics.maxDrawdown > 0
+                          subtext: report.maxDrawdownPct > 0
+                              ? '${report.maxDrawdownPct.toStringAsFixed(2)}% peak-to-trough'
+                              : 'Peak to trough',
+                          valueColor: report.maxDrawdown > 0
                               ? c.loss
                               : c.textSecondary,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 12),
+
+                  // Full Analytics CTA card.
+                  AppCard(
+                    onTap: () => context.push('/analytics'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.analytics_outlined,
+                          size: 20,
+                          color: c.accent,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Full Analytics & Breakdowns',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Drawdown curve, R-distribution, Day/Hour/Setup/Symbol',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: c.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: c.textMuted),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
                   // Recent Trades section.
                   Row(
@@ -381,7 +293,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              'No trades in this account yet.',
+                              'No trades match current filters.',
                               style: TextStyle(color: c.textMuted),
                             ),
                           ),
@@ -411,17 +323,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 }
 
 class _EquityChart extends StatelessWidget {
-  const _EquityChart({required this.series, required this.colors});
+  const _EquityChart({required this.points, required this.colors});
 
-  final List<double> series;
+  final List<EquityPoint> points;
   final AppColors colors;
 
   @override
   Widget build(BuildContext context) {
     final spots = [
-      for (var i = 0; i < series.length; i++) FlSpot(i.toDouble(), series[i]),
+      for (final p in points) FlSpot(p.index.toDouble(), p.cumulativePnl),
     ];
-    final lineColor = series.last >= 0 ? colors.profit : colors.loss;
+    final lineColor = points.last.cumulativePnl >= 0
+        ? colors.profit
+        : colors.loss;
 
     return LineChart(
       LineChartData(
@@ -440,13 +354,14 @@ class _EquityChart extends StatelessWidget {
             tooltipRoundedRadius: 999,
             getTooltipItems: (items) {
               return items.map((spot) {
+                final pt = points[spot.spotIndex];
                 return LineTooltipItem(
-                  AppFormatters.inr(spot.y, showSign: true),
+                  '${pt.label} • ${AppFormatters.inr(spot.y, showSign: true)}',
                   tabularStyle(
                     TextStyle(
                       color: colors.pnlColor(spot.y),
                       fontWeight: FontWeight.w700,
-                      fontSize: 12,
+                      fontSize: 11,
                     ),
                   ),
                 );
@@ -522,7 +437,11 @@ class _KpiTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(subtext, style: TextStyle(fontSize: 11, color: c.textMuted)),
+          Text(
+            subtext,
+            style: TextStyle(fontSize: 11, color: c.textMuted),
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ),
     );

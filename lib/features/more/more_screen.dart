@@ -15,7 +15,6 @@ class MoreScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     const plannedTools = [
-      (Icons.analytics_outlined, 'Analytics Breakdowns', 'Phase 3'),
       (Icons.psychology_outlined, 'Psychology & Mistakes', 'Phase 5'),
       (Icons.menu_book_outlined, 'Playbooks & Strategies', 'Phase 5'),
       (Icons.calculate_outlined, 'Position Size Calculator', 'Phase 6'),
@@ -98,6 +97,26 @@ class MoreScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 14),
+
+          // Active Phase 3 tool: Full Analytics & Breakdowns.
+          AppCard(
+            onTap: () => context.push('/analytics'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.analytics_outlined, size: 20, color: c.accent),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Analytics & Breakdowns',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
 
           // Active Phase 2 tool: Custom Tags Manager.
           AppCard(
