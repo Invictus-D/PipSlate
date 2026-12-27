@@ -1,0 +1,1138 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../analytics/application/analytics_controller.dart';
+import '../../trades/application/trades_controller.dart';
+import '../application/risk_controller.dart';
+import '../domain/risk_models.dart';
+
+/// Phase 6 Multi-Account Management & Daily Risk Limits screen:
+/// - Combined live portfolio equity card
+/// - Active & archived accounts with live equity, today's P&L, and risk status bar
+/// - Deposit / withdrawal ledger per account
+/// - Optional friction-lock toggle when logging trades after limit breach
+class AccountsScreen extends ConsumerWidget {
+  const AccountsScreen({super.key});
+
+  static const _marketTypes = <String, String>{
+    'fno': 'F&O',
+    'equity': 'Equity',
+    'forex': 'Forex',
+    'crypto': 'Crypto',
+    'mixed': 'Mixed',
+  };
+
+  static const _currencies = <String>['INR', 'USD', 'EUR', 'GBP'];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final combined = ref.watch(combinedPortfolioSummaryProvider);
+    final allSummaries = ref.watch(accountSummariesProvider);
+    final activeSummaries = allSummaries
+        .where((s) => !s.account.isArchived)
+        .toList();
+    final archivedSummaries = allSummaries
+        .where((s) => s.account.isArchived)
+        .toList();
+    final lockOnBreach = ref.watch(lockOnBreachProvider);
+    final activeId = ref.watch(activeAccountIdProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Accounts & Risk Limits'),
+        actions: [
+          IconButton(
+            tooltip: 'Position Size Calculator',
+            onPressed: () => context.push('/calculator'),
+            icon: const Icon(Icons.calculate_outlined),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: c.accent,
+        foregroundColor: Colors.white,
+        onPressed: () => _openAccountEditor(context, ref, null),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('New Account'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 96),
+        children: [
+          // Combined Portfolio Equity Hero Card.
+          AppCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'COMBINED LIVE EQUITY',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: c.textMuted,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${combined.activeAccountCount} Active',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: c.accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  AppFormatters.inr(combined.totalLiveEquity),
+                  style: tabularStyle(
+                    TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _MiniMetric(
+                      label: 'Realized P&L',
+                      value: AppFormatters.inr(
+                        combined.totalRealizedPnl,
+                        showSign: true,
+                      ),
+                      color: c.pnlColor(combined.totalRealizedPnl),
+                    ),
+                    _MiniMetric(
+                      label: 'Today P&L',
+                      value: AppFormatters.inr(
+                        combined.totalTodayPnl,
+                        showSign: true,
+                      ),
+                      color: c.pnlColor(combined.totalTodayPnl),
+                    ),
+                    _MiniMetric(
+                      label: 'Net Transfers',
+                      value: AppFormatters.inr(
+                        combined.totalDeposits - combined.totalWithdrawals,
+                        showSign: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Risk Lock Friction Toggle.
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Confirm before logging after limit breach',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Shows a friction prompt if today\'s loss or trade limit is hit.',
+                style: TextStyle(fontSize: 11, color: c.textMuted),
+              ),
+              value: lockOnBreach,
+              onChanged: (v) =>
+                  ref.read(lockOnBreachProvider.notifier).setEnabled(v),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // All Accounts quick switch button.
+          Row(
+            children: [
+              Text(
+                'ACTIVE ACCOUNTS',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
+                  color: c.textMuted,
+                ),
+              ),
+              const Spacer(),
+              if (activeId != null)
+                TextButton(
+                  onPressed: () {
+                    ref.read(activeAccountIdProvider.notifier).select(null);
+                    ref.read(dashboardFilterProvider.notifier).setAccount(null);
+                  },
+                  child: const Text('Show All on Dashboard'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          for (final summary in activeSummaries) ...[
+            _AccountCard(
+              summary: summary,
+              riskStatus: RiskEngine.evaluateDailyRisk(summary: summary),
+              isSelected: activeId == summary.account.id,
+              onTap: () => _openAccountDetailSheet(context, ref, summary),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          if (archivedSummaries.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              'ARCHIVED ACCOUNTS',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.7,
+                color: c.textMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final summary in archivedSummaries) ...[
+              _AccountCard(
+                summary: summary,
+                riskStatus: null,
+                isSelected: false,
+                onTap: () => _openAccountDetailSheet(context, ref, summary),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  static Future<void> _openAccountDetailSheet(
+    BuildContext context,
+    WidgetRef ref,
+    AccountBalanceSummary initialSummary,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        minChildSize: 0.45,
+        maxChildSize: 0.94,
+        builder: (ctx, scrollCtrl) {
+          return Consumer(
+            builder: (consumerCtx, sheetRef, _) {
+              final c = consumerCtx.colors;
+              final all = sheetRef.watch(accountSummariesProvider);
+              final summary = all
+                  .where((s) => s.account.id == initialSummary.account.id)
+                  .firstOrNull;
+              if (summary == null) {
+                return const SizedBox.shrink();
+              }
+              final acc = summary.account;
+              final risk = RiskEngine.evaluateDailyRisk(summary: summary);
+              final txs =
+                  (sheetRef.watch(accountTransactionsStreamProvider).value ??
+                          const <AccountTransactionModel>[])
+                      .where((tx) => tx.accountId == acc.id)
+                      .toList();
+
+              return SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  acc.name,
+                                  style: Theme.of(consumerCtx)
+                                      .textTheme
+                                      .titleLarge,
+                                ),
+                                Text(
+                                  '${acc.broker ?? 'No broker'} • ${_marketTypes[acc.marketType] ?? acc.marketType} • ${acc.currency}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Edit Account',
+                            onPressed: () =>
+                                _openAccountEditor(consumerCtx, sheetRef, acc),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: ListView(
+                        controller: scrollCtrl,
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          AppCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Live Equity: ${AppFormatters.inr(summary.liveEquity)}',
+                                  style: tabularStyle(
+                                    const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    _MiniMetric(
+                                      label: 'Starting',
+                                      value: AppFormatters.inr(
+                                        acc.startingBalance,
+                                      ),
+                                    ),
+                                    _MiniMetric(
+                                      label: 'Deposits',
+                                      value: AppFormatters.inr(
+                                        summary.totalDeposits,
+                                        showSign: true,
+                                      ),
+                                      color: c.profit,
+                                    ),
+                                    _MiniMetric(
+                                      label: 'Withdrawals',
+                                      value: summary.totalWithdrawals > 0
+                                          ? AppFormatters.inr(
+                                              -summary.totalWithdrawals,
+                                            )
+                                          : AppFormatters.inr(0),
+                                      color: summary.totalWithdrawals > 0
+                                          ? c.loss
+                                          : null,
+                                    ),
+                                  ],
+                                ),
+                                const Divider(height: 20),
+                                Text(
+                                  'Risk Rules: '
+                                  '${risk.effectiveLossLimit != null ? 'Max Loss ${AppFormatters.inr(risk.effectiveLossLimit!)}/day' : 'No loss cap'}'
+                                  '  •  '
+                                  '${acc.maxTradesPerDay != null ? 'Max ${acc.maxTradesPerDay} trades/day' : 'Unlimited trades'}'
+                                  '  •  Default ${acc.defaultRiskPct.toStringAsFixed(1)}% risk',
+                                  style: tabularStyle(
+                                    TextStyle(
+                                      fontSize: 11,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              if (!acc.isArchived)
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      sheetRef
+                                          .read(
+                                            activeAccountIdProvider.notifier,
+                                          )
+                                          .select(acc.id);
+                                      sheetRef
+                                          .read(
+                                            dashboardFilterProvider.notifier,
+                                          )
+                                          .setAccount(acc.id);
+                                      Navigator.of(sheetCtx).pop();
+                                    },
+                                    icon: const Icon(
+                                      Icons.check_circle_outline_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text('Use Active'),
+                                  ),
+                                ),
+                              if (!acc.isArchived) const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _toggleArchive(
+                                    consumerCtx,
+                                    sheetRef,
+                                    acc,
+                                  ),
+                                  icon: Icon(
+                                    acc.isArchived
+                                        ? Icons.unarchive_outlined
+                                        : Icons.archive_outlined,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    acc.isArchived ? 'Restore' : 'Archive',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Text(
+                                'Deposits & Withdrawals',
+                                style: Theme.of(consumerCtx)
+                                    .textTheme
+                                    .titleMedium,
+                              ),
+                              const Spacer(),
+                              FilledButton.icon(
+                                onPressed: () => _openAddTransactionDialog(
+                                  consumerCtx,
+                                  sheetRef,
+                                  acc.id,
+                                ),
+                                icon: const Icon(Icons.add_rounded, size: 16),
+                                label: const Text('Add'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          if (txs.isEmpty)
+                            Text(
+                              'No deposits or withdrawals recorded yet.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
+                            )
+                          else
+                            for (final tx in txs) ...[
+                              AppCard(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      tx.type == AccountTransactionType.deposit
+                                          ? Icons.arrow_downward_rounded
+                                          : Icons.arrow_upward_rounded,
+                                      size: 18,
+                                      color:
+                                          tx.type ==
+                                              AccountTransactionType.deposit
+                                          ? c.profit
+                                          : c.loss,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            tx.type.label,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${AppFormatters.shortDate(tx.occurredAt)}'
+                                            '${tx.note != null ? ' • ${tx.note}' : ''}',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: c.textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      AppFormatters.inr(
+                                        tx.type ==
+                                                AccountTransactionType.deposit
+                                            ? tx.amount
+                                            : -tx.amount,
+                                        showSign: true,
+                                      ),
+                                      style: tabularStyle(
+                                        TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color:
+                                              tx.type ==
+                                                  AccountTransactionType.deposit
+                                              ? c.profit
+                                              : c.loss,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => sheetRef
+                                          .read(accountActionsProvider)
+                                          .deleteTransaction(tx.id),
+                                      icon: Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 16,
+                                        color: c.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                            ],
+                          if (!acc.isArchived) ...[
+                            const SizedBox(height: 16),
+                            TextButton.icon(
+                              onPressed: () => _confirmDeleteAccount(
+                                consumerCtx,
+                                sheetCtx,
+                                sheetRef,
+                                acc,
+                              ),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                color: c.loss,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'Delete Account',
+                                style: TextStyle(color: c.loss),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  static Future<void> _toggleArchive(
+    BuildContext context,
+    WidgetRef ref,
+    AccountModel acc,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(accountActionsProvider)
+          .setArchived(acc.id, !acc.isArchived);
+    } on StateError catch (err) {
+      if (context.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(err.message)));
+      }
+    }
+  }
+
+  static Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    BuildContext sheetCtx,
+    WidgetRef ref,
+    AccountModel acc,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Account?'),
+        content: Text('Soft-delete "${acc.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: context.colors.loss),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(accountActionsProvider).deleteAccount(acc.id);
+      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+    } on StateError catch (err) {
+      if (context.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(err.message)));
+      }
+    }
+  }
+
+  static Future<void> _openAddTransactionDialog(
+    BuildContext context,
+    WidgetRef ref,
+    String accountId,
+  ) async {
+    var type = AccountTransactionType.deposit;
+    final amountCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Add Cash Transfer'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<AccountTransactionType>(
+                segments: const [
+                  ButtonSegment(
+                    value: AccountTransactionType.deposit,
+                    label: Text('Deposit'),
+                  ),
+                  ButtonSegment(
+                    value: AccountTransactionType.withdrawal,
+                    label: Text('Withdraw'),
+                  ),
+                ],
+                selected: {type},
+                onSelectionChanged: (s) => setDialogState(() => type = s.first),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amountCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Amount'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: noteCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Note (optional)',
+                  hintText: 'e.g. Monthly capital top-up',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final amt = double.tryParse(amountCtrl.text.trim()) ?? 0;
+    final note = noteCtrl.text.trim();
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      amountCtrl.dispose();
+      noteCtrl.dispose();
+    });
+
+    if (ok != true || amt <= 0 || !context.mounted) return;
+    final now = DateTime.now();
+    await ref
+        .read(accountActionsProvider)
+        .saveTransaction(
+          AccountTransactionModel(
+            id: const Uuid().v4(),
+            accountId: accountId,
+            type: type,
+            amount: amt,
+            note: note.isEmpty ? null : note,
+            occurredAt: now,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+  }
+
+  static Future<void> _openAccountEditor(
+    BuildContext context,
+    WidgetRef ref,
+    AccountModel? existing,
+  ) async {
+    String fmtNum(double? v) {
+      if (v == null || v == 0) return '';
+      return v % 1 == 0 ? v.toStringAsFixed(0) : v.toString();
+    }
+
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final brokerCtrl = TextEditingController(text: existing?.broker ?? '');
+    final startCtrl = TextEditingController(
+      text: fmtNum(existing?.startingBalance),
+    );
+    final lossLimitCtrl = TextEditingController(
+      text: fmtNum(existing?.dailyLossLimit),
+    );
+    final lossPctCtrl = TextEditingController(
+      text: fmtNum(existing?.dailyLossLimitPct),
+    );
+    final maxTradesCtrl = TextEditingController(
+      text: existing?.maxTradesPerDay?.toString() ?? '',
+    );
+    final riskPctCtrl = TextEditingController(
+      text: fmtNum(existing?.defaultRiskPct ?? 1.0),
+    );
+    var marketType = existing?.marketType ?? 'fno';
+    var currency = existing?.currency ?? 'INR';
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          child: DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.85,
+            minChildSize: 0.5,
+            maxChildSize: 0.95,
+            builder: (_, scrollCtrl) => SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                    child: Row(
+                      children: [
+                        Text(
+                          existing == null ? 'New Account' : 'Edit Account',
+                          style: Theme.of(ctx).textTheme.titleMedium,
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () => Navigator.of(sheetCtx).pop(false),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.of(sheetCtx).pop(true),
+                          child: const Text('Save'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        TextField(
+                          controller: nameCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Account Name',
+                            hintText: 'e.g. Zerodha F&O, Swing Portfolio',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: brokerCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Broker (optional)',
+                            hintText: 'e.g. Zerodha, Groww, Upstox',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                initialValue:
+                                    _marketTypes.containsKey(marketType)
+                                    ? marketType
+                                    : 'mixed',
+                                decoration: const InputDecoration(
+                                  labelText: 'Segment',
+                                ),
+                                items: _marketTypes.entries
+                                    .map(
+                                      (e) => DropdownMenuItem(
+                                        value: e.key,
+                                        child: Text(e.value),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setSheetState(() => marketType = v);
+                                  }
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _currencies.contains(currency)
+                                    ? currency
+                                    : 'INR',
+                                decoration: const InputDecoration(
+                                  labelText: 'Currency',
+                                ),
+                                items: _currencies
+                                    .map(
+                                      (cur) => DropdownMenuItem(
+                                        value: cur,
+                                        child: Text(cur),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setSheetState(() => currency = v);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: startCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Starting Balance',
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Daily Risk Limits',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: lossLimitCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Max Loss / Day (₹)',
+                                  hintText: 'e.g. 5000',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextField(
+                                controller: lossPctCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Max Loss / Day (%)',
+                                  hintText: 'e.g. 2',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: maxTradesCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Max Trades / Day',
+                                  hintText: 'e.g. 3',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextField(
+                                controller: riskPctCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Default Risk % / Trade',
+                                  hintText: 'e.g. 1.0',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final name = nameCtrl.text.trim();
+    final broker = brokerCtrl.text.trim();
+    final startBal = double.tryParse(startCtrl.text.trim()) ?? 0;
+    final lossLimit = double.tryParse(lossLimitCtrl.text.trim());
+    final lossPct = double.tryParse(lossPctCtrl.text.trim());
+    final maxTrades = int.tryParse(maxTradesCtrl.text.trim());
+    final riskPct = double.tryParse(riskPctCtrl.text.trim()) ?? 1.0;
+
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      nameCtrl.dispose();
+      brokerCtrl.dispose();
+      startCtrl.dispose();
+      lossLimitCtrl.dispose();
+      lossPctCtrl.dispose();
+      maxTradesCtrl.dispose();
+      riskPctCtrl.dispose();
+    });
+
+    if (saved != true || name.isEmpty || !context.mounted) return;
+    final now = DateTime.now();
+    await ref
+        .read(accountActionsProvider)
+        .saveAccount(
+          AccountModel(
+            id: existing?.id ?? const Uuid().v4(),
+            name: name,
+            broker: broker.isEmpty ? null : broker,
+            marketType: marketType,
+            currency: currency,
+            startingBalance: startBal,
+            dailyLossLimit: (lossLimit != null && lossLimit > 0)
+                ? lossLimit
+                : null,
+            dailyLossLimitPct: (lossPct != null && lossPct > 0)
+                ? lossPct
+                : null,
+            maxTradesPerDay: (maxTrades != null && maxTrades > 0)
+                ? maxTrades
+                : null,
+            defaultRiskPct: riskPct > 0 ? riskPct : 1.0,
+            isArchived: existing?.isArchived ?? false,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+          ),
+        );
+  }
+}
+
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({
+    required this.summary,
+    required this.riskStatus,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final AccountBalanceSummary summary;
+  final DailyRiskStatus? riskStatus;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final acc = summary.account;
+    final badgeColor = riskStatus == null
+        ? c.textMuted
+        : switch (riskStatus!.level) {
+            DailyRiskLevel.breached => c.loss,
+            DailyRiskLevel.warning => c.warning,
+            DailyRiskLevel.safe => c.profit,
+          };
+    final badgeLabel = riskStatus == null
+        ? 'ARCHIVED'
+        : switch (riskStatus!.level) {
+            DailyRiskLevel.breached => 'LIMIT HIT',
+            DailyRiskLevel.warning => 'NEAR LIMIT',
+            DailyRiskLevel.safe =>
+              riskStatus!.hasAnyLimit ? 'SAFE' : 'NO LIMIT',
+          };
+
+    return AppCard(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            acc.name,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (isSelected) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 15,
+                            color: c.accent,
+                          ),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      '${acc.broker ?? 'Local'} • ${acc.marketType.toUpperCase()} • ${acc.currency}',
+                      style: TextStyle(fontSize: 11, color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  badgeLabel,
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _MiniMetric(
+                label: 'Live Equity',
+                value: AppFormatters.inr(summary.liveEquity),
+              ),
+              _MiniMetric(
+                label: 'Today P&L',
+                value: AppFormatters.inr(summary.todayPnl, showSign: true),
+                color: c.pnlColor(summary.todayPnl),
+              ),
+              _MiniMetric(
+                label: 'Today Trades',
+                value: acc.maxTradesPerDay != null
+                    ? '${summary.todayTradeCount}/${acc.maxTradesPerDay}'
+                    : '${summary.todayTradeCount}',
+              ),
+            ],
+          ),
+          if (riskStatus != null &&
+              riskStatus!.effectiveLossLimit != null &&
+              riskStatus!.effectiveLossLimit! > 0) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: (riskStatus!.lossUsedPct / 100.0).clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: c.surfaceElevated,
+                valueColor: AlwaysStoppedAnimation<Color>(badgeColor),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Daily loss used: ${riskStatus!.lossUsedPct.round()}% of ${AppFormatters.inr(riskStatus!.effectiveLossLimit!)}',
+              style: tabularStyle(TextStyle(fontSize: 10, color: c.textMuted)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniMetric extends StatelessWidget {
+  const _MiniMetric({required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 10, color: c.textMuted)),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: tabularStyle(
+              TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: color ?? c.textPrimary,
+              ),
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}

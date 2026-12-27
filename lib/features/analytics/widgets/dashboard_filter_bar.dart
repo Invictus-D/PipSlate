@@ -5,6 +5,7 @@ import '../../../core/database/trade_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/color_utils.dart';
 import '../../../core/widgets/blur_pill.dart';
+import '../../risk/application/risk_controller.dart';
 import '../../trades/application/tags_controller.dart';
 import '../../trades/application/trades_controller.dart';
 import '../../trades/domain/trade_models.dart';
@@ -184,8 +185,21 @@ class GlobalAccountPill extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final accounts =
-        ref.watch(bootstrapProvider).value ?? const <AccountItem>[];
+    final liveAccounts = ref.watch(accountsStreamProvider).value;
+    final accounts = liveAccounts != null
+        ? liveAccounts
+              .map(
+                (a) => AccountItem(
+                  id: a.id,
+                  name: a.name,
+                  marketType: a.marketType,
+                  broker: a.broker,
+                  currency: a.currency,
+                  startingBalance: a.startingBalance,
+                ),
+              )
+              .toList()
+        : (ref.watch(bootstrapProvider).value ?? const <AccountItem>[]);
     final activeId = ref.watch(dashboardFilterProvider).accountId;
     final activeName = activeId == null
         ? 'All Accounts'

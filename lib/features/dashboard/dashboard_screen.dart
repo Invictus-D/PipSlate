@@ -11,6 +11,8 @@ import '../../core/widgets/app_card.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../analytics/domain/analytics_engine.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
+import '../risk/application/risk_controller.dart';
+import '../risk/widgets/risk_alert_banner.dart';
 import '../settings/theme_controller.dart';
 import '../trades/domain/trade_models.dart';
 
@@ -72,7 +74,24 @@ class DashboardScreen extends ConsumerWidget {
 
                   // Global synced filter bar (7D | 30D | MTD | YTD | ALL + More).
                   const GlobalAnalyticsFilterBar(),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+
+                  // Phase 6 Daily Loss Limit / Max Trades alert banner.
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final status = ref.watch(activeAccountRiskStatusProvider);
+                      if (status == null || status.level.name == 'safe') {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: RiskAlertBanner(
+                          status: status,
+                          onTap: () => context.push('/accounts'),
+                        ),
+                      );
+                    },
+                  ),
 
                   // Hero Net P&L + Equity Curve Card.
                   AppCard(

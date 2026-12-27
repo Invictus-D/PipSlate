@@ -15,6 +15,9 @@ import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../psychology/application/psychology_controller.dart';
 import '../psychology/domain/psychology_models.dart';
+import '../risk/application/risk_controller.dart';
+import '../risk/domain/risk_models.dart';
+import '../risk/widgets/risk_alert_banner.dart';
 import 'application/tags_controller.dart';
 import 'application/trades_controller.dart';
 import 'domain/trade_models.dart';
@@ -27,9 +30,10 @@ import 'domain/trade_models.dart';
 /// - Entry & Exit chart screenshots (Gallery / Camera)
 /// - Rationale & freeform post-trade notes
 class TradeFormScreen extends ConsumerStatefulWidget {
-  const TradeFormScreen({this.existingTrade, super.key});
+  const TradeFormScreen({this.existingTrade, this.prefill, super.key});
 
   final TradeRecord? existingTrade;
+  final TradePrefillArgs? prefill;
 
   @override
   ConsumerState<TradeFormScreen> createState() => _TradeFormScreenState();
@@ -84,18 +88,20 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   void initState() {
     super.initState();
     final t = widget.existingTrade;
+    final p = t == null ? widget.prefill : null;
     final now = DateTime.now();
 
     _tradeId = t?.id ?? _uuid.v4();
     _accountId =
         t?.accountId ??
+        p?.accountId ??
         ref.read(activeAccountIdProvider) ??
         DriftTradeRepository.defaultFnoAccountId;
-    _market = t?.market ?? TradeMarket.fno;
-    _direction = t?.direction ?? TradeDirection.long;
-    _status = t?.status ?? TradeStatus.closed;
+    _market = t?.market ?? p?.market ?? TradeMarket.fno;
+    _direction = t?.direction ?? p?.direction ?? TradeDirection.long;
+    _status = t?.status ?? (p != null ? TradeStatus.open : TradeStatus.closed);
     _entryAt = t?.entryAt ?? now;
-    _exitAt = t?.exitAt ?? (t == null ? now : null);
+    _exitAt = t?.exitAt ?? ((t == null && p == null) ? now : null);
     _useScalingLegs = t?.hasScalingLegs ?? false;
     _showCharges = (t?.totalCharges ?? 0) > 0;
 
@@ -124,12 +130,20 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
 
     _symbolCtrl = TextEditingController(text: t?.symbol ?? '');
     _setupCtrl = TextEditingController(text: t?.setup ?? '');
-    _entryPriceCtrl = TextEditingController(text: _numText(t?.entryPrice));
+    _entryPriceCtrl = TextEditingController(
+      text: _numText(t?.entryPrice ?? p?.entryPrice),
+    );
     _exitPriceCtrl = TextEditingController(text: _numText(t?.exitPrice));
-    _qtyCtrl = TextEditingController(text: _numText(t?.quantity));
-    _lotSizeCtrl = TextEditingController(text: _numText(t?.lotSize));
-    _slCtrl = TextEditingController(text: _numText(t?.stopLoss));
-    _tpCtrl = TextEditingController(text: _numText(t?.takeProfit));
+    _qtyCtrl = TextEditingController(
+      text: _numText(t?.quantity ?? p?.quantity),
+    );
+    _lotSizeCtrl = TextEditingController(
+      text: _numText(t?.lotSize ?? p?.lotSize),
+    );
+    _slCtrl = TextEditingController(text: _numText(t?.stopLoss ?? p?.stopLoss));
+    _tpCtrl = TextEditingController(
+      text: _numText(t?.takeProfit ?? p?.takeProfit),
+    );
     _brokerageCtrl = TextEditingController(text: _zeroIfEmpty(t?.brokerage));
     _sttCtrl = TextEditingController(text: _zeroIfEmpty(t?.stt));
     _gstCtrl = TextEditingController(text: _zeroIfEmpty(t?.gst));
@@ -137,7 +151,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       text: _zeroIfEmpty(t?.otherCharges),
     );
     _slippageCtrl = TextEditingController(text: _zeroIfEmpty(t?.slippage));
-    _rationaleCtrl = TextEditingController(text: t?.rationale ?? '');
+    _rationaleCtrl = TextEditingController(
+      text: t?.rationale ?? p?.rationale ?? '',
+    );
     _notesCtrl = TextEditingController(text: t?.notes ?? '');
 
     for (final ctrl in [
@@ -527,6 +543,39 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       }
     }
 
+    if (!_isEditing) {
+      final lockEnabled = ref.read(lockOnBreachProvider);
+      final riskStatus = ref.read(riskStatusForAccountProvider(_accountId));
+      if (lockEnabled &&
+          riskStatus != null &&
+          riskStatus.level == DailyRiskLevel.breached) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Daily Risk Limit Breached'),
+            content: Text(
+              '${riskStatus.summaryMessage}\n\n'
+              'Are you sure you want to log another trade today?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: context.colors.loss,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Log Anyway'),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true || !mounted) return;
+      }
+    }
+
     setState(() => _isSaving = true);
     try {
       final record = _buildPreviewRecord();
@@ -544,8 +593,22 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final accounts =
-        ref.watch(bootstrapProvider).value ?? const <AccountItem>[];
+    final liveAccounts = ref.watch(accountsStreamProvider).value;
+    final accounts = liveAccounts != null
+        ? liveAccounts
+              .map(
+                (a) => AccountItem(
+                  id: a.id,
+                  name: a.name,
+                  marketType: a.marketType,
+                  broker: a.broker,
+                  currency: a.currency,
+                  startingBalance: a.startingBalance,
+                ),
+              )
+              .toList()
+        : (ref.watch(bootstrapProvider).value ?? const <AccountItem>[]);
+    final riskStatus = ref.watch(riskStatusForAccountProvider(_accountId));
     final preview = _buildPreviewRecord();
 
     return Scaffold(
@@ -576,6 +639,15 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
           children: [
+            if (!_isEditing &&
+                riskStatus != null &&
+                riskStatus.level != DailyRiskLevel.safe) ...[
+              RiskAlertBanner(
+                status: riskStatus,
+                onTap: () => context.push('/accounts'),
+              ),
+              const SizedBox(height: 12),
+            ],
             // Live Gross/Net P&L + R:R preview card.
             _LivePreviewBanner(trade: preview),
             const SizedBox(height: 16),

@@ -12,7 +12,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 | **Phase 3** | Analytics Dashboard & Performance Metrics | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 4** | P&L Calendar & Daily / Weekly Reviews | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 5** | Psychology, Discipline & Playbooks | ✅ Complete |
-| **Phase 6** | Risk Management & Multi-Account Support | ⬜ Not Started |
+| **Phase 6** | Risk Management & Multi-Account Support | ✅ Complete |
 | **Phase 7** | Data Import / Export & Backups | ⬜ Not Started |
 | **Phase 8** | Auth, Cloud Sync & Broker API Automation | ⬜ Not Started |
 
@@ -181,18 +181,18 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 ## Phase 6: Risk Management & Multi-Account Support
 **Goal:** Protect capital before entering trades and separate performance across accounts/brokers.
 
-- [ ] **Multiple Accounts / Portfolios**
-  - [ ] Create & manage separate accounts (e.g., Equity, F&O, Paper Trading, Broker A, Broker B)
-  - [ ] Track starting balance, deposits/withdrawals, currency, and live equity per account
-  - [ ] Account switcher + "All Accounts" combined view
-- [ ] **Position Size Calculator**
-  - [ ] Inputs: Account balance (auto-filled from selected account), Risk %, Entry price, Stop Loss, Lot size / tick value (optional for F&O/Forex)
-  - [ ] Outputs: Quantity / lots to trade, max risk amount, position value, and projected R targets (`1R`, `2R`, `3R`)
-  - [ ] Optional "Send to New Trade" button to pre-fill a trade log
-- [ ] **Daily Loss Limit & Risk Alerts**
-  - [ ] Configurable daily max loss limit (amount or % of account) and optional max trades/day limit
-  - [ ] Prominent warning banner/indicator when approaching or hitting the daily limit
-  - [ ] Optional lock/friction prompt when logging a new trade after limit breach
+- [x] **Multiple Accounts / Portfolios**
+  - [x] Create & manage separate accounts (e.g., Equity, F&O, Paper Trading, Broker A, Broker B)
+  - [x] Track starting balance, deposits/withdrawals, currency, and live equity per account
+  - [x] Account switcher + "All Accounts" combined view
+- [x] **Position Size Calculator**
+  - [x] Inputs: Account balance (auto-filled from selected account), Risk %, Entry price, Stop Loss, Lot size / tick value (optional for F&O/Forex)
+  - [x] Outputs: Quantity / lots to trade, max risk amount, position value, and projected R targets (`1R`, `2R`, `3R`)
+  - [x] Optional "Send to New Trade" button to pre-fill a trade log
+- [x] **Daily Loss Limit & Risk Alerts**
+  - [x] Configurable daily max loss limit (amount or % of account) and optional max trades/day limit
+  - [x] Prominent warning banner/indicator when approaching or hitting the daily limit
+  - [x] Optional lock/friction prompt when logging a new trade after limit breach
 
 **Exit Criteria:** User can track multiple accounts independently, size positions accurately, and receive clear daily loss-limit warnings.
 

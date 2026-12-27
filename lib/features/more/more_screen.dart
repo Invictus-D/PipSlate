@@ -15,12 +15,6 @@ class MoreScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     const plannedTools = [
-      (Icons.calculate_outlined, 'Position Size Calculator', 'Phase 6'),
-      (
-        Icons.account_balance_wallet_outlined,
-        'Accounts & Risk Limits',
-        'Phase 6',
-      ),
       (
         Icons.upload_file_outlined,
         'CSV / Excel Import & PDF Export',
@@ -107,6 +101,48 @@ class MoreScreen extends ConsumerWidget {
                 const Expanded(
                   child: Text(
                     'Analytics & Breakdowns',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Active Phase 6 tools: Accounts & Risk Limits + Position Calculator.
+          AppCard(
+            onTap: () => context.push('/accounts'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.account_balance_wallet_outlined,
+                  size: 20,
+                  color: c.accent,
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Accounts & Risk Limits',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          AppCard(
+            onTap: () => context.push('/calculator'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.calculate_outlined, size: 20, color: c.accent),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Position Size Calculator',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),

@@ -11,6 +11,9 @@ import '../features/dashboard/dashboard_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/psychology/playbooks_screen.dart';
 import '../features/psychology/psychology_screen.dart';
+import '../features/risk/accounts_screen.dart';
+import '../features/risk/domain/risk_models.dart';
+import '../features/risk/position_calculator_screen.dart';
 import '../features/tags/tags_screen.dart';
 import '../features/trades/application/trades_controller.dart';
 import '../features/trades/domain/trade_models.dart';
@@ -86,8 +89,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const PlaybooksScreen(),
       ),
       GoRoute(
+        path: '/accounts',
+        builder: (context, state) => const AccountsScreen(),
+      ),
+      GoRoute(
+        path: '/calculator',
+        builder: (context, state) => const PositionCalculatorScreen(),
+      ),
+      GoRoute(
         path: '/trades/new',
-        builder: (context, state) => const TradeFormScreen(),
+        builder: (context, state) => TradeFormScreen(
+          prefill: state.extra is TradePrefillArgs
+              ? state.extra as TradePrefillArgs
+              : null,
+        ),
       ),
       GoRoute(
         path: '/trades/:id',
