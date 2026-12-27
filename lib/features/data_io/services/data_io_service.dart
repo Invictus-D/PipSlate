@@ -83,11 +83,15 @@ class DataIoService {
     required List<TradeRecord> trades,
     required Map<String, String> accountNames,
   }) async {
-    final csv = ExportEngine.tradesToCsv(trades, accountNames: accountNames);
+    final bytes = await Isolate.run(
+      () => utf8.encode(
+        ExportEngine.tradesToCsv(trades, accountNames: accountNames),
+      ),
+    );
     final dir = await getTemporaryDirectory();
     final stamp = _fileStamp(DateTime.now());
     final file = File(p.join(dir.path, 'trading_journal_$stamp.csv'));
-    await file.writeAsBytes(utf8.encode(csv));
+    await file.writeAsBytes(bytes);
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path)],
@@ -96,11 +100,10 @@ class DataIoService {
     );
   }
 
-  /// Builds, writes, and shares an Excel (`.xlsx`) workbook containing [trades].
-  Future<void> exportAndShareXlsx({
-    required List<TradeRecord> trades,
-    required Map<String, String> accountNames,
-  }) async {
+  static Future<Uint8List> buildWorkbook(
+    List<TradeRecord> trades,
+    Map<String, String> accountNames,
+  ) => Isolate.run(() {
     final rows = ExportEngine.tradesToRows(trades, accountNames: accountNames);
     final excel = Excel.createExcel();
     final defaultSheet = excel.getDefaultSheet() ?? 'Sheet1';
@@ -119,6 +122,15 @@ class DataIoService {
     if (encoded == null) {
       throw StateError('Failed to encode Excel workbook.');
     }
+    return Uint8List.fromList(encoded);
+  });
+
+  /// Builds, writes, and shares an Excel (`.xlsx`) workbook containing [trades].
+  Future<void> exportAndShareXlsx({
+    required List<TradeRecord> trades,
+    required Map<String, String> accountNames,
+  }) async {
+    final encoded = await buildWorkbook(trades, accountNames);
     final dir = await getTemporaryDirectory();
     final stamp = _fileStamp(DateTime.now());
     final file = File(p.join(dir.path, 'trading_journal_$stamp.xlsx'));

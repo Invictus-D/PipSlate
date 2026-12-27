@@ -1,3 +1,4 @@
+import 'package:trading_journal/features/data_io/services/data_io_service.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
@@ -145,6 +146,23 @@ void main() {
       expect(packed.values.single['tradeTags'], hasLength(1));
     },
   );
+  test(
+    'Background XLSX export and import preserve the symbol and quantity',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final bytes = await DataIoService.buildWorkbook(
+        [trade],
+        {trade.accountId: 'USD'},
+      );
+      final rows = await DataIoService(
+        db,
+      ).readSpreadsheetRows(bytes: bytes, fileName: 'journal.xlsx');
+      expect(rows.last[rows.first.indexOf('Symbol')], 'XAUUSD');
+      expect(double.parse(rows.last[rows.first.indexOf('Quantity')]), 5);
+    },
+  );
+
   test('Database updates preserve rate and reject excess exits', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
