@@ -7,7 +7,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 | Phase | Focus | Status |
 | :--- | :--- | :---: |
 | **Phase 0** | Architecture, Tech Stack & Project Setup | ✅ Complete (code scaffolded; run `pub get`/`build_runner` online) |
-| **Phase 1** | Core Trade Logging (MVP Foundation) | ⬜ Not Started |
+| **Phase 1** | Core Trade Logging (MVP Foundation) | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 2** | Search, Filters, Tags, Dark Mode & Mobile UX | ⬜ Not Started |
 | **Phase 3** | Analytics Dashboard & Performance Metrics | ⬜ Not Started |
 | **Phase 4** | P&L Calendar & Daily / Weekly Reviews | ⬜ Not Started |
@@ -60,28 +60,28 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 ## Phase 1: Core Trade Logging (MVP Foundation)
 **Goal:** Complete, fast, accurate trade capture with gross/net P&L and visual evidence.
 
-- [ ] **Manual Trade Entry (CRUD)**
-  - [ ] Symbol / Instrument name
-  - [ ] Market / Segment selector (Equity, F&O, Forex, Crypto)
-  - [ ] Direction (Long / Short)
-  - [ ] Entry & Exit prices, Quantity / Lot size
-  - [ ] Entry & Exit Date and Time
-  - [ ] Trade status (Open / Closed)
-- [ ] **Stop Loss & Target Tracking**
-  - [ ] Planned Stop Loss (SL) and Take Profit (TP)
-  - [ ] Actual Exit price comparison vs planned SL/TP
-- [ ] **Charges & Net P&L Calculation**
-  - [ ] Breakdown fields: Brokerage, STT, GST, Exchange/Stamp/Other charges, Slippage
-  - [ ] Automatic **Gross P&L** and **Net P&L** calculations (including % return)
-- [ ] **Partial Exits / Scaling**
-  - [ ] Multiple entry legs (pyramiding / averaging) and multiple exit legs (partial profit booking)
-  - [ ] Weighted average entry/exit price and realized vs unrealized P&L
-- [ ] **Chart Screenshots & Notes**
-  - [ ] Upload & preview entry and exit chart screenshots (drag-and-drop / paste support)
-  - [ ] Trade rationale & freeform notes ("Why I took this trade")
-- [ ] **Trade Log Table**
-  - [ ] Clean list/table view with quick edit, duplicate, and delete actions
-  - [ ] Trade detail drawer/page view
+- [x] **Manual Trade Entry (CRUD)**
+  - [x] Symbol / Instrument name
+  - [x] Market / Segment selector (Equity, F&O, Forex, Crypto)
+  - [x] Direction (Long / Short)
+  - [x] Entry & Exit prices, Quantity / Lot size
+  - [x] Entry & Exit Date and Time
+  - [x] Trade status (Open / Closed)
+- [x] **Stop Loss & Target Tracking**
+  - [x] Planned Stop Loss (SL) and Take Profit (TP)
+  - [x] Actual Exit price comparison vs planned SL/TP *(visual range bar + outcome badge)*
+- [x] **Charges & Net P&L Calculation**
+  - [x] Breakdown fields: Brokerage, STT, GST, Exchange/Stamp/Other charges, Slippage
+  - [x] Automatic **Gross P&L** and **Net P&L** calculations (including % return)
+- [x] **Partial Exits / Scaling**
+  - [x] Multiple entry legs (pyramiding / averaging) and multiple exit legs (partial profit booking)
+  - [x] Weighted average entry/exit price and realized vs open remaining quantity
+- [x] **Chart Screenshots & Notes**
+  - [x] Upload & preview entry and exit chart screenshots *(Gallery / Camera + full-screen pinch-zoom viewer with frosted Blur Pill overlays)*
+  - [x] Trade rationale & freeform notes ("Why I took this trade")
+- [x] **Trade Log Table**
+  - [x] Clean list view with quick edit, duplicate, and delete actions *(+ swipe-to-delete Undo)*
+  - [x] Trade detail page view
 
 **Exit Criteria:** User can create, edit, scale in/out, attach screenshots, record charges, and view accurate Gross/Net P&L for any trade.
 

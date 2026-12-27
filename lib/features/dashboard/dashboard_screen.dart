@@ -1,8 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../core/seed/demo_seed_data.dart';
+import '../../core/database/trade_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -10,10 +11,12 @@ import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../settings/theme_controller.dart';
+import '../trades/application/trades_controller.dart';
+import '../trades/domain/trade_models.dart';
 
-/// Phase 0 Dashboard shell showcasing the locked `1+2 Combo`:
-/// Dark Fintech Terminal (default) + Minimalist Light Journal (toggle)
-/// with selective frosted Blur Pills and demo Indian F&O / Equity trades.
+/// Live Dashboard driven by Drift SQLite trades (`tradesStreamProvider`).
+/// Matches the locked `1+2 Combo`: Dark Fintech Terminal + Minimalist Light
+/// Journal with selective frosted Blur Pills.
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -25,14 +28,59 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   static const _timeframes = ['7D', '30D', 'MTD', 'YTD'];
 
   int _selectedTimeframeIndex = 1;
-  String _selectedAccount = 'F&O Main';
 
-  void _cycleAccount() {
-    final options = DemoSeedData.accounts;
-    final idx = options.indexOf(_selectedAccount);
-    setState(() {
-      _selectedAccount = options[(idx + 1) % options.length];
-    });
+  void _openAccountSheet(List<AccountItem> accounts, String? activeId) {
+    final c = context.colors;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: c.border),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+                child: Text(
+                  'Select Account',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.layers_outlined),
+                title: const Text('All Accounts'),
+                trailing: activeId == null
+                    ? Icon(Icons.check_rounded, color: c.accent)
+                    : null,
+                onTap: () {
+                  ref.read(activeAccountIdProvider.notifier).select(null);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+              for (final acc in accounts)
+                ListTile(
+                  leading: const Icon(Icons.account_balance_wallet_outlined),
+                  title: Text(acc.name),
+                  subtitle: acc.broker != null ? Text(acc.broker!) : null,
+                  trailing: activeId == acc.id
+                      ? Icon(Icons.check_rounded, color: c.accent)
+                      : null,
+                  onTap: () {
+                    ref.read(activeAccountIdProvider.notifier).select(acc.id);
+                    Navigator.of(ctx).pop();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -41,9 +89,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final themeMode = ref.watch(themeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
 
-    final metrics = DemoSeedData.metrics();
-    final equity = DemoSeedData.equitySeries();
-    final recentTrades = DemoSeedData.trades.reversed.take(4).toList();
+    final accounts =
+        ref.watch(bootstrapProvider).value ?? const <AccountItem>[];
+    final activeAccountId = ref.watch(activeAccountIdProvider);
+    final activeAccountName = activeAccountId == null
+        ? 'All Accounts'
+        : accounts
+                  .where((a) => a.id == activeAccountId)
+                  .map((a) => a.name)
+                  .firstOrNull ??
+              'All Accounts';
+
+    final tradesAsync = ref.watch(tradesStreamProvider);
+    final trades = tradesAsync.value ?? const <TradeRecord>[];
+    final metrics = ref.watch(dashboardMetricsProvider);
+    final equity = ref.watch(dashboardEquitySeriesProvider);
+    final recentTrades = trades.take(4).toList();
 
     return Scaffold(
       body: SafeArea(
@@ -67,12 +128,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           horizontal: 12,
                           vertical: 7,
                         ),
-                        onTap: _cycleAccount,
+                        onTap: () =>
+                            _openAccountSheet(accounts, activeAccountId),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              _selectedAccount,
+                              activeAccountName,
                               style: TextStyle(
                                 color: c.textPrimary,
                                 fontSize: 13,
@@ -111,7 +173,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Timeframe selector pills (solid selected accent, subtle unselected).
+                  // Timeframe selector pills (full date filtering arrives in Phase 2/3).
                   SizedBox(
                     height: 36,
                     child: ListView.separated(
@@ -207,7 +269,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${metrics.tradeCount} demo trades  •  Charges ${AppFormatters.inr(metrics.totalCharges)}',
+                          '${metrics.tradeCount} closed trades  •  Charges ${AppFormatters.inr(metrics.totalCharges)}',
                           style: tabularStyle(
                             TextStyle(fontSize: 12, color: c.textMuted),
                           ),
@@ -215,7 +277,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         const SizedBox(height: 18),
                         SizedBox(
                           height: 150,
-                          child: _EquityChart(series: equity, colors: c),
+                          child: equity.length > 1
+                              ? _EquityChart(series: equity, colors: c)
+                              : Center(
+                                  child: Text(
+                                    'Log trades to build your equity curve',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: c.textMuted,
+                                    ),
+                                  ),
+                                ),
                         ),
                       ],
                     ),
@@ -287,17 +359,47 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const Spacer(),
-                      Text(
-                        'Demo Dataset',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      TextButton(
+                        onPressed: () => context.go('/trades'),
+                        child: Text(
+                          'View All →',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: c.accent,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  for (final trade in recentTrades) ...[
-                    _TradeRowCard(trade: trade),
-                    const SizedBox(height: 10),
-                  ],
+                  const SizedBox(height: 6),
+                  if (recentTrades.isEmpty)
+                    AppCard(
+                      child: Row(
+                        children: [
+                          Icon(Icons.add_chart_rounded, color: c.textMuted),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'No trades in this account yet.',
+                              style: TextStyle(color: c.textMuted),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => context.push('/trades/new'),
+                            child: const Text('+ Log'),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    for (final trade in recentTrades) ...[
+                      _TradeRowCard(
+                        trade: trade,
+                        onTap: () => context.push('/trades/${trade.id}'),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                 ],
               ),
             ),
@@ -428,9 +530,10 @@ class _KpiTile extends StatelessWidget {
 }
 
 class _TradeRowCard extends StatelessWidget {
-  const _TradeRowCard({required this.trade});
+  const _TradeRowCard({required this.trade, required this.onTap});
 
-  final DemoTrade trade;
+  final TradeRecord trade;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -442,6 +545,7 @@ class _TradeRowCard extends StatelessWidget {
     final r = trade.rMultiple;
 
     return AppCard(
+      onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       borderRadius: 14,
       child: Row(
@@ -477,7 +581,8 @@ class _TradeRowCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${trade.dateLabel} • ${trade.quantityLabel} • ${trade.setup}',
+                  '${AppFormatters.shortDate(trade.entryAt)} • ${trade.quantitySummary}'
+                  '${trade.setup != null ? ' • ${trade.setup}' : ''}',
                   style: TextStyle(fontSize: 12, color: c.textMuted),
                   overflow: TextOverflow.ellipsis,
                 ),

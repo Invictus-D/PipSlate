@@ -14,6 +14,7 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 
   Future<void> _hydrate() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) return;
     final saved = prefs.getString(_kThemeModeKey);
     if (saved == 'light') {
       state = ThemeMode.light;

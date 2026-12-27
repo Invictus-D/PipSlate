@@ -1,0 +1,183 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/database/trade_repository.dart';
+import '../../../core/services/screenshot_storage_service.dart';
+import '../../../core/utils/trade_math.dart';
+import '../domain/trade_models.dart';
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final tradeRepositoryProvider = Provider<TradeRepository>((ref) {
+  return DriftTradeRepository(ref.watch(appDatabaseProvider));
+});
+
+final screenshotStorageProvider = Provider<ScreenshotStorageService>((ref) {
+  return ScreenshotStorageService();
+});
+
+final bootstrapProvider = FutureProvider<List<AccountItem>>((ref) async {
+  final repo = ref.watch(tradeRepositoryProvider);
+  await repo.ensureSeeded();
+  return repo.loadAccounts();
+});
+
+/// `null` means "All Accounts".
+class ActiveAccountNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void select(String? accountId) => state = accountId;
+}
+
+final activeAccountIdProvider =
+    NotifierProvider<ActiveAccountNotifier, String?>(ActiveAccountNotifier.new);
+
+/// Reactive stream of trades scoped to the active account selector.
+final tradesStreamProvider = StreamProvider<List<TradeRecord>>((ref) async* {
+  await ref.watch(bootstrapProvider.future);
+  final repo = ref.watch(tradeRepositoryProvider);
+  final accountId = ref.watch(activeAccountIdProvider);
+  yield* repo.watchTrades(accountId: accountId);
+});
+
+/// Single trade lookup by ID from the reactive trade list.
+final tradeByIdProvider = Provider.family<TradeRecord?, String>((ref, id) {
+  final trades = ref.watch(tradesStreamProvider).value ?? const [];
+  for (final t in trades) {
+    if (t.id == id) return t;
+  }
+  return null;
+});
+
+/// Aggregated metrics across closed / partially exited trades.
+final dashboardMetricsProvider = Provider<PerformanceMetrics>((ref) {
+  final trades = ref.watch(tradesStreamProvider).value ?? const [];
+  final summaries = <ClosedTradeSummary>[];
+  for (final t in trades) {
+    final s = t.toClosedSummary();
+    if (s != null) summaries.add(s);
+  }
+  return TradeMath.summarize(summaries);
+});
+
+/// Chronological cumulative Net P&L equity curve starting at 0.
+final dashboardEquitySeriesProvider = Provider<List<double>>((ref) {
+  final trades = ref.watch(tradesStreamProvider).value ?? const [];
+  final realized =
+      trades
+          .where((t) => t.status == TradeStatus.closed || t.totalExitQty > 0)
+          .toList()
+        ..sort(
+          (a, b) => (a.exitAt ?? a.entryAt).compareTo(b.exitAt ?? b.entryAt),
+        );
+
+  final points = <double>[0];
+  var running = 0.0;
+  for (final t in realized) {
+    running += t.netPnl;
+    points.add(running);
+  }
+  return points;
+});
+
+/// Controller for CRUD actions, duplication, soft-delete + undo, and partial exits.
+class TradesActions {
+  TradesActions(this._repo);
+
+  final TradeRepository _repo;
+  final _uuid = const Uuid();
+
+  Future<void> save(TradeRecord trade) => _repo.saveTrade(trade);
+
+  Future<void> delete(String tradeId) => _repo.softDeleteTrade(tradeId);
+
+  Future<void> restore(String tradeId) => _repo.restoreTrade(tradeId);
+
+  Future<TradeRecord> duplicate(TradeRecord source) async {
+    final now = DateTime.now();
+    final newId = _uuid.v4();
+    final copy = source.copyWith(
+      id: newId,
+      symbol: source.symbol,
+      entryAt: now,
+      exitAt: source.status == TradeStatus.closed ? now : null,
+      clearExitAt: source.status == TradeStatus.open,
+      executions: source.executions
+          .map(
+            (e) => e.copyWith(id: _uuid.v4(), tradeId: newId, executedAt: now),
+          )
+          .toList(),
+      attachments: source.attachments
+          .map(
+            (a) => a.copyWith(id: _uuid.v4(), tradeId: newId, createdAt: now),
+          )
+          .toList(),
+      createdAt: now,
+      updatedAt: now,
+    );
+    await _repo.saveTrade(copy);
+    return copy;
+  }
+
+  /// Appends a partial (or full closing) exit execution leg to an existing trade.
+  /// If the trade had no explicit execution legs yet, converts its initial entry
+  /// into leg #1 so weighted averages and realized P&L stay exact.
+  Future<TradeRecord> addExitLeg({
+    required TradeRecord trade,
+    required double price,
+    required double quantity,
+    required DateTime executedAt,
+    double charges = 0,
+    String? note,
+  }) async {
+    final now = DateTime.now();
+    final legs = [...trade.executions];
+
+    if (legs.where((l) => l.legType == ExecutionLegType.entry).isEmpty) {
+      legs.add(
+        TradeExecutionModel(
+          id: _uuid.v4(),
+          tradeId: trade.id,
+          legType: ExecutionLegType.entry,
+          price: trade.entryPrice,
+          quantity: trade.quantity,
+          executedAt: trade.entryAt,
+          note: 'Initial entry',
+        ),
+      );
+    }
+
+    legs.add(
+      TradeExecutionModel(
+        id: _uuid.v4(),
+        tradeId: trade.id,
+        legType: ExecutionLegType.exit,
+        price: price,
+        quantity: quantity,
+        charges: charges,
+        executedAt: executedAt,
+        note: note,
+      ),
+    );
+
+    final draft = trade.copyWith(executions: legs, updatedAt: now);
+    final isNowClosed = draft.remainingQty <= 0;
+    final updated = draft.copyWith(
+      status: isNowClosed ? TradeStatus.closed : TradeStatus.open,
+      exitAt: executedAt,
+      exitPrice: draft.avgExitPrice,
+    );
+    await _repo.saveTrade(updated);
+    return updated;
+  }
+}
+
+final tradesActionsProvider = Provider<TradesActions>((ref) {
+  return TradesActions(ref.watch(tradeRepositoryProvider));
+});

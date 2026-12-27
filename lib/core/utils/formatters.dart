@@ -25,6 +25,37 @@ class AppFormatters {
     return '$sign${value.toStringAsFixed(decimals)}%';
   }
 
+  static String price(double value) {
+    if (value % 1 == 0) return value.toStringAsFixed(0);
+    return value.toStringAsFixed(2);
+  }
+
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static String shortDate(DateTime dt) {
+    return '${dt.day.toString().padLeft(2, '0')} ${_months[dt.month - 1]}';
+  }
+
+  static String dateTime(DateTime dt) {
+    final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final m = dt.minute.toString().padLeft(2, '0');
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    return '${shortDate(dt)} • $h:$m $period';
+  }
+
   static String _groupIndianDigits(String digits) {
     if (digits.length <= 3) return digits;
     final lastThree = digits.substring(digits.length - 3);

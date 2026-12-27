@@ -1,0 +1,465 @@
+import '../../../core/utils/trade_math.dart';
+
+/// Market segment values matching DB `market` column.
+enum TradeMarket {
+  equity('equity', 'Equity'),
+  fno('fno', 'F&O'),
+  forex('forex', 'Forex'),
+  crypto('crypto', 'Crypto');
+
+  const TradeMarket(this.key, this.label);
+  final String key;
+  final String label;
+
+  static TradeMarket fromKey(String key) {
+    return TradeMarket.values.firstWhere(
+      (m) => m.key == key,
+      orElse: () => TradeMarket.equity,
+    );
+  }
+}
+
+/// Trade lifecycle status matching DB `status` column.
+enum TradeStatus {
+  open('open', 'OPEN'),
+  closed('closed', 'CLOSED');
+
+  const TradeStatus(this.key, this.label);
+  final String key;
+  final String label;
+
+  static TradeStatus fromKey(String key) {
+    return TradeStatus.values.firstWhere(
+      (s) => s.key == key,
+      orElse: () => TradeStatus.closed,
+    );
+  }
+}
+
+/// Execution leg type matching DB `leg_type` column.
+enum ExecutionLegType {
+  entry('entry', 'Entry'),
+  exit('exit', 'Exit');
+
+  const ExecutionLegType(this.key, this.label);
+  final String key;
+  final String label;
+
+  static ExecutionLegType fromKey(String key) {
+    return ExecutionLegType.values.firstWhere(
+      (t) => t.key == key,
+      orElse: () => ExecutionLegType.entry,
+    );
+  }
+}
+
+/// Chart attachment category matching DB `kind` column.
+enum AttachmentKind {
+  entryChart('entry_chart', 'Entry Chart'),
+  exitChart('exit_chart', 'Exit Chart'),
+  other('other', 'Attachment');
+
+  const AttachmentKind(this.key, this.label);
+  final String key;
+  final String label;
+
+  static AttachmentKind fromKey(String key) {
+    return AttachmentKind.values.firstWhere(
+      (k) => k.key == key,
+      orElse: () => AttachmentKind.entryChart,
+    );
+  }
+}
+
+/// Single scaling entry or partial exit leg.
+class TradeExecutionModel {
+  const TradeExecutionModel({
+    required this.id,
+    required this.tradeId,
+    required this.legType,
+    required this.price,
+    required this.quantity,
+    required this.executedAt,
+    this.charges = 0,
+    this.note,
+  });
+
+  final String id;
+  final String tradeId;
+  final ExecutionLegType legType;
+  final double price;
+  final double quantity;
+  final double charges;
+  final DateTime executedAt;
+  final String? note;
+
+  ExecutionLeg toMathLeg() =>
+      ExecutionLeg(price: price, quantity: quantity, charges: charges);
+
+  TradeExecutionModel copyWith({
+    String? id,
+    String? tradeId,
+    ExecutionLegType? legType,
+    double? price,
+    double? quantity,
+    double? charges,
+    DateTime? executedAt,
+    String? note,
+  }) {
+    return TradeExecutionModel(
+      id: id ?? this.id,
+      tradeId: tradeId ?? this.tradeId,
+      legType: legType ?? this.legType,
+      price: price ?? this.price,
+      quantity: quantity ?? this.quantity,
+      charges: charges ?? this.charges,
+      executedAt: executedAt ?? this.executedAt,
+      note: note ?? this.note,
+    );
+  }
+}
+
+/// Entry/exit chart screenshot attached to a trade.
+class TradeAttachmentModel {
+  const TradeAttachmentModel({
+    required this.id,
+    required this.tradeId,
+    required this.kind,
+    required this.filePath,
+    required this.createdAt,
+    this.caption,
+  });
+
+  final String id;
+  final String tradeId;
+  final AttachmentKind kind;
+  final String filePath;
+  final String? caption;
+  final DateTime createdAt;
+
+  TradeAttachmentModel copyWith({
+    String? id,
+    String? tradeId,
+    AttachmentKind? kind,
+    String? filePath,
+    String? caption,
+    DateTime? createdAt,
+  }) {
+    return TradeAttachmentModel(
+      id: id ?? this.id,
+      tradeId: tradeId ?? this.tradeId,
+      kind: kind ?? this.kind,
+      filePath: filePath ?? this.filePath,
+      caption: caption ?? this.caption,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+}
+
+/// Rich domain entity for Phase 1 Core Trade Logging.
+/// Computes weighted averages for scaled entries/partial exits, gross/net P&L,
+/// % return, R-multiple, and planned SL/TP outcome automatically.
+class TradeRecord {
+  const TradeRecord({
+    required this.id,
+    required this.accountId,
+    required this.symbol,
+    required this.market,
+    required this.direction,
+    required this.status,
+    required this.entryPrice,
+    required this.quantity,
+    required this.entryAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.exitPrice,
+    this.lotSize,
+    this.stopLoss,
+    this.takeProfit,
+    this.exitAt,
+    this.brokerage = 0,
+    this.stt = 0,
+    this.gst = 0,
+    this.otherCharges = 0,
+    this.slippage = 0,
+    this.rationale,
+    this.notes,
+    this.setup,
+    this.executions = const [],
+    this.attachments = const [],
+  });
+
+  final String id;
+  final String accountId;
+  final String symbol;
+  final TradeMarket market;
+  final TradeDirection direction;
+  final TradeStatus status;
+  final double entryPrice;
+  final double? exitPrice;
+  final double quantity;
+  final double? lotSize;
+  final double? stopLoss;
+  final double? takeProfit;
+  final DateTime entryAt;
+  final DateTime? exitAt;
+  final double brokerage;
+  final double stt;
+  final double gst;
+  final double otherCharges;
+  final double slippage;
+  final String? rationale;
+  final String? notes;
+  final String? setup;
+  final List<TradeExecutionModel> executions;
+  final List<TradeAttachmentModel> attachments;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  List<TradeExecutionModel> get entryLegs =>
+      executions.where((e) => e.legType == ExecutionLegType.entry).toList();
+
+  List<TradeExecutionModel> get exitLegs =>
+      executions.where((e) => e.legType == ExecutionLegType.exit).toList();
+
+  bool get hasScalingLegs => executions.isNotEmpty;
+
+  /// Weighted average entry price derived from entry legs if present.
+  double get avgEntryPrice {
+    final legs = entryLegs;
+    if (legs.isEmpty) return entryPrice;
+    final avg = TradeMath.weightedAveragePrice(
+      legs.map((e) => e.toMathLeg()).toList(),
+    );
+    return avg > 0 ? avg : entryPrice;
+  }
+
+  /// Weighted average exit price derived from exit legs if present.
+  double? get avgExitPrice {
+    final legs = exitLegs;
+    if (legs.isEmpty) return exitPrice;
+    final avg = TradeMath.weightedAveragePrice(
+      legs.map((e) => e.toMathLeg()).toList(),
+    );
+    return avg > 0 ? avg : exitPrice;
+  }
+
+  /// Total entered quantity across entry legs (falls back to [quantity]).
+  double get totalEntryQty {
+    final legs = entryLegs;
+    if (legs.isEmpty) return quantity;
+    return TradeMath.totalQuantity(legs.map((e) => e.toMathLeg()).toList());
+  }
+
+  /// Total exited quantity across exit legs (or full qty when closed without legs).
+  double get totalExitQty {
+    final legs = exitLegs;
+    if (legs.isNotEmpty) {
+      return TradeMath.totalQuantity(legs.map((e) => e.toMathLeg()).toList());
+    }
+    return status == TradeStatus.closed && exitPrice != null ? quantity : 0;
+  }
+
+  /// Quantity still open (positive for open / partially closed trades).
+  double get remainingQty {
+    final rem = totalEntryQty - totalExitQty;
+    return rem > 1e-9 ? rem : 0;
+  }
+
+  TradeCharges get chargesBreakdown => TradeCharges(
+    brokerage: brokerage,
+    stt: stt,
+    gst: gst,
+    otherCharges: otherCharges,
+    slippage: slippage,
+  );
+
+  /// Sum of itemized charges + any per-leg execution fees.
+  double get totalCharges {
+    var legFees = 0.0;
+    for (final leg in executions) {
+      legFees += leg.charges;
+    }
+    return chargesBreakdown.total + legFees;
+  }
+
+  /// Realized Gross P&L on exited quantity (0 if nothing has been exited yet).
+  double get grossPnl {
+    final exited = totalExitQty;
+    final avgExit = avgExitPrice;
+    if (exited <= 0 || avgExit == null) return 0;
+    return TradeMath.calculateGrossPnl(
+      direction: direction,
+      entryPrice: avgEntryPrice,
+      exitPrice: avgExit,
+      quantity: exited,
+    );
+  }
+
+  /// Realized Net P&L after all charges.
+  double get netPnl => grossPnl - totalCharges;
+
+  /// Position notional value at entry (`avgEntryPrice * totalEntryQty`).
+  double get entryNotional => avgEntryPrice * totalEntryQty;
+
+  /// Percentage return on entered notional value.
+  double get returnPct {
+    final notional = entryNotional;
+    if (notional <= 0) return 0;
+    return (netPnl / notional) * 100;
+  }
+
+  /// Planned risk in currency based on stop loss distance.
+  double? get plannedRisk {
+    final sl = stopLoss;
+    if (sl == null || totalEntryQty <= 0) return null;
+    final perUnit = direction == TradeDirection.long
+        ? (avgEntryPrice - sl)
+        : (sl - avgEntryPrice);
+    final risk = perUnit * totalEntryQty;
+    return risk > 0 ? risk : null;
+  }
+
+  /// Planned reward in currency based on take profit distance.
+  double? get plannedReward {
+    final tp = takeProfit;
+    if (tp == null || totalEntryQty <= 0) return null;
+    final perUnit = direction == TradeDirection.long
+        ? (tp - avgEntryPrice)
+        : (avgEntryPrice - tp);
+    final reward = perUnit * totalEntryQty;
+    return reward > 0 ? reward : null;
+  }
+
+  /// Planned Risk-Reward ratio (Reward / Risk).
+  double? get plannedRr {
+    final risk = plannedRisk;
+    final reward = plannedReward;
+    if (risk == null || reward == null || risk <= 0) return null;
+    return reward / risk;
+  }
+
+  /// Realized R-multiple on net P&L vs planned SL risk.
+  double? get rMultiple {
+    if (totalExitQty <= 0 || avgExitPrice == null) return null;
+    return TradeMath.calculateRMultiple(
+      direction: direction,
+      entryPrice: avgEntryPrice,
+      stopLoss: stopLoss,
+      quantity: totalEntryQty,
+      netPnl: netPnl,
+    );
+  }
+
+  /// Compares actual exit price vs planned SL / TP for quick review badges.
+  String get targetOutcomeLabel {
+    if (status == TradeStatus.open) {
+      return totalExitQty > 0 ? 'Partial Exit' : 'Open';
+    }
+    final exit = avgExitPrice;
+    if (exit == null) return 'Closed';
+
+    final tp = takeProfit;
+    final sl = stopLoss;
+    final isLong = direction == TradeDirection.long;
+
+    if (tp != null) {
+      final hitTp = isLong ? exit >= tp : exit <= tp;
+      if (hitTp) return 'Hit Target';
+    }
+    if (sl != null) {
+      final hitSl = isLong ? exit <= sl : exit >= sl;
+      if (hitSl) return 'Hit Stop Loss';
+    }
+    if (tp == null && sl == null) return 'No SL / TP';
+    return netPnl >= 0 ? 'Early Profit' : 'Cut Loss';
+  }
+
+  /// Human-readable quantity display (shows lots if F&O lotSize set).
+  String get quantitySummary {
+    final qtyText = totalEntryQty % 1 == 0
+        ? totalEntryQty.toStringAsFixed(0)
+        : totalEntryQty.toStringAsFixed(2);
+    if (lotSize != null && lotSize! > 0) {
+      final lots = totalEntryQty / lotSize!;
+      final lotsText = lots % 1 == 0
+          ? lots.toStringAsFixed(0)
+          : lots.toStringAsFixed(1);
+      final suffix = lots == 1 ? 'Lot' : 'Lots';
+      return '$lotsText $suffix ($qtyText)';
+    }
+    return '$qtyText Qty';
+  }
+
+  ClosedTradeSummary? toClosedSummary() {
+    if (status != TradeStatus.closed && totalExitQty <= 0) return null;
+    return ClosedTradeSummary(
+      grossPnl: grossPnl,
+      charges: totalCharges,
+      rMultiple: rMultiple,
+    );
+  }
+
+  TradeRecord copyWith({
+    String? id,
+    String? accountId,
+    String? symbol,
+    TradeMarket? market,
+    TradeDirection? direction,
+    TradeStatus? status,
+    double? entryPrice,
+    double? exitPrice,
+    bool clearExitPrice = false,
+    double? quantity,
+    double? lotSize,
+    bool clearLotSize = false,
+    double? stopLoss,
+    bool clearStopLoss = false,
+    double? takeProfit,
+    bool clearTakeProfit = false,
+    DateTime? entryAt,
+    DateTime? exitAt,
+    bool clearExitAt = false,
+    double? brokerage,
+    double? stt,
+    double? gst,
+    double? otherCharges,
+    double? slippage,
+    String? rationale,
+    String? notes,
+    String? setup,
+    List<TradeExecutionModel>? executions,
+    List<TradeAttachmentModel>? attachments,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return TradeRecord(
+      id: id ?? this.id,
+      accountId: accountId ?? this.accountId,
+      symbol: symbol ?? this.symbol,
+      market: market ?? this.market,
+      direction: direction ?? this.direction,
+      status: status ?? this.status,
+      entryPrice: entryPrice ?? this.entryPrice,
+      exitPrice: clearExitPrice ? null : (exitPrice ?? this.exitPrice),
+      quantity: quantity ?? this.quantity,
+      lotSize: clearLotSize ? null : (lotSize ?? this.lotSize),
+      stopLoss: clearStopLoss ? null : (stopLoss ?? this.stopLoss),
+      takeProfit: clearTakeProfit ? null : (takeProfit ?? this.takeProfit),
+      entryAt: entryAt ?? this.entryAt,
+      exitAt: clearExitAt ? null : (exitAt ?? this.exitAt),
+      brokerage: brokerage ?? this.brokerage,
+      stt: stt ?? this.stt,
+      gst: gst ?? this.gst,
+      otherCharges: otherCharges ?? this.otherCharges,
+      slippage: slippage ?? this.slippage,
+      rationale: rationale ?? this.rationale,
+      notes: notes ?? this.notes,
+      setup: setup ?? this.setup,
+      executions: executions ?? this.executions,
+      attachments: attachments ?? this.attachments,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+}
