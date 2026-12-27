@@ -10,7 +10,7 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 | **Phase 1** | Core Trade Logging (MVP Foundation) | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 2** | Search, Filters, Tags, Dark Mode & Mobile UX | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 3** | Analytics Dashboard & Performance Metrics | ✅ Complete (run `pub get`/`build_runner` online) |
-| **Phase 4** | P&L Calendar & Daily / Weekly Reviews | ⬜ Not Started |
+| **Phase 4** | P&L Calendar & Daily / Weekly Reviews | ✅ Complete (run `pub get`/`build_runner` online) |
 | **Phase 5** | Psychology, Discipline & Playbooks | ⬜ Not Started |
 | **Phase 6** | Risk Management & Multi-Account Support | ⬜ Not Started |
 | **Phase 7** | Data Import / Export & Backups | ⬜ Not Started |
@@ -136,19 +136,19 @@ A phase-by-phase build plan covering every feature of the Trading Journal app. W
 ## Phase 4: P&L Calendar & Daily / Weekly Reviews
 **Goal:** Build structured reflection habits around daily and weekly performance.
 
-- [ ] **P&L Heatmap Calendar**
-  - [ ] Monthly calendar grid color-coded by green (profit) / red (loss) / neutral days
-  - [ ] Intensity scaling by P&L magnitude, plus daily trade count & net P&L inside each cell
-  - [ ] Month/Year navigation and weekly summary column
-  - [ ] Click any date to view that day's trades and review notes
-- [ ] **Daily Review Journal**
-  - [ ] Structured fields: What went well, mistakes made, market condition, lessons learned, tomorrow's focus
-  - [ ] Daily mood & adherence summary
-  - [ ] Quick links to all trades taken that day
-- [ ] **Weekly Review Journal**
-  - [ ] Weekly auto-summary stats (P&L, win rate, top setup, costliest mistake)
-  - [ ] Reflection prompts and action items for next week
-  - [ ] Carry-forward checklist of focus areas
+- [x] **P&L Heatmap Calendar**
+  - [x] Monthly calendar grid color-coded by green (profit) / red (loss) / neutral days
+  - [x] Intensity scaling by P&L magnitude, plus daily trade count & net P&L inside each cell
+  - [x] Month/Year navigation *(frosted Blur Pill `< Month Year >` + Today)* and weekly summary column (`Wk`)
+  - [x] Click any date to view that day's trades and review notes
+- [x] **Daily Review Journal**
+  - [x] Structured fields: What went well, mistakes made, market condition, lessons learned, tomorrow's focus
+  - [x] Daily mood & adherence/discipline score summary
+  - [x] Quick links to all trades taken that day
+- [x] **Weekly Review Journal**
+  - [x] Weekly auto-summary stats (P&L, win rate, top setup, costliest symbol, best/worst day; mistake cost joins in Phase 5)
+  - [x] Reflection prompts and action items for next week
+  - [x] Carry-forward checklist of focus areas *(pulled from previous week's action items)*
 
 **Exit Criteria:** User can scan the month visually via the heatmap calendar and complete daily/weekly reviews linked to actual trades.
 

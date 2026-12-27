@@ -1,0 +1,395 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/trade_math.dart';
+import '../../core/widgets/app_card.dart';
+import 'application/calendar_controller.dart';
+import 'domain/calendar_models.dart';
+
+/// Phase 4 Daily Review Journal screen showing day stats, linked trades,
+/// structured reflection prompts, market condition, mood, and discipline score.
+class DailyReviewScreen extends ConsumerStatefulWidget {
+  const DailyReviewScreen({required this.dateKey, super.key});
+
+  final String dateKey;
+
+  @override
+  ConsumerState<DailyReviewScreen> createState() => _DailyReviewScreenState();
+}
+
+class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
+  final _uuid = const Uuid();
+  late final TextEditingController _wentWellCtrl;
+  late final TextEditingController _mistakesCtrl;
+  late final TextEditingController _lessonsCtrl;
+  late final TextEditingController _nextFocusCtrl;
+
+  String? _marketCondition;
+  String? _mood;
+  double _disciplineScore = 80;
+  bool _hydrated = false;
+  bool _saving = false;
+  String? _existingId;
+  DateTime? _existingCreatedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _wentWellCtrl = TextEditingController();
+    _mistakesCtrl = TextEditingController();
+    _lessonsCtrl = TextEditingController();
+    _nextFocusCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _wentWellCtrl.dispose();
+    _mistakesCtrl.dispose();
+    _lessonsCtrl.dispose();
+    _nextFocusCtrl.dispose();
+    super.dispose();
+  }
+
+  void _hydrateOnce(List<DailyReviewModel> reviews) {
+    if (_hydrated) return;
+    final found = findReviewByKey(reviews, ReviewType.daily, widget.dateKey);
+    if (found != null) {
+      _existingId = found.id;
+      _existingCreatedAt = found.createdAt;
+      _marketCondition = found.marketCondition;
+      _mood = found.mood;
+      _disciplineScore = (found.disciplineScore ?? 80).toDouble();
+      _wentWellCtrl.text = found.wentWell ?? '';
+      _mistakesCtrl.text = found.mistakesSummary ?? '';
+      _lessonsCtrl.text = found.lessons ?? '';
+      _nextFocusCtrl.text = found.nextFocus ?? '';
+    }
+    _hydrated = true;
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      final now = DateTime.now();
+      final model = DailyReviewModel(
+        id: _existingId ?? _uuid.v4(),
+        reviewType: ReviewType.daily,
+        reviewDate: widget.dateKey,
+        marketCondition: _marketCondition,
+        mood: _mood,
+        disciplineScore: _disciplineScore.round(),
+        wentWell: _nullIfEmpty(_wentWellCtrl.text),
+        mistakesSummary: _nullIfEmpty(_mistakesCtrl.text),
+        lessons: _nullIfEmpty(_lessonsCtrl.text),
+        nextFocus: _nullIfEmpty(_nextFocusCtrl.text),
+        createdAt: _existingCreatedAt ?? now,
+        updatedAt: now,
+      );
+      await ref.read(reviewActionsProvider).save(model);
+      _existingId = model.id;
+      _existingCreatedAt = model.createdAt;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Daily review saved')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String? _nullIfEmpty(String s) => s.trim().isEmpty ? null : s.trim();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final date = CalendarEngine.parseDateKey(widget.dateKey);
+    final trades = CalendarEngine.tradesOnDate(
+      ref.watch(calendarScopedTradesProvider),
+      date,
+    );
+    final reviewsAsync = ref.watch(reviewsStreamProvider);
+    if (reviewsAsync.hasValue) {
+      _hydrateOnce(reviewsAsync.value!);
+    }
+
+    final netPnl = trades.fold<double>(0, (sum, t) => sum + t.netPnl);
+    final charges = trades.fold<double>(0, (sum, t) => sum + t.totalCharges);
+    final wins = trades.where((t) => t.netPnl > 0).length;
+    final winRate = trades.isEmpty ? 0.0 : (wins / trades.length) * 100;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(AppFormatters.shortDate(date)),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    'Save',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: c.accent,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        children: [
+          // Day auto-summary card.
+          AppCard(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'DAY NET P&L',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                          color: c.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppFormatters.inr(netPnl, showSign: true),
+                        style: tabularStyle(
+                          TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            color: c.pnlColor(netPnl),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${trades.length} trades  •  Win ${AppFormatters.pct(winRate, decimals: 0)}  •  Fees ${AppFormatters.inr(charges)}',
+                        style: tabularStyle(
+                          TextStyle(fontSize: 11, color: c.textMuted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => context.push('/trades/new'),
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('Log'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Quick-linked trades taken on this day.
+          if (trades.isNotEmpty) ...[
+            Text(
+              'Trades on ${AppFormatters.shortDate(date)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            for (final t in trades) ...[
+              AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                borderRadius: 12,
+                onTap: () => context.push('/trades/${t.id}'),
+                child: Row(
+                  children: [
+                    Text(
+                      t.direction == TradeDirection.long ? 'L' : 'S',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: t.direction == TradeDirection.long
+                            ? c.profit
+                            : c.loss,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        t.symbol,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      AppFormatters.inr(t.netPnl, showSign: true),
+                      style: tabularStyle(
+                        TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: c.pnlColor(t.netPnl),
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: c.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 6),
+          ],
+
+          // Daily Review Journal Form.
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Daily Review Journal',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Market Condition',
+                  style: TextStyle(fontSize: 12, color: c.textMuted),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ReviewOptions.marketConditions.map((cond) {
+                    return ChoiceChip(
+                      label: Text(cond),
+                      selected: _marketCondition == cond,
+                      onSelected: (_) => setState(
+                        () => _marketCondition = _marketCondition == cond
+                            ? null
+                            : cond,
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Daily Mood',
+                  style: TextStyle(fontSize: 12, color: c.textMuted),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ReviewOptions.moods.map((mood) {
+                    return ChoiceChip(
+                      label: Text(mood),
+                      selected: _mood == mood,
+                      onSelected: (_) =>
+                          setState(() => _mood = _mood == mood ? null : mood),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text(
+                      'Discipline / Adherence Score',
+                      style: TextStyle(fontSize: 12, color: c.textMuted),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${_disciplineScore.round()} / 100',
+                      style: tabularStyle(
+                        TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _disciplineScore >= 70
+                              ? c.profit
+                              : _disciplineScore >= 45
+                              ? c.warning
+                              : c.loss,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: _disciplineScore,
+                  min: 0,
+                  max: 100,
+                  divisions: 20,
+                  activeColor: c.accent,
+                  onChanged: (v) => setState(() => _disciplineScore = v),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _wentWellCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'What went well today?',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _mistakesCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Mistakes made',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _lessonsCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Lessons learned',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _nextFocusCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: "Tomorrow's focus (one per line)",
+                    hintText:
+                        '- Wait for candle close\n- Stick to max 2 trades',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: c.accent,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            onPressed: _saving ? null : _save,
+            child: const Text(
+              'Save Daily Review',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

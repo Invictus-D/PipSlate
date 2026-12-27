@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../core/widgets/floating_nav_dock.dart';
 import '../features/analytics/analytics_screen.dart';
 import '../features/calendar/calendar_screen.dart';
+import '../features/calendar/daily_review_screen.dart';
+import '../features/calendar/weekly_review_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/tags/tags_screen.dart';
@@ -59,6 +61,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/analytics',
         builder: (context, state) => const AnalyticsScreen(),
+      ),
+      GoRoute(
+        path: '/calendar/day/:dateKey',
+        builder: (context, state) =>
+            DailyReviewScreen(dateKey: state.pathParameters['dateKey']!),
+      ),
+      GoRoute(
+        path: '/calendar/week/:weekStartKey',
+        builder: (context, state) => WeeklyReviewScreen(
+          weekStartKey: state.pathParameters['weekStartKey']!,
+        ),
       ),
       GoRoute(path: '/tags', builder: (context, state) => const TagsScreen()),
       GoRoute(
