@@ -116,8 +116,11 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
       weekStartDate: wkStart,
       trades: ref.watch(calendarScopedTradesProvider),
     );
-    final reviews = ref.watch(reviewsStreamProvider).value ?? const [];
-    _hydrateOnce(reviews);
+    final reviewsAsync = ref.watch(reviewsStreamProvider);
+    final reviews = reviewsAsync.value ?? const [];
+    if (reviewsAsync.hasValue) {
+      _hydrateOnce(reviews);
+    }
 
     final prevWeekKey = CalendarEngine.dateKey(
       summary.weekStart.subtract(const Duration(days: 7)),

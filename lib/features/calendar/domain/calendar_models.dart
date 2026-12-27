@@ -253,10 +253,10 @@ class CalendarEngine {
     );
   }
 
-  /// Returns Monday `00:00` of the week containing [dt].
+  /// Returns Monday `00:00` of the week containing [dt] (DST-safe).
   static DateTime weekStart(DateTime dt) {
-    final dayOnly = DateTime(dt.year, dt.month, dt.day);
-    return dayOnly.subtract(Duration(days: dayOnly.weekday - 1));
+    final dayOffset = dt.weekday - 1;
+    return DateTime(dt.year, dt.month, dt.day - dayOffset);
   }
 
   /// Compact Indian currency label for tight heatmap cells (e.g. `+6.4k`, `-2.1k`).
@@ -340,7 +340,7 @@ class CalendarEngine {
       var wkWins = 0;
 
       for (var i = 0; i < 7; i++) {
-        final d = cursor.add(Duration(days: i));
+        final d = DateTime(cursor.year, cursor.month, cursor.day + i);
         final key = dateKey(d);
         final inMonth = d.month == month && d.year == year;
         final list = tradesByDay[key] ?? const [];
@@ -398,7 +398,7 @@ class CalendarEngine {
           hasWeeklyReview: weeklyReviewKeys.contains(wkKey),
         ),
       );
-      cursor = cursor.add(const Duration(days: 7));
+      cursor = DateTime(cursor.year, cursor.month, cursor.day + 7);
     }
 
     return MonthCalendarSummary(
@@ -418,8 +418,8 @@ class CalendarEngine {
     required List<TradeRecord> trades,
   }) {
     final start = weekStart(weekStartDate);
-    final end = start.add(const Duration(days: 6));
-    final endExclusive = start.add(const Duration(days: 7));
+    final end = DateTime(start.year, start.month, start.day + 6);
+    final endExclusive = DateTime(start.year, start.month, start.day + 7);
 
     final weekTrades = trades.where((t) {
       final dt = t.exitAt ?? t.entryAt;

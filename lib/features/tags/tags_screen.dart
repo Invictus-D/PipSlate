@@ -100,16 +100,23 @@ class TagsScreen extends ConsumerWidget {
       final name = nameCtrl.text.trim();
       if (name.isNotEmpty) {
         final actions = ref.read(tagsActionsProvider);
-        if (existing == null) {
-          await actions.create(name: name, colorHex: selectedHex);
-        } else {
-          await actions.update(
-            existing.copyWith(name: name, colorHex: selectedHex),
-          );
+        try {
+          if (existing == null) {
+            await actions.create(name: name, colorHex: selectedHex);
+          } else {
+            await actions.update(
+              existing.copyWith(name: name, colorHex: selectedHex),
+            );
+          }
+        } on StateError catch (err) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(err.message)));
+          }
         }
       }
     }
-    nameCtrl.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 300), nameCtrl.dispose);
   }
 
   Future<void> _confirmDelete(

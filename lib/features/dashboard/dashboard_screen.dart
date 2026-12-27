@@ -351,10 +351,11 @@ class _EquityChart extends StatelessWidget {
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => colors.blurFill,
             tooltipBorder: BorderSide(color: colors.blurBorder),
-            tooltipRoundedRadius: 999,
+            tooltipBorderRadius: BorderRadius.circular(999),
             getTooltipItems: (items) {
               return items.map((spot) {
-                final pt = points[spot.spotIndex];
+                final idx = spot.spotIndex.clamp(0, points.length - 1);
+                final pt = points[idx];
                 return LineTooltipItem(
                   '${pt.label} • ${AppFormatters.inr(spot.y, showSign: true)}',
                   tabularStyle(

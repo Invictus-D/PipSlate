@@ -46,14 +46,16 @@ class TradeDetailScreen extends ConsumerWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await ref.read(tradesActionsProvider).delete(trade.id);
+    final actions = ref.read(tradesActionsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    await actions.delete(trade.id);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: Text('${trade.symbol} deleted'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => ref.read(tradesActionsProvider).restore(trade.id),
+          onPressed: () => actions.restore(trade.id),
         ),
       ),
     );
@@ -148,10 +150,12 @@ class TradeDetailScreen extends ConsumerWidget {
       }
     }
 
-    priceCtrl.dispose();
-    qtyCtrl.dispose();
-    feeCtrl.dispose();
-    noteCtrl.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      priceCtrl.dispose();
+      qtyCtrl.dispose();
+      feeCtrl.dispose();
+      noteCtrl.dispose();
+    });
   }
 
   @override
@@ -186,7 +190,7 @@ class TradeDetailScreen extends ConsumerWidget {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text('Duplicated ${copy.symbol}')),
               );
-              context.push('/trades/${copy.id}/edit');
+              context.push('/trades/${copy.id}/edit', extra: copy);
             },
             icon: const Icon(Icons.copy_rounded, size: 20),
           ),

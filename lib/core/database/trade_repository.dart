@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../features/trades/domain/trade_models.dart';
 import '../seed/demo_seed_data.dart';
@@ -42,7 +41,6 @@ class DriftTradeRepository implements TradeRepository {
   DriftTradeRepository(this._db);
 
   final AppDatabase _db;
-  final _uuid = const Uuid();
 
   static const _seededFlagKey = 'seeded_demo_v1';
   static const defaultFnoAccountId = 'acc-fno-main';
@@ -90,18 +88,16 @@ class DriftTradeRepository implements TradeRepository {
           ),
         ]);
 
-        batch.insertAllOnConflictUpdate(
-          _db.mistakes,
-          DemoSeedData.defaultMistakes.map(
-            (name) => MistakesCompanion.insert(
-              id: _uuid.v4(),
-              name: name,
+        batch.insertAllOnConflictUpdate(_db.mistakes, [
+          for (var i = 0; i < DemoSeedData.defaultMistakes.length; i++)
+            MistakesCompanion.insert(
+              id: 'mistake-default-$i',
+              name: DemoSeedData.defaultMistakes[i],
               isDefault: const Value(true),
               createdAt: now,
               updatedAt: now,
             ),
-          ),
-        );
+        ]);
       });
 
       final seededTags = <TagModel>[];
@@ -504,13 +500,46 @@ class DriftTradeRepository implements TradeRepository {
   @override
   Future<void> saveTag(TagModel tag) async {
     final now = DateTime.now().toUtc();
+    final trimmedName = tag.name.trim();
+    if (trimmedName.isEmpty) {
+      throw StateError('Tag name cannot be empty.');
+    }
+
     await _db.transaction(() async {
+      final allTags = await _db.select(_db.tags).get();
+      Tag? nameConflict;
+      for (final row in allTags) {
+        if (row.name.toLowerCase() == trimmedName.toLowerCase() &&
+            row.id != tag.id) {
+          nameConflict = row;
+          break;
+        }
+      }
+
+      if (nameConflict != null) {
+        if (nameConflict.deletedAt == null) {
+          throw StateError('A tag named "$trimmedName" already exists.');
+        }
+        // Reactivate the previously soft-deleted tag instead of hitting UNIQUE(name).
+        await (_db.update(
+          _db.tags,
+        )..where((t) => t.id.equals(nameConflict!.id))).write(
+          TagsCompanion(
+            name: Value(trimmedName),
+            colorHex: Value(tag.colorHex),
+            updatedAt: Value(now),
+            deletedAt: const Value(null),
+          ),
+        );
+        return;
+      }
+
       await _db
           .into(_db.tags)
           .insertOnConflictUpdate(
             TagsCompanion.insert(
               id: tag.id,
-              name: tag.name.trim(),
+              name: trimmedName,
               colorHex: Value(tag.colorHex),
               createdAt: now,
               updatedAt: now,

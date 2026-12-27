@@ -184,7 +184,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       entryPrice: _parse(_entryPriceCtrl),
       exitPrice: _status == TradeStatus.closed
           ? _parseOpt(_exitPriceCtrl)
-          : (_useScalingLegs ? null : null),
+          : null,
       quantity: _parse(_qtyCtrl),
       lotSize: _parseOpt(_lotSizeCtrl),
       stopLoss: _parseOpt(_slCtrl),
@@ -201,9 +201,19 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       setup: _emptyToNull(_setupCtrl.text),
       executions: _useScalingLegs ? _legs : const [],
       attachments: _attachments,
-      tags: (ref.read(tagsStreamProvider).value ?? const <TagModel>[])
-          .where((tag) => _selectedTagIds.contains(tag.id))
-          .toList(),
+      tags: () {
+        final merged = <String, TagModel>{
+          for (final tag in (widget.existingTrade?.tags ?? const <TagModel>[]))
+            tag.id: tag,
+          for (final tag
+              in (ref.read(tagsStreamProvider).value ?? const <TagModel>[]))
+            tag.id: tag,
+        };
+        return _selectedTagIds
+            .map((id) => merged[id])
+            .whereType<TagModel>()
+            .toList();
+      }(),
       createdAt: widget.existingTrade?.createdAt ?? now,
       updatedAt: now,
     );
@@ -401,10 +411,12 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       },
     );
 
-    priceCtrl.dispose();
-    qtyCtrl.dispose();
-    feeCtrl.dispose();
-    noteCtrl.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      priceCtrl.dispose();
+      qtyCtrl.dispose();
+      feeCtrl.dispose();
+      noteCtrl.dispose();
+    });
 
     if (added != null && mounted) {
       setState(() {

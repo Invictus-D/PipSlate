@@ -113,8 +113,11 @@ void main() {
       expect(AppFormatters.inr(48250, showSign: true), '+₹48,250');
       expect(AppFormatters.inr(-123456), '-₹1,23,456');
       expect(AppFormatters.inr(0), '₹0');
+      expect(AppFormatters.inr(-0.4), '₹0');
       expect(AppFormatters.rMultiple(2.4), '+2.4R');
       expect(AppFormatters.rMultiple(-1.0), '-1.0R');
+      expect(AppFormatters.rMultiple(-0.04), '0.0R');
+      expect(AppFormatters.pct(-0.01, showSign: true), '0.0%');
     });
   });
 }

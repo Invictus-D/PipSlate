@@ -485,10 +485,11 @@ class _CumulativeEquityChart extends StatelessWidget {
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => colors.blurFill,
             tooltipBorder: BorderSide(color: colors.blurBorder),
-            tooltipRoundedRadius: 999,
+            tooltipBorderRadius: BorderRadius.circular(999),
             getTooltipItems: (items) {
               return items.map((spot) {
-                final pt = points[spot.spotIndex];
+                final idx = spot.spotIndex.clamp(0, points.length - 1);
+                final pt = points[idx];
                 return LineTooltipItem(
                   '${pt.label} • ${AppFormatters.inr(spot.y, showSign: true)}',
                   tabularStyle(
@@ -556,9 +557,10 @@ class _DrawdownBarChart extends StatelessWidget {
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => colors.blurFill,
             tooltipBorder: BorderSide(color: colors.blurBorder),
-            tooltipRoundedRadius: 999,
+            tooltipBorderRadius: BorderRadius.circular(999),
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
-              final pt = points[group.x];
+              final idx = group.x.clamp(0, points.length - 1);
+              final pt = points[idx];
               return BarTooltipItem(
                 '${pt.label} • ${AppFormatters.inr(-pt.drawdownAmount)}',
                 tabularStyle(
@@ -657,9 +659,10 @@ class _RDistributionChart extends StatelessWidget {
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => colors.blurFill,
             tooltipBorder: BorderSide(color: colors.blurBorder),
-            tooltipRoundedRadius: 12,
+            tooltipBorderRadius: BorderRadius.circular(12),
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
-              final b = bins[group.x];
+              final idx = group.x.clamp(0, bins.length - 1);
+              final b = bins[idx];
               return BarTooltipItem(
                 '${b.label}\n${b.count} trades • ${AppFormatters.inr(b.netPnl, showSign: true)}',
                 tabularStyle(

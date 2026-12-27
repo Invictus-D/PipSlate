@@ -42,14 +42,16 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
   }
 
   Future<void> _deleteWithUndo(TradeRecord trade) async {
-    await ref.read(tradesActionsProvider).delete(trade.id);
+    final actions = ref.read(tradesActionsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    await actions.delete(trade.id);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: Text('${trade.symbol} deleted'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => ref.read(tradesActionsProvider).restore(trade.id),
+          onPressed: () => actions.restore(trade.id),
         ),
       ),
     );

@@ -7,22 +7,35 @@ class AppFormatters {
   static String inr(double amount, {bool showSign = false, int decimals = 0}) {
     final absVal = amount.abs();
     final fixed = absVal.toStringAsFixed(decimals);
+    final isZero = (double.tryParse(fixed) ?? 0) == 0;
     final parts = fixed.split('.');
     final intPart = _groupIndianDigits(parts[0]);
     final fracPart = parts.length > 1 ? '.${parts[1]}' : '';
 
-    final sign = amount < 0 ? '-' : (showSign && amount > 0 ? '+' : '');
+    final sign = isZero
+        ? ''
+        : amount < 0
+        ? '-'
+        : (showSign && amount > 0 ? '+' : '');
     return '$sign₹$intPart$fracPart';
   }
 
   static String rMultiple(double r) {
-    final sign = r > 0 ? '+' : '';
-    return '$sign${r.toStringAsFixed(1)}R';
+    final fixed = r.abs().toStringAsFixed(1);
+    final isZero = (double.tryParse(fixed) ?? 0) == 0;
+    final sign = isZero ? '' : (r > 0 ? '+' : '-');
+    return '$sign${fixed}R';
   }
 
   static String pct(double value, {bool showSign = false, int decimals = 1}) {
-    final sign = showSign && value > 0 ? '+' : '';
-    return '$sign${value.toStringAsFixed(decimals)}%';
+    final fixed = value.abs().toStringAsFixed(decimals);
+    final isZero = (double.tryParse(fixed) ?? 0) == 0;
+    final sign = isZero
+        ? ''
+        : value < 0
+        ? '-'
+        : (showSign && value > 0 ? '+' : '');
+    return '$sign$fixed%';
   }
 
   static String price(double value) {

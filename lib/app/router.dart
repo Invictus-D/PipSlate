@@ -85,21 +85,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/trades/:id/edit',
-        builder: (context, state) =>
-            _EditTradeLoader(tradeId: state.pathParameters['id']!),
+        builder: (context, state) => _EditTradeLoader(
+          tradeId: state.pathParameters['id']!,
+          initialTrade: state.extra is TradeRecord
+              ? state.extra as TradeRecord
+              : null,
+        ),
       ),
     ],
   );
 });
 
 class _EditTradeLoader extends ConsumerWidget {
-  const _EditTradeLoader({required this.tradeId});
+  const _EditTradeLoader({required this.tradeId, this.initialTrade});
 
   final String tradeId;
+  final TradeRecord? initialTrade;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final trade = ref.watch(tradeByIdProvider(tradeId));
+    final trade = initialTrade ?? ref.watch(tradeByIdProvider(tradeId));
     if (trade == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Edit Trade')),
