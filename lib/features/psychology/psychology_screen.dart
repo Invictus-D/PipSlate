@@ -67,7 +67,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
-          const DashboardFilterBar(),
+          const GlobalAnalyticsFilterBar(),
           const SizedBox(height: 16),
 
           // Summary Row.

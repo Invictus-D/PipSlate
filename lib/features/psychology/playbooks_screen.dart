@@ -567,7 +567,7 @@ class _StrategyComparisonTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
       children: [
-        const DashboardFilterBar(),
+        const GlobalAnalyticsFilterBar(),
         const SizedBox(height: 16),
         if (rows.isEmpty)
           AppCard(
