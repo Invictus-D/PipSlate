@@ -13,11 +13,13 @@ import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../psychology/application/psychology_controller.dart';
 import '../psychology/domain/psychology_models.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
 import '../risk/widgets/risk_alert_banner.dart';
+import '../settings/theme_controller.dart';
 import 'application/tags_controller.dart';
 import 'application/trades_controller.dart';
 import 'domain/trade_models.dart';
@@ -1055,26 +1057,38 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     }
     final riskStatus = ref.watch(riskStatusForAccountProvider(_accountId));
     final preview = _buildPreviewRecord();
+    final blur = ref.watch(dockBlurProvider);
 
     final page = Scaffold(
+      extendBody: true,
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Trade' : 'Log Trade'),
         actions: [
           if (!_useScalingLegs)
-            IconButton(
-              tooltip: 'Price keypad',
-              icon: const Icon(Icons.dialpad_rounded),
-              onPressed: _isSaving ? null : () => _openPad(_entryPriceCtrl),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.surfaceElevated,
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  tooltip: 'Price keypad',
+                  icon: Icon(Icons.dialpad_rounded, color: c.textPrimary),
+                  onPressed: _isSaving ? null : () => _openPad(_entryPriceCtrl),
+                ),
+              ),
             ),
-          const SizedBox(width: 4),
         ],
       ),
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: FilledButton.icon(
-          icon: Icon(_isEditing ? Icons.check_rounded : Icons.add_rounded),
-          label: Text(_isEditing ? 'Update trade' : 'Save trade'),
+        child: GlassActionPill(
+          label: _isEditing ? 'Update trade' : 'Save trade',
+          icon: _isEditing ? Icons.check_rounded : Icons.add_rounded,
+          busy: _isSaving,
+          useBlur: blur,
           onPressed: _isSaving || (accounts.isEmpty && !_isEditing)
               ? null
               : _save,
@@ -1084,7 +1098,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
         key: _formKey,
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1110,14 +1124,15 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 )
               else
-                SegmentedButton<TradeMarket>(
-                  showSelectedIcon: false,
+                CompactCapsuleSwitcher<TradeMarket>(
+                  height: 38,
+                  useBlur: blur,
                   segments: [
                     for (final market in TradeMarket.supported)
-                      ButtonSegment(value: market, label: Text(market.label)),
+                      CapsuleSegment(value: market, label: market.label),
                   ],
-                  selected: {_market},
-                  onSelectionChanged: (v) => _selectMarket(v.first, accounts),
+                  selected: _market,
+                  onChanged: (v) => _selectMarket(v, accounts),
                 ),
               const SizedBox(height: 12),
               TextFormField(
@@ -1166,51 +1181,40 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 ),
               ],
               const SizedBox(height: 10),
-              SegmentedButton<TradeDirection>(
-                showSelectedIcon: false,
-                style: ButtonStyle(
-                  foregroundColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? c.pnlColor(_direction == TradeDirection.long ? 1 : -1)
-                        : c.textSecondary,
-                  ),
-                  backgroundColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? c.pnlSoftColor(
-                            _direction == TradeDirection.long ? 1 : -1,
-                          )
-                        : c.surface,
-                  ),
-                ),
-                segments: const [
-                  ButtonSegment(
-                    icon: Icon(Icons.north_east_rounded, size: 16),
+              CompactCapsuleSwitcher<TradeDirection>(
+                height: 40,
+                useBlur: blur,
+                segments: [
+                  CapsuleSegment(
+                    icon: Icons.north_east_rounded,
                     value: TradeDirection.long,
-                    label: Text('Buy / Long'),
+                    label: 'Buy / Long',
+                    activeColor: c.profit,
+                    activeBackgroundColor: c.profitSoft,
                   ),
-                  ButtonSegment(
-                    icon: Icon(Icons.south_east_rounded, size: 16),
+                  CapsuleSegment(
+                    icon: Icons.south_east_rounded,
                     value: TradeDirection.short,
-                    label: Text('Sell / Short'),
+                    label: 'Sell / Short',
+                    activeColor: c.loss,
+                    activeBackgroundColor: c.lossSoft,
                   ),
                 ],
-                selected: {_direction},
-                onSelectionChanged: (v) => setState(() => _direction = v.first),
+                selected: _direction,
+                onChanged: (v) => setState(() => _direction = v),
               ),
-              const SizedBox(height: 6),
-              SegmentedButton<TradeStatus>(
-                showSelectedIcon: false,
+              const SizedBox(height: 8),
+              CompactCapsuleSwitcher<TradeStatus>(
+                height: 38,
+                useBlur: blur,
                 segments: const [
-                  ButtonSegment(value: TradeStatus.open, label: Text('Open')),
-                  ButtonSegment(
-                    value: TradeStatus.closed,
-                    label: Text('Closed'),
-                  ),
+                  CapsuleSegment(value: TradeStatus.open, label: 'Open'),
+                  CapsuleSegment(value: TradeStatus.closed, label: 'Closed'),
                 ],
-                selected: {_status},
-                onSelectionChanged: _useScalingLegs
+                selected: _status,
+                onChanged: _useScalingLegs
                     ? null
-                    : (v) => setState(() => _status = v.first),
+                    : (v) => setState(() => _status = v),
               ),
               const SizedBox(height: 12),
               if (!_useScalingLegs) ...[
@@ -1230,30 +1234,34 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       child: _number(
                         _qtyCtrl,
                         _lots
-                            ? 'Lots'
+                            ? 'Lot size'
                             : _market == TradeMarket.crypto
                             ? 'Coin quantity'
-                            : 'Units',
+                            : 'Quantity',
                       ),
                     ),
                     if (_market == TradeMarket.forex ||
                         _market == TradeMarket.cfd) ...[
                       const SizedBox(width: 10),
-                      SegmentedButton<bool>(
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(value: false, label: Text('Units')),
-                          ButtonSegment(value: true, label: Text('Lots')),
-                        ],
-                        selected: {_lots},
-                        onSelectionChanged: (v) => setState(() {
-                          final size = _parse(_lotSizeCtrl);
-                          final units = _units;
-                          _lots = v.first;
-                          _qtyCtrl.text = size <= 0
-                              ? ''
-                              : _numText(_lots ? units / size : units);
-                        }),
+                      SizedBox(
+                        width: 124,
+                        child: CompactCapsuleSwitcher<bool>(
+                          height: 46,
+                          useBlur: blur,
+                          segments: const [
+                            CapsuleSegment(value: false, label: 'Units'),
+                            CapsuleSegment(value: true, label: 'Lots'),
+                          ],
+                          selected: _lots,
+                          onChanged: (v) => setState(() {
+                            final size = _parse(_lotSizeCtrl);
+                            final units = _units;
+                            _lots = v;
+                            _qtyCtrl.text = size <= 0
+                                ? ''
+                                : _numText(_lots ? units / size : units);
+                          }),
+                        ),
                       ),
                     ],
                   ],
@@ -1410,212 +1418,254 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       )
                     : const SizedBox.shrink(),
               ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Trade details'),
-                subtitle: const Text('Time, SL / TP, fees & partial exits'),
-                trailing: Icon(
-                  _details ? Icons.expand_less : Icons.expand_more,
-                ),
-                leading: const Icon(Icons.tune_rounded),
-                onTap: () => setState(() => _details = !_details),
-              ),
-              if (_details) ...[
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Multiple fills (units)'),
-                  value: _useScalingLegs,
-                  onChanged: _toggleScalingMode,
-                ),
-                Row(
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: Column(
                   children: [
-                    Expanded(
-                      child: _DateButton(
-                        label: 'Entry Time',
-                        value: AppFormatters.dateTime(_entryAt),
-                        onTap: () => _pickDateTime(isEntry: true),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 2,
                       ),
+                      leading: Icon(Icons.tune_rounded, color: c.textSecondary),
+                      title: const Text(
+                        'Trade details',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        'Time, SL / TP, fees & partial exits',
+                        style: TextStyle(fontSize: 12.5, color: c.textMuted),
+                      ),
+                      trailing: Icon(
+                        _details ? Icons.expand_less : Icons.expand_more,
+                        color: c.textMuted,
+                      ),
+                      onTap: () => setState(() => _details = !_details),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _DateButton(
-                        label: 'Exit Time',
-                        value: _exitAt == null
-                            ? 'Not exited'
-                            : AppFormatters.dateTime(_exitAt!),
-                        onTap: () => _pickDateTime(isEntry: false),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-                // Stop Loss & Target Tracking.
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Stop Loss & Target',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                          _live(
-                            (t) => Text(
-                              t.plannedRr == null
-                                  ? ''
-                                  : '1 : ${t.plannedRr!.toStringAsFixed(2)}',
-                              style: TextStyle(
-                                color: c.accent,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _slCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                labelText: 'Stop loss',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _tpCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                labelText: 'Target',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      _live(
-                        (t) => t.plannedRisk == null
-                            ? const SizedBox.shrink()
-                            : Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(
-                                  'Risk ${AppFormatters.amount(t.plannedRisk!)}   •   Reward ${t.plannedReward == null ? "—" : AppFormatters.amount(t.plannedReward!)}',
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Charges Breakdown (collapsible).
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () =>
-                            setState(() => _showCharges = !_showCharges),
-                        child: Row(
+                    if (!_details)
+                      const Divider(height: 1, indent: 56, endIndent: 16),
+                    if (_details)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: Text(
-                                'Fees',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
+                            const Divider(height: 1),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Multiple fills (units)'),
+                              value: _useScalingLegs,
+                              onChanged: _toggleScalingMode,
+                            ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _DateButton(
+                                    label: 'Entry Time',
+                                    value: AppFormatters.dateTime(_entryAt),
+                                    onTap: () => _pickDateTime(isEntry: true),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _DateButton(
+                                    label: 'Exit Time',
+                                    value: _exitAt == null
+                                        ? 'Not exited'
+                                        : AppFormatters.dateTime(_exitAt!),
+                                    onTap: () => _pickDateTime(isEntry: false),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            // Stop Loss & Target Tracking.
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Stop Loss & Target',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
+                                ),
+                                _live(
+                                  (t) => Text(
+                                    t.plannedRr == null
+                                        ? ''
+                                        : '1 : ${t.plannedRr!.toStringAsFixed(2)}',
+                                    style: TextStyle(
+                                      color: c.accent,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _slCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Stop loss',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _tpCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Target',
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             _live(
-                              (t) => Text(AppFormatters.amount(t.totalCharges)),
+                              (t) => t.plannedRisk == null
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        'Risk ${AppFormatters.amount(t.plannedRisk!)}   •   Reward ${t.plannedReward == null ? "—" : AppFormatters.amount(t.plannedReward!)}',
+                                      ),
+                                    ),
                             ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              _showCharges
-                                  ? Icons.expand_less_rounded
-                                  : Icons.expand_more_rounded,
-                              color: c.textMuted,
+                            const SizedBox(height: 14),
+                            // Charges Breakdown (collapsible).
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () =>
+                                  setState(() => _showCharges = !_showCharges),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Fees',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleMedium,
+                                      ),
+                                    ),
+                                    _live(
+                                      (t) => Text(
+                                        AppFormatters.amount(t.totalCharges),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      _showCharges
+                                          ? Icons.expand_less_rounded
+                                          : Icons.expand_more_rounded,
+                                      color: c.textMuted,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
+                            if (_showCharges) ...[
+                              const SizedBox(height: 10),
+                              TextFormField(
+                                controller: _brokerageCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Commission / trading fees',
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextFormField(
+                                controller: _otherChargesCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Other costs / funding paid',
+                                ),
+                              ),
+                              if (_sttCtrl.text.isNotEmpty ||
+                                  _gstCtrl.text.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                TextFormField(
+                                  controller: _sttCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'STT',
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                TextFormField(
+                                  controller: _gstCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'GST',
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              TextFormField(
+                                controller: _slippageCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Slippage',
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      if (_showCharges) ...[
-                        const SizedBox(height: 12),
-
-                        TextFormField(
-                          controller: _brokerageCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Commission / trading fees',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextFormField(
-                          controller: _otherChargesCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Other costs / funding paid',
-                          ),
-                        ),
-                        if (_sttCtrl.text.isNotEmpty ||
-                            _gstCtrl.text.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          TextFormField(
-                            controller: _sttCtrl,
-                            decoration: const InputDecoration(labelText: 'STT'),
-                          ),
-                          const SizedBox(height: 10),
-                          TextFormField(
-                            controller: _gstCtrl,
-                            decoration: const InputDecoration(labelText: 'GST'),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        TextFormField(
-                          controller: _slippageCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Slippage',
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                    if (_details) const Divider(height: 1),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 2,
+                      ),
+                      leading: Icon(
+                        Icons.menu_book_outlined,
+                        color: c.textSecondary,
+                      ),
+                      title: const Text(
+                        'Journal',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        'Notes, screenshots, tags & psychology',
+                        style: TextStyle(fontSize: 12.5, color: c.textMuted),
+                      ),
+                      trailing: Icon(
+                        _journal ? Icons.expand_less : Icons.expand_more,
+                        color: c.textMuted,
+                      ),
+                      onTap: () => setState(() {
+                        _journalOpened = true;
+                        _journal = !_journal;
+                      }),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-              ],
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.book_outlined),
-                title: const Text('Journal'),
-                subtitle: const Text('Notes, screenshots, tags & psychology'),
-                trailing: Icon(
-                  _journal ? Icons.expand_less : Icons.expand_more,
-                ),
-                onTap: () => setState(() {
-                  _journalOpened = true;
-                  _journal = !_journal;
-                }),
               ),
               if (_journal) ...[
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _setupCtrl,
                   decoration: const InputDecoration(

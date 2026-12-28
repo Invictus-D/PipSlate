@@ -19,7 +19,7 @@ class AppTheme {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: c.accent,
-      onPrimary: brightness == Brightness.dark ? Colors.black : Colors.white,
+      onPrimary: Colors.white,
       secondary: c.profit,
       onSecondary: brightness == Brightness.dark ? Colors.black : Colors.white,
       error: c.loss,
@@ -56,9 +56,7 @@ class AppTheme {
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: c.accent,
-        foregroundColor: brightness == Brightness.dark
-            ? Colors.black
-            : Colors.white,
+        foregroundColor: Colors.white,
         shape: const StadiumBorder(),
         elevation: 0,
       ),
@@ -132,6 +130,16 @@ class AppTheme {
           color: c.accent,
         ),
       ),
+      sliderTheme: SliderThemeData(
+        trackHeight: 4,
+        tickMarkShape: SliderTickMarkShape.noTickMark,
+        activeTrackColor: c.accent,
+        inactiveTrackColor: c.surfaceElevated,
+        thumbColor: c.accent,
+        overlayColor: c.accentSoft,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.surfaceElevated,
@@ -152,16 +160,15 @@ class AppTheme {
           minimumSize: const Size(48, 48),
           shape: const StadiumBorder(),
           backgroundColor: c.accent,
-          foregroundColor: brightness == Brightness.dark
-              ? Colors.black
-              : Colors.white,
+          foregroundColor: Colors.white,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 9),
+            EdgeInsets.symmetric(horizontal: 10),
           ),
           shape: const WidgetStatePropertyAll(StadiumBorder()),
           side: const WidgetStatePropertyAll(BorderSide.none),
@@ -172,31 +179,50 @@ class AppTheme {
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? c.accentSoft
-                : c.surface,
+                ? (brightness == Brightness.dark
+                      ? const Color(0xFF28333F)
+                      : c.accentSoft)
+                : c.surfaceElevated,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         helperMaxLines: 3,
         errorMaxLines: 3,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
+        contentPadding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
         filled: true,
         fillColor: c.surfaceElevated,
+        labelStyle: TextStyle(color: c.textMuted, fontSize: 14),
+        hintStyle: TextStyle(color: c.textMuted),
+        floatingLabelStyle: TextStyle(
+          color: c.accent,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
+          gapPadding: 6,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
+          gapPadding: 6,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: c.accent, width: 1.5),
+          borderSide: BorderSide.none,
+          gapPadding: 6,
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.loss.withValues(alpha: 0.7), width: 1),
+          gapPadding: 6,
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.loss, width: 1.2),
+          gapPadding: 6,
         ),
       ),
     );

@@ -97,9 +97,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         )
         .toList();
     String money(double amount, {bool sign = true}) {
-      final unit = currency == 'USD' ? r'$' : '$currency ';
-      final prefix = amount < 0 ? '−' : (sign && amount > 0 ? '+' : '');
-      return '$prefix$unit${amount.abs().toStringAsFixed(2)}';
+      final isZero = amount.abs() < 0.005;
+      final unit = currency == 'USD'
+          ? r'$'
+          : currency == 'INR'
+          ? '₹'
+          : (currency.isEmpty ? '' : '$currency ');
+      final prefix = isZero
+          ? ''
+          : (amount < 0 ? '−' : (sign && amount > 0 ? '+' : ''));
+      return '$prefix$unit${isZero ? '0.00' : amount.abs().toStringAsFixed(2)}';
     }
 
     final status = ref.watch(allTradesStreamProvider);
@@ -115,253 +122,339 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             child: SafeArea(
               bottom: false,
               child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 14, 16, dockInset(context)),
-              sliver: SliverList.list(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.surfaceElevated,
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          tooltip: 'Cloud account',
-                          onPressed: () => context.push('/cloud'),
-                          icon: Icon(
-                            Icons.person_rounded,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 10),
-                          child: Center(child: GlobalAccountPill()),
-                        ),
-                      ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.surfaceElevated,
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          tooltip: 'Tools & settings',
-                          onPressed: () => context.push('/more'),
-                          icon: Icon(Icons.tune_rounded, color: c.textPrimary),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  if (status.hasError)
-                    const Text('Could not load trade history')
-                  else if (!ready)
-                    const Center(child: Text('Account balance unavailable'))
-                  else ...[
-                    Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          money(balance, sign: false),
-                          style: tabularStyle(
-                            TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 44,
-                              letterSpacing: -1.4,
-                              color: c.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      14,
+                      16,
+                      dockInset(context) + 16,
                     ),
-                    Center(
-                      child: Text(
-                        '${money(pnl)} today',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 21,
-                          color: c.pnlColor(pnl),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 185,
-                    child: report.equityCurve.length > 1
-                        ? _EquityChart(points: report.chartPoints, colors: c)
-                        : Center(
-                            child: Text(
-                              'Close a trade to start your chart',
-                              style: TextStyle(color: c.textMuted),
-                            ),
-                          ),
-                  ),
-                  const GlobalAnalyticsFilterBar(),
-                  const SizedBox(height: 12),
-                  // Phase 6 Daily Loss Limit / Max Trades alert banner.
-                  Consumer(
-                    builder: (context, ref, _) {
-                      final status = ref.watch(activeAccountRiskStatusProvider);
-                      if (status == null || status.level.name == 'safe') {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: RiskAlertBanner(
-                          status: status,
-                          onTap: () => context.push('/accounts'),
-                        ),
-                      );
-                    },
-                  ),
-
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    sliver: SliverList.list(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Activity',
-                              style: Theme.of(context).textTheme.titleLarge,
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: c.surfaceElevated,
+                                shape: BoxShape.circle,
+                              ),
+                              child: IconButton(
+                                tooltip: 'Cloud account',
+                                onPressed: () => context.push('/cloud'),
+                                icon: Icon(
+                                  Icons.person_rounded,
+                                  color: c.textPrimary,
+                                ),
+                              ),
                             ),
-                            Text(
-                              limit == null
-                                  ? '$count trades today'
-                                  : '$count of $limit trades',
-                              style: TextStyle(color: c.textMuted),
+                            const Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Center(child: GlobalAccountPill()),
+                              ),
+                            ),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: c.surfaceElevated,
+                                shape: BoxShape.circle,
+                              ),
+                              child: IconButton(
+                                tooltip: 'Tools & settings',
+                                onPressed: () => context.push('/more'),
+                                icon: Icon(
+                                  Icons.tune_rounded,
+                                  color: c.textPrimary,
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                  if (todayRows.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: Text('No trades today'),
-                    ),
-                  for (final t in todayRows.take(4))
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: SizedBox(
-                        width: 68,
-                        child: Text(
-                          TimeOfDay.fromDateTime(
-                            (t.exitAt ?? t.entryAt).toLocal(),
-                          ).format(context),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tabularStyle(
-                            TextStyle(fontSize: 12, color: c.textMuted),
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        t.symbol,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        t.direction == TradeDirection.long ? 'Buy' : 'Sell',
-                        style: TextStyle(
-                          color: t.direction == TradeDirection.long
-                              ? c.profit
-                              : c.loss,
-                        ),
-                      ),
-                      trailing: Text(
-                        t.status == TradeStatus.open ? 'Open' : money(t.netPnl),
-                        style: tabularStyle(
-                          TextStyle(
-                            color: t.status == TradeStatus.open
-                                ? c.accent
-                                : c.pnlColor(t.netPnl),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      onTap: () => context.push('/trades/${t.id}'),
-                    ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => context.go('/trades'),
-                      child: const Text('View all trades'),
-                    ),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'Yesterday',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    subtitle: Text(
-                      '${previous.length} realized trades',
-                      style: TextStyle(color: c.textMuted),
-                    ),
-                    onTap: () => context.push(
-                      '/calendar/day/${CalendarEngine.dateKey(yesterday)}',
-                    ),
-                    trailing: Icon(Icons.chevron_right, color: c.textMuted),
-                  ),
-                  for (final label in ['Net P&L', 'Wins', 'Losses'])
-                    Builder(
-                      builder: (context) {
-                        final group = previous.where(
-                          (t) => label == 'Wins'
-                              ? t.netPnl > 0
-                              : label == 'Losses'
-                              ? t.netPnl < 0
-                              : true,
-                        );
-                        final total = group.fold<double>(
-                          0,
-                          (v, t) => v + t.netPnl,
-                        );
-                        final icon = label == 'Wins'
-                            ? Icons.trending_up_rounded
-                            : label == 'Losses'
-                            ? Icons.trending_down_rounded
-                            : Icons.show_chart_rounded;
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: CircleAvatar(
-                            backgroundColor: c.pnlSoftColor(total),
-                            child: Icon(icon, color: c.pnlColor(total)),
-                          ),
-                          title: Text(label),
-                          trailing: Text(
-                            money(total),
-                            style: tabularStyle(
-                              TextStyle(
-                                color: c.pnlColor(total),
-                                fontWeight: FontWeight.w700,
+                        const SizedBox(height: 18),
+                        if (status.hasError)
+                          const Text('Could not load trade history')
+                        else if (!ready)
+                          const Center(
+                            child: Text('Account balance unavailable'),
+                          )
+                        else ...[
+                          Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                money(balance, sign: false),
+                                style: tabularStyle(
+                                  TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 42,
+                                    letterSpacing: -1.4,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                  const Divider(),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Filtered performance',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Net ${money(report.netPnl)} · Gross ${money(report.grossPnl)} · Fees ${money(report.totalCharges, sign: false)} · ${report.tradeCount} closed',
-                    style: tabularStyle(
-                      TextStyle(fontSize: 12.5, color: c.textMuted),
-                    ),
-                  ),
+                          Center(
+                            child: Text(
+                              '${money(pnl)} today',
+                              style: tabularStyle(
+                                TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 18,
+                                  color: c.pnlColor(pnl),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        if (report.equityCurve.length > 1)
+                          SizedBox(
+                            height: 180,
+                            child: _EquityChart(
+                              points: report.chartPoints,
+                              colors: c,
+                            ),
+                          )
+                        else
+                          AppCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 22,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.show_chart_rounded,
+                                  size: 18,
+                                  color: c.textMuted,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Close a trade to start your chart',
+                                    style: TextStyle(
+                                      color: c.textMuted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 14),
+                        const GlobalAnalyticsFilterBar(),
+                        const SizedBox(height: 16),
+                        // Phase 6 Daily Loss Limit / Max Trades alert banner.
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final status = ref.watch(
+                              activeAccountRiskStatusProvider,
+                            );
+                            if (status == null || status.level.name == 'safe') {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: RiskAlertBanner(
+                                status: status,
+                                onTap: () => context.push('/accounts'),
+                              ),
+                            );
+                          },
+                        ),
+
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Activity',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
+                                  ),
+                                  Text(
+                                    limit == null
+                                        ? '$count trades today'
+                                        : '$count of $limit trades',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: c.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                              ),
+                              onPressed: () => context.go('/trades'),
+                              child: const Text('View all trades'),
+                            ),
+                          ],
+                        ),
+                        if (todayRows.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
+                            child: Text(
+                              'No trades today',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ),
+                        for (final t in todayRows.take(4))
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: SizedBox(
+                              width: 68,
+                              child: Text(
+                                TimeOfDay.fromDateTime(
+                                  (t.exitAt ?? t.entryAt).toLocal(),
+                                ).format(context),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tabularStyle(
+                                  TextStyle(fontSize: 12, color: c.textMuted),
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              t.symbol,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              t.direction == TradeDirection.long
+                                  ? 'Buy'
+                                  : 'Sell',
+                              style: TextStyle(
+                                color: t.direction == TradeDirection.long
+                                    ? c.profit
+                                    : c.loss,
+                              ),
+                            ),
+                            trailing: Text(
+                              t.status == TradeStatus.open
+                                  ? 'Open'
+                                  : money(t.netPnl),
+                              style: tabularStyle(
+                                TextStyle(
+                                  fontSize: 14.5,
+                                  color: t.status == TradeStatus.open
+                                      ? c.accent
+                                      : c.pnlColor(t.netPnl),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            onTap: () => context.push('/trades/${t.id}'),
+                          ),
+                        const Divider(height: 24),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(
+                            'Yesterday',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          subtitle: Text(
+                            '${previous.length} realized trades',
+                            style: TextStyle(fontSize: 12.5, color: c.textMuted),
+                          ),
+                          onTap: () => context.push(
+                            '/calendar/day/${CalendarEngine.dateKey(yesterday)}',
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: c.textMuted,
+                          ),
+                        ),
+                        for (final label in ['Net P&L', 'Wins', 'Losses'])
+                          Builder(
+                            builder: (context) {
+                              final group = previous.where(
+                                (t) => label == 'Wins'
+                                    ? t.netPnl > 0
+                                    : label == 'Losses'
+                                    ? t.netPnl < 0
+                                    : true,
+                              );
+                              final total = group.fold<double>(
+                                0,
+                                (v, t) => v + t.netPnl,
+                              );
+                              final icon = label == 'Wins'
+                                  ? Icons.trending_up_rounded
+                                  : label == 'Losses'
+                                  ? Icons.trending_down_rounded
+                                  : Icons.show_chart_rounded;
+                              final badgeBg = label == 'Wins'
+                                  ? c.profitSoft
+                                  : label == 'Losses'
+                                  ? c.lossSoft
+                                  : c.pnlSoftColor(total);
+                              final badgeFg = label == 'Wins'
+                                  ? c.profit
+                                  : label == 'Losses'
+                                  ? c.loss
+                                  : c.pnlColor(total);
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                leading: CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: badgeBg,
+                                  child: Icon(icon, size: 18, color: badgeFg),
+                                ),
+                                title: Text(
+                                  label,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                trailing: Text(
+                                  money(total),
+                                  style: tabularStyle(
+                                    TextStyle(
+                                      fontSize: 15,
+                                      color: c.pnlColor(total),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        const Divider(height: 24),
+                        Text(
+                          'Filtered performance',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          report.tradeCount == 0
+                              ? '0 closed trades in selected period'
+                              : 'Net ${money(report.netPnl)} · Gross ${money(report.grossPnl)} · Fees ${money(report.totalCharges, sign: false)} · ${report.tradeCount} closed',
+                          style: tabularStyle(
+                            TextStyle(fontSize: 12.5, color: c.textMuted),
+                          ),
+                        ),
                   if (report.avgRMultiple != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -409,10 +502,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       Expanded(
                         child: _KpiTile(
                           label: 'Expectancy',
-                          value: AppFormatters.amount(
-                            report.expectancy,
-                            showSign: true,
-                          ),
+                          value: money(report.expectancy),
                           subtext: report.avgRMultiple == null
                               ? 'Per trade'
                               : '${AppFormatters.rMultiple(report.avgRMultiple!)} per trade',
@@ -423,10 +513,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       Expanded(
                         child: _KpiTile(
                           label: 'Max Drawdown',
-                          value: AppFormatters.amount(
-                            -report.maxDrawdown,
-                            showSign: true,
-                          ),
+                          value: money(-report.maxDrawdown),
                           subtext: report.maxDrawdownPct > 0
                               ? '${report.maxDrawdownPct.toStringAsFixed(2)}% peak-to-trough'
                               : 'Peak to trough',
@@ -539,7 +626,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         showBorder: false,
                         backgroundColor: isDark
                             ? (blur
-                                  ? const Color(0xD928333F)
+                                  ? const Color(0xCC28333F)
                                   : const Color(0xFF28333F))
                             : c.accentSoft,
                         padding: EdgeInsets.zero,

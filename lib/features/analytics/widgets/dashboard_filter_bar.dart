@@ -5,7 +5,9 @@ import '../../../core/database/trade_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/color_utils.dart';
 import '../../../core/widgets/blur_pill.dart';
+import '../../../core/widgets/compact_capsule_switcher.dart';
 import '../../risk/application/risk_controller.dart';
+import '../../settings/theme_controller.dart';
 import '../../trades/application/tags_controller.dart';
 import '../../trades/application/trades_controller.dart';
 import '../../trades/domain/trade_models.dart';
@@ -33,142 +35,135 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final blur = ref.watch(dockBlurProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final filter = ref.watch(dashboardFilterProvider);
     final notifier = ref.read(dashboardFilterProvider.notifier);
+    final activeChipBg = isDark
+        ? const Color(0xFF28333F).withValues(alpha: 0.88)
+        : c.accentSoft;
 
-    const quick = [
-      DashboardTimeframe.day,
-      DashboardTimeframe.d7,
-      DashboardTimeframe.d30,
-      DashboardTimeframe.year,
-    ];
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
-        BlurPill(
-          padding: const EdgeInsets.all(3),
-          child: Row(
-            children: [
-              for (final (index, tf) in quick.indexed)
-                Expanded(
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 38),
-                      padding: EdgeInsets.zero,
-                      shape: const StadiumBorder(),
+        CompactCapsuleSwitcher<DashboardTimeframe>(
+          maxWidth: 300,
+          height: 38,
+          useBlur: blur,
+          elevated: true,
+          fontSize: 12.5,
+          segments: const [
+            CapsuleSegment(value: DashboardTimeframe.day, label: '1D'),
+            CapsuleSegment(value: DashboardTimeframe.d7, label: '1W'),
+            CapsuleSegment(value: DashboardTimeframe.d30, label: '1M'),
+            CapsuleSegment(value: DashboardTimeframe.year, label: '1Y'),
+          ],
+          selected: filter.timeframe,
+          onChanged: notifier.setTimeframe,
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 32,
+          child: Center(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final tf in [
+                    DashboardTimeframe.all,
+                    DashboardTimeframe.mtd,
+                    DashboardTimeframe.ytd,
+                  ]) ...[
+                    BlurPill(
+                      sigma: blur ? 24 : 0,
+                      showBorder: false,
                       backgroundColor: filter.timeframe == tf
-                          ? (isDark
-                                ? const Color(
-                                    0xFF28333F,
-                                  ).withValues(alpha: 0.88)
-                                : c.accentSoft)
+                          ? activeChipBg
                           : null,
-                      foregroundColor: filter.timeframe == tf
-                          ? c.accent
-                          : c.textPrimary,
-                    ),
-                    onPressed: () => notifier.setTimeframe(tf),
-                    child: FittedBox(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
+                      ),
+                      onTap: () => notifier.setTimeframe(tf),
                       child: Text(
-                        const ['1D', '1W', '1M', '1Y'][index],
+                        tf.label,
                         style: TextStyle(
+                          fontSize: 11.5,
                           fontWeight: filter.timeframe == tf
                               ? FontWeight.w700
                               : FontWeight.w500,
+                          color: filter.timeframe == tf
+                              ? c.accent
+                              : c.textSecondary,
                         ),
                       ),
                     ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: 46,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final tf in [
-                DashboardTimeframe.all,
-                DashboardTimeframe.mtd,
-                DashboardTimeframe.ytd,
-              ])
-                Center(
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    const SizedBox(width: 6),
+                  ],
+                  BlurPill(
+                    sigma: blur ? 24 : 0,
+                    showBorder: false,
+                    backgroundColor: filter.extraFilterCount > 0
+                        ? activeChipBg
+                        : null,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 5,
                     ),
-                    onPressed: () => notifier.setTimeframe(tf),
-                    child: Text(
-                      tf.label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: filter.timeframe == tf
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: filter.timeframe == tf
-                            ? c.accent
-                            : c.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(width: 4),
-              Center(
-                child: BlurPill(
-                  showBorder: false,
-                  backgroundColor: filter.extraFilterCount > 0
-                      ? c.accentSoft
-                      : null,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  onTap: () => _openExtraFiltersSheet(context, ref),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.tune_rounded,
-                        size: 14,
-                        color: filter.extraFilterCount > 0
-                            ? c.accent
-                            : c.textPrimary,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        filter.extraFilterCount > 0
-                            ? 'More (${filter.extraFilterCount})'
-                            : 'More',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                    onTap: () => _openExtraFiltersSheet(context, ref),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.tune_rounded,
+                          size: 13,
                           color: filter.extraFilterCount > 0
                               ? c.accent
                               : c.textPrimary,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (filter.hasAnyFilter) ...[
-                const SizedBox(width: 6),
-                Center(
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                        const SizedBox(width: 4),
+                        Text(
+                          filter.extraFilterCount > 0
+                              ? 'More (${filter.extraFilterCount})'
+                              : 'More',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: filter.extraFilterCount > 0
+                                ? c.accent
+                                : c.textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
-                    onPressed: () {
-                      notifier.resetAll();
-                      ref.read(activeAccountIdProvider.notifier).select(null);
-                    },
-                    child: const Text('Reset'),
                   ),
-                ),
-              ],
-            ],
+                  if (filter.hasAnyFilter) ...[
+                    const SizedBox(width: 6),
+                    BlurPill(
+                      sigma: blur ? 24 : 0,
+                      showBorder: false,
+                      backgroundColor: c.lossSoft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
+                      ),
+                      onTap: () {
+                        notifier.resetAll();
+                        ref.read(activeAccountIdProvider.notifier).select(null);
+                      },
+                      child: Text(
+                        'Reset',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: c.loss,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ],
@@ -265,6 +260,7 @@ class GlobalAccountPill extends ConsumerWidget {
               .toList()
         : (ref.watch(bootstrapProvider).value ?? const <AccountItem>[]);
     final activeId = ref.watch(reportingAccountProvider);
+    final blur = ref.watch(dockBlurProvider);
     final activeName = activeId == null
         ? 'All Accounts'
         : accounts
@@ -274,6 +270,8 @@ class GlobalAccountPill extends ConsumerWidget {
               'All Accounts';
 
     return BlurPill(
+      sigma: blur ? 24 : 0,
+      showBorder: false,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       onTap: () => _openAccountSheet(context, ref, accounts, activeId),
       child: Row(

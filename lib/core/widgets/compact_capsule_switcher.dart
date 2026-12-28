@@ -1,0 +1,287 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_colors.dart';
+import 'blur_pill.dart';
+
+/// Descriptor for one option inside [CompactCapsuleSwitcher].
+class CapsuleSegment<T> {
+  const CapsuleSegment({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.activeColor,
+    this.activeBackgroundColor,
+  });
+
+  final T value;
+  final String label;
+  final IconData? icon;
+  final Color? activeColor;
+  final Color? activeBackgroundColor;
+}
+
+/// Borderless slim animated capsule switcher matching the Telegram floating
+/// glass dock. Avoids Material `TextButton` 48dp tap-target bloat so single-line
+/// switchers stay compact (`38dp` outer / `32dp` inner capsule by default).
+class CompactCapsuleSwitcher<T> extends StatelessWidget {
+  const CompactCapsuleSwitcher({
+    super.key,
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+    this.height = 38,
+    this.maxWidth,
+    this.useBlur = false,
+    this.elevated = false,
+    this.backgroundColor,
+    this.activeColor,
+    this.activeBackgroundColor,
+    this.fontSize = 12.5,
+  });
+
+  final List<CapsuleSegment<T>> segments;
+  final T selected;
+  final ValueChanged<T>? onChanged;
+  final double height;
+  final double? maxWidth;
+  final bool useBlur;
+  final bool elevated;
+  final Color? backgroundColor;
+  final Color? activeColor;
+  final Color? activeBackgroundColor;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedIndex = segments
+        .indexWhere((s) => s.value == selected)
+        .clamp(0, segments.isEmpty ? 0 : segments.length - 1);
+    final hasSelection = segments.any((s) => s.value == selected);
+    final activeSeg = hasSelection ? segments[selectedIndex] : null;
+    final alignX = segments.length > 1
+        ? -1.0 + (2.0 * selectedIndex / (segments.length - 1))
+        : 0.0;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final innerHeight = (height - 6).clamp(24.0, 64.0);
+    final capsuleColor =
+        activeSeg?.activeBackgroundColor ??
+        activeBackgroundColor ??
+        (isDark
+            ? const Color(0xFF28333F).withValues(alpha: 0.88)
+            : c.accentSoft);
+    final pillContent = BlurPill(
+      sigma: useBlur ? 24 : 0,
+      elevated: elevated,
+      showBorder: false,
+      backgroundColor: backgroundColor,
+      padding: const EdgeInsets.all(3),
+      child: SizedBox(
+        height: innerHeight,
+        child: Stack(
+          children: [
+            if (hasSelection && segments.isNotEmpty)
+              AnimatedAlign(
+                alignment: Alignment(alignX, 0),
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: FractionallySizedBox(
+                  widthFactor: 1 / segments.length,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: capsuleColor,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final seg in segments)
+                  Expanded(
+                    child: _CapsuleSegmentTile<T>(
+                      segment: seg,
+                      isSelected: seg.value == selected,
+                      activeColor: activeColor ?? c.accent,
+                      fontSize: fontSize,
+                      enabled: onChanged != null,
+                      onTap: onChanged == null
+                          ? null
+                          : () => onChanged!(seg.value),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (maxWidth == null) return pillContent;
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth!),
+        child: pillContent,
+      ),
+    );
+  }
+}
+
+class _CapsuleSegmentTile<T> extends StatelessWidget {
+  const _CapsuleSegmentTile({
+    required this.segment,
+    required this.isSelected,
+    required this.activeColor,
+    required this.fontSize,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final CapsuleSegment<T> segment;
+  final bool isSelected;
+  final Color activeColor;
+  final double fontSize;
+  final bool enabled;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fg = isSelected
+        ? (segment.activeColor ?? activeColor)
+        : (enabled ? c.textSecondary : c.textMuted);
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      enabled: enabled,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (segment.icon != null) ...[
+                      Icon(segment.icon, size: 15, color: fg),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      segment.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: fontSize,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: fg,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Non-solid borderless Telegram frosted-glass primary action pill (used for
+/// sticky Save buttons on Log Trade, Daily Review, and Weekly Review).
+class GlassActionPill extends StatelessWidget {
+  const GlassActionPill({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.busy = false,
+    this.useBlur = false,
+    this.foregroundColor,
+    this.backgroundColor,
+    this.height = 48,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool busy;
+  final bool useBlur;
+  final Color? foregroundColor;
+  final Color? backgroundColor;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null && !busy;
+    final fg = foregroundColor ?? c.accent;
+    final bg =
+        backgroundColor ??
+        (isDark
+            ? const Color(0xFF28333F).withValues(alpha: useBlur ? 0.84 : 0.96)
+            : c.accentSoft);
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Opacity(
+        opacity: enabled ? 1.0 : 0.5,
+        child: BlurPill(
+          sigma: useBlur ? 24 : 0,
+          elevated: true,
+          showBorder: false,
+          backgroundColor: bg,
+          padding: EdgeInsets.zero,
+          onTap: enabled ? onPressed : null,
+          child: SizedBox(
+            height: height,
+            width: double.infinity,
+            child: Center(
+              child: busy
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: fg,
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (icon != null) ...[
+                          Icon(icon, size: 19, color: fg),
+                          const SizedBox(width: 7),
+                        ],
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.1,
+                            color: fg,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

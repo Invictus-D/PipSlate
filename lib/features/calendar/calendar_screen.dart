@@ -9,6 +9,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
+import '../settings/theme_controller.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
 
@@ -40,6 +41,7 @@ class CalendarScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final blur = ref.watch(dockBlurProvider);
     final activeMonth = ref.watch(calendarMonthProvider);
     final monthNotifier = ref.read(calendarMonthProvider.notifier);
     final summary = ref.watch(monthCalendarSummaryProvider);
@@ -69,57 +71,83 @@ class CalendarScreen extends ConsumerWidget {
             children: [
               Flexible(
                 child: BlurPill(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 2,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Previous month',
-                        onPressed: monthNotifier.prevMonth,
-                        icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                      ),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            '${_months[activeMonth.month - 1]} ${activeMonth.year}',
-                            style: tabularStyle(
-                              TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: c.textPrimary,
+                  sigma: blur ? 24 : 0,
+                  showBorder: false,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: SizedBox(
+                    height: 36,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Previous month',
+                          onPressed: monthNotifier.prevMonth,
+                          icon: const Icon(
+                            Icons.chevron_left_rounded,
+                            size: 20,
+                          ),
+                        ),
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${_months[activeMonth.month - 1]} ${activeMonth.year}',
+                                style: tabularStyle(
+                                  TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Next month',
-                        onPressed: monthNotifier.nextMonth,
-                        icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                      ),
-                    ],
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Next month',
+                          onPressed: monthNotifier.nextMonth,
+                          icon: const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  backgroundColor: c.surfaceElevated,
-                  foregroundColor: c.textPrimary,
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: monthNotifier.jumpToToday,
-                child: const Text(
-                  'Today',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              const Spacer(),
+              BlurPill(
+                sigma: blur ? 24 : 0,
+                showBorder: false,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                onTap: monthNotifier.jumpToToday,
+                child: SizedBox(
+                  height: 36,
+                  child: Center(
+                    child: Text(
+                      'Today',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -251,14 +279,8 @@ class CalendarScreen extends ConsumerWidget {
                   spacing: 10,
                   runSpacing: 4,
                   children: [
-                    _LegendDot(
-                      color: c.loss.withValues(alpha: 0.5),
-                      label: 'Loss',
-                    ),
-                    _LegendDot(
-                      color: c.profit.withValues(alpha: 0.5),
-                      label: 'Profit',
-                    ),
+                    _LegendDot(color: c.loss, label: 'Loss'),
+                    _LegendDot(color: c.profit, label: 'Profit'),
                     _LegendDot(color: c.accent, label: 'Review'),
                   ],
                 ),
@@ -423,13 +445,16 @@ class _WeekSummaryCell extends StatelessWidget {
                 '${week.weeklyTradeCount}T',
                 style: tabularStyle(TextStyle(fontSize: 8, color: c.textMuted)),
               ),
-            ] else
-              Icon(
-                week.hasWeeklyReview
-                    ? Icons.edit_note_rounded
-                    : Icons.note_add_outlined,
-                size: 14,
-                color: week.hasWeeklyReview ? c.accent : c.textMuted,
+            ] else if (week.hasWeeklyReview)
+              Icon(Icons.edit_note_rounded, size: 14, color: c.accent)
+            else
+              Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: c.textMuted.withValues(alpha: 0.4),
+                  shape: BoxShape.circle,
+                ),
               ),
           ],
         ),

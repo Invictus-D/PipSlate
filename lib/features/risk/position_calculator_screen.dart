@@ -421,14 +421,6 @@ class _PositionCalculatorScreenState
           const SizedBox(height: 18),
 
           FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: c.accent,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
             onPressed: (result.isValid && result.quantity > 0)
                 ? () {
                     final prefill = TradePrefillArgs(

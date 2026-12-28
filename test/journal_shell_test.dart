@@ -137,7 +137,7 @@ void main() {
           await click(find.text('Show 1 Trade'));
         }
         await click(find.text('Calendar'));
-        expect(find.byIcon(Icons.book_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.menu_book_rounded), findsOneWidget);
         await click(
           find.descendant(
             of: find.byType(FloatingNavDock),

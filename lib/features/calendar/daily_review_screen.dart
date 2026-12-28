@@ -8,6 +8,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
+import '../settings/theme_controller.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
 
@@ -122,31 +124,31 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
     final wins = trades.where((t) => t.netPnl > 0).length;
     final winRate = trades.isEmpty ? 0.0 : (wins / trades.length) * 100;
 
+    final today = DateUtils.dateOnly(DateTime.now());
+    final isFutureDate = DateUtils.dateOnly(date).isAfter(today);
+    final scoreColor = _disciplineScore >= 70
+        ? c.profit
+        : _disciplineScore >= 45
+        ? c.warning
+        : c.loss;
+    final blur = ref.watch(dockBlurProvider);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daily review'),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    'Save',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: c.accent,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 8),
-        ],
+      extendBody: true,
+      appBar: AppBar(title: const Text('Daily Review')),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        child: GlassActionPill(
+          label: 'Save Daily Review',
+          icon: Icons.check_rounded,
+          busy: _saving,
+          useBlur: blur,
+          onPressed: _saving ? null : _save,
+        ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
         children: [
           // Day auto-summary card.
           AppCard(
@@ -156,14 +158,41 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${AppFormatters.shortDate(date)} · Net P&L',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.7,
-                          color: c.textMuted,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${AppFormatters.shortDate(date)} · Net P&L',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ),
+                          if (isFutureDate) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.accentSoft,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                'Upcoming',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -179,7 +208,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                       Text(
                         '${trades.length} trades  •  Win ${AppFormatters.pct(winRate, decimals: 0)}  •  Fees ${AppFormatters.amount(charges)}',
                         style: tabularStyle(
-                          TextStyle(fontSize: 11, color: c.textMuted),
+                          TextStyle(fontSize: 11.5, color: c.textMuted),
                         ),
                       ),
                     ],
@@ -208,7 +237,6 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                   horizontal: 14,
                   vertical: 10,
                 ),
-                borderRadius: 12,
                 onTap: () => context.push('/trades/${t.id}'),
                 child: Row(
                   children: [
@@ -258,20 +286,22 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Daily Review Journal',
+                  'Reflection',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Market Condition',
+                  'Market condition',
                   style: TextStyle(fontSize: 12, color: c.textMuted),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 6,
+                  runSpacing: 6,
                   children: ReviewOptions.marketConditions.map((cond) {
                     return ChoiceChip(
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
                       label: Text(cond),
                       selected: _marketCondition == cond,
                       onSelected: (_) => setState(
@@ -284,15 +314,17 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Daily Mood',
+                  'Daily mood',
                   style: TextStyle(fontSize: 12, color: c.textMuted),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 6,
+                  runSpacing: 6,
                   children: ReviewOptions.moods.map((mood) {
                     return ChoiceChip(
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
                       label: Text(mood),
                       selected: _mood == mood,
                       onSelected: (_) =>
@@ -305,7 +337,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Discipline / Adherence Score',
+                        'Discipline score',
                         style: TextStyle(fontSize: 12, color: c.textMuted),
                       ),
                     ),
@@ -316,23 +348,25 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                         TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: _disciplineScore >= 70
-                              ? c.profit
-                              : _disciplineScore >= 45
-                              ? c.warning
-                              : c.loss,
+                          color: scoreColor,
                         ),
                       ),
                     ),
                   ],
                 ),
-                Slider(
-                  value: _disciplineScore,
-                  min: 0,
-                  max: 100,
-                  divisions: 20,
-                  activeColor: c.accent,
-                  onChanged: (v) => setState(() => _disciplineScore = v),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: scoreColor,
+                    thumbColor: scoreColor,
+                    overlayColor: scoreColor.withValues(alpha: 0.16),
+                  ),
+                  child: Slider(
+                    value: _disciplineScore,
+                    min: 0,
+                    max: 100,
+                    divisions: 20,
+                    onChanged: (v) => setState(() => _disciplineScore = v),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -373,22 +407,6 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: c.accent,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            onPressed: _saving ? null : _save,
-            child: const Text(
-              'Save Daily Review',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
           ),
         ],

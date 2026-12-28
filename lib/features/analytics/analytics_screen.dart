@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../trades/application/trades_controller.dart';
 import '../trades/domain/trade_models.dart';
 import 'application/analytics_controller.dart';
 import 'domain/analytics_engine.dart';
@@ -58,6 +60,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final report = ref.watch(analyticsReportProvider);
+    final totalTrades = ref.watch(allTradesStreamProvider).value?.length ?? 0;
     final breakdownRows = _rowsForTab(report);
 
     return Scaffold(
@@ -89,15 +92,27 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   Icon(Icons.analytics_outlined, size: 44, color: c.textMuted),
                   const SizedBox(height: 10),
                   Text(
-                    'No closed trades for these filters',
+                    totalTrades == 0
+                        ? 'No trades logged yet'
+                        : 'No closed trades for these filters',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Log closed trades or widen your timeframe/filters to inspect analytics.',
+                    totalTrades == 0
+                        ? 'Log your first closed trade to unlock equity curve, drawdown, and breakdowns.'
+                        : 'Log closed trades or widen your timeframe/filters to inspect analytics.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: c.textMuted, fontSize: 13),
                   ),
+                  if (totalTrades == 0) ...[
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      onPressed: () => context.push('/trades/new'),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Log First Trade'),
+                    ),
+                  ],
                 ],
               ),
             )

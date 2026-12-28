@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/settings/theme_controller.dart';
 import '../theme/app_colors.dart';
 import 'blur_pill.dart';
+import 'compact_capsule_switcher.dart';
 
 /// The content scrolls behind the pill, but its final row must clear the dock.
 double dockInset(BuildContext context) =>
@@ -21,7 +22,7 @@ class FloatingNavDock extends StatelessWidget {
   final bool blur;
   static const tabs = [
     ('Overview', Icons.home_outlined, Icons.home_rounded),
-    ('Journal', Icons.menu_book_outlined, Icons.book_rounded),
+    ('Journal', Icons.menu_book_outlined, Icons.menu_book_rounded),
     ('Insights', Icons.analytics_outlined, Icons.analytics_rounded),
   ];
   @override
@@ -150,56 +151,28 @@ class JournalSwitch extends ConsumerWidget implements PreferredSizeWidget {
   const JournalSwitch({super.key, required this.calendar});
   final bool calendar;
   @override
-  Size get preferredSize => const Size.fromHeight(54);
+  Size get preferredSize => const Size.fromHeight(48);
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final blur = ref.watch(dockBlurProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: BlurPill(
-        sigma: blur ? 24 : 0,
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+      child: CompactCapsuleSwitcher<bool>(
+        maxWidth: 260,
+        height: 38,
+        useBlur: blur,
         elevated: true,
-        showBorder: false,
-        padding: const EdgeInsets.all(3),
-        child: Row(
-          children: [
-            for (final isCalendar in [false, true])
-              Expanded(
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 38),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: const StadiumBorder(),
-                    backgroundColor: isCalendar == calendar
-                        ? (isDark
-                              ? const Color(0xFF28333F).withValues(alpha: 0.88)
-                              : c.accentSoft)
-                        : null,
-                    foregroundColor: isCalendar == calendar
-                        ? c.accent
-                        : c.textSecondary,
-                  ),
-                  onPressed: () {
-                    if (calendar != isCalendar) {
-                      context.go(isCalendar ? '/calendar' : '/trades');
-                    }
-                  },
-                  child: FittedBox(
-                    child: Text(
-                      isCalendar ? 'Calendar' : 'Trades',
-                      style: TextStyle(
-                        fontWeight: isCalendar == calendar
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        fontSize: 13,
+        segments: const [
+          CapsuleSegment(value: false, label: 'Trades'),
+          CapsuleSegment(value: true, label: 'Calendar'),
+        ],
+        selected: calendar,
+        onChanged: (isCalendar) {
+          if (calendar != isCalendar) {
+            context.go(isCalendar ? '/calendar' : '/trades');
+          }
+        },
       ),
     );
   }

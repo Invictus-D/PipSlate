@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../trades/application/trades_controller.dart';
 import 'application/risk_controller.dart';
@@ -650,19 +651,20 @@ class AccountsScreen extends ConsumerWidget {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SegmentedButton<AccountTransactionType>(
+              CompactCapsuleSwitcher<AccountTransactionType>(
+                height: 38,
                 segments: const [
-                  ButtonSegment(
+                  CapsuleSegment(
                     value: AccountTransactionType.deposit,
-                    label: Text('Deposit'),
+                    label: 'Deposit',
                   ),
-                  ButtonSegment(
+                  CapsuleSegment(
                     value: AccountTransactionType.withdrawal,
-                    label: Text('Withdraw'),
+                    label: 'Withdraw',
                   ),
                 ],
-                selected: {type},
-                onSelectionChanged: (s) => setDialogState(() => type = s.first),
+                selected: type,
+                onChanged: (v) => setDialogState(() => type = v),
               ),
               const SizedBox(height: 12),
               TextField(

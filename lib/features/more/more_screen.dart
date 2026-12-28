@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../settings/theme_controller.dart';
 
 class MoreScreen extends ConsumerWidget {
@@ -65,36 +66,29 @@ class MoreScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<ThemeMode>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 4),
-                      ),
+                CompactCapsuleSwitcher<ThemeMode>(
+                  height: 38,
+                  useBlur: ref.watch(dockBlurProvider),
+                  segments: const [
+                    CapsuleSegment(
+                      value: ThemeMode.dark,
+                      label: 'Dark',
+                      icon: Icons.dark_mode_outlined,
                     ),
-                    segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: Text('Dark'),
-                        icon: Icon(Icons.dark_mode_outlined, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        label: Text('Light'),
-                        icon: Icon(Icons.light_mode_outlined, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        label: Text('System'),
-                        icon: Icon(Icons.brightness_auto_outlined, size: 16),
-                      ),
-                    ],
-                    selected: {themeMode},
-                    onSelectionChanged: (s) =>
-                        ref.read(themeModeProvider.notifier).setMode(s.first),
-                  ),
+                    CapsuleSegment(
+                      value: ThemeMode.light,
+                      label: 'Light',
+                      icon: Icons.light_mode_outlined,
+                    ),
+                    CapsuleSegment(
+                      value: ThemeMode.system,
+                      label: 'System',
+                      icon: Icons.brightness_auto_outlined,
+                    ),
+                  ],
+                  selected: themeMode,
+                  onChanged: (mode) =>
+                      ref.read(themeModeProvider.notifier).setMode(mode),
                 ),
               ],
             ),
@@ -234,7 +228,7 @@ class _TelegramSettingsRow extends StatelessWidget {
     final c = context.colors;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(20),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: Row(

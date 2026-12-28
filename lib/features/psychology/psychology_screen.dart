@@ -9,7 +9,9 @@ import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
+import '../settings/theme_controller.dart';
 import 'application/psychology_controller.dart';
 import 'domain/psychology_models.dart';
 
@@ -170,6 +172,8 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                       ),
                     ),
                     BlurPill(
+                      sigma: ref.watch(dockBlurProvider) ? 24 : 0,
+                      showBorder: false,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 4,
@@ -284,17 +288,15 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: true, label: Text('Pre-Trade')),
-                      ButtonSegment(value: false, label: Text('Post-Trade')),
-                    ],
-                    selected: {_showPreMood},
-                    onSelectionChanged: (s) =>
-                        setState(() => _showPreMood = s.first),
-                  ),
+                CompactCapsuleSwitcher<bool>(
+                  height: 38,
+                  useBlur: ref.watch(dockBlurProvider),
+                  segments: const [
+                    CapsuleSegment(value: true, label: 'Pre-Trade'),
+                    CapsuleSegment(value: false, label: 'Post-Trade'),
+                  ],
+                  selected: _showPreMood,
+                  onChanged: (v) => setState(() => _showPreMood = v),
                 ),
                 const SizedBox(height: 14),
                 if (moodRows.isEmpty)

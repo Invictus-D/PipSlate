@@ -60,7 +60,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x26299EFF),
     warning: Color(0xFFF59E0B),
     warningSoft: Color(0x26F59E0B),
-    blurFill: Color(0xB8181B20),
+    blurFill: Color(0xA3181B20),
     blurBorder: Color(0x00000000),
   );
 
@@ -81,7 +81,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x1A2563EB),
     warning: Color(0xFFD97706),
     warningSoft: Color(0x1FD97706),
-    blurFill: Color(0xBFFFFFFF),
+    blurFill: Color(0xB3FFFFFF),
     blurBorder: Color(0x00000000),
   );
 

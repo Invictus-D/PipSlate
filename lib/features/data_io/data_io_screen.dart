@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
 import '../trades/application/trades_controller.dart';
@@ -229,10 +230,6 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.accent,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  ),
                   onPressed: _busy ? null : _pickFile,
                   icon: const Icon(Icons.upload_file_rounded, size: 18),
                   label: Text(
@@ -325,13 +322,14 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                     ),
                   ),
                 ),
-                SegmentedButton<bool>(
+                CompactCapsuleSwitcher<bool>(
+                  height: 38,
                   segments: const [
-                    ButtonSegment(value: false, label: Text('Units')),
-                    ButtonSegment(value: true, label: Text('Lots')),
+                    CapsuleSegment(value: false, label: 'Units'),
+                    CapsuleSegment(value: true, label: 'Lots'),
                   ],
-                  selected: {_inLots},
-                  onSelectionChanged: (v) => setState(() => _lots = v.first),
+                  selected: _inLots,
+                  onChanged: (v) => setState(() => _lots = v),
                 ),
                 if (_inLots)
                   TextField(
@@ -444,7 +442,9 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: c.profit,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                      foregroundColor: Theme.of(
+                        context,
+                      ).colorScheme.onSecondary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: (_busy || !_mapping.isValidMinimum)
@@ -584,23 +584,20 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<bool>(
-                  segments: [
-                    ButtonSegment(
-                      value: true,
-                      label: Text('Filtered (${filteredTrades.length})'),
-                    ),
-                    ButtonSegment(
-                      value: false,
-                      label: Text('All (${allTrades.length})'),
-                    ),
-                  ],
-                  selected: {_useFilteredOnly},
-                  onSelectionChanged: (s) =>
-                      setState(() => _useFilteredOnly = s.first),
-                ),
+              CompactCapsuleSwitcher<bool>(
+                height: 38,
+                segments: [
+                  CapsuleSegment(
+                    value: true,
+                    label: 'Filtered (${filteredTrades.length})',
+                  ),
+                  CapsuleSegment(
+                    value: false,
+                    label: 'All (${allTrades.length})',
+                  ),
+                ],
+                selected: _useFilteredOnly,
+                onChanged: (v) => setState(() => _useFilteredOnly = v),
               ),
             ],
           ),
@@ -810,10 +807,6 @@ class _BackupTabState extends ConsumerState<_BackupTab> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.accent,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  ),
                   onPressed: _busy
                       ? null
                       : () => _createBackup(includeScreenshots: true),

@@ -9,6 +9,7 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
+import '../settings/theme_controller.dart';
 import 'application/cloud_controller.dart';
 import 'domain/broker_adapter.dart';
 import 'domain/cloud_models.dart';
@@ -218,10 +219,6 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.accent,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                    ),
                     onPressed: _busy
                         ? null
                         : () => _runAction(
@@ -487,6 +484,8 @@ class _CloudSyncTab extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   BlurPill(
+                    sigma: ref.watch(dockBlurProvider) ? 24 : 0,
+                    showBorder: false,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 4,
@@ -520,10 +519,6 @@ class _CloudSyncTab extends ConsumerWidget {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.accent,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  ),
                   onPressed:
                       (!session.isSignedIn ||
                           session.syncStatus == SyncStateStatus.syncing)
@@ -848,10 +843,6 @@ class _BrokerAdapterCard extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.accent,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  ),
                   onPressed: (!connected || targetAccountId == null)
                       ? null
                       : () async {

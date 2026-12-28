@@ -11,6 +11,8 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
+import '../analytics/widgets/dashboard_filter_bar.dart';
+import '../settings/theme_controller.dart';
 import 'application/trades_controller.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
@@ -82,6 +84,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final blur = ref.watch(dockBlurProvider);
     final units = {
       for (final a
           in ref.watch(allAccountsIncludingArchivedProvider).value ??
@@ -89,6 +92,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
         a.id: a.currency,
     };
     final tradesAsync = ref.watch(allTradesStreamProvider);
+    final hasAnyTrades = tradesAsync.value?.isNotEmpty ?? false;
     final filter = ref.watch(tradeFilterProvider);
     final notifier = ref.read(tradeFilterProvider.notifier);
     final filteredTrades = ref.watch(filteredTradesProvider);
@@ -98,16 +102,26 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
         title: const Text('Journal'),
         bottom: const JournalSwitch(calendar: false),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 148),
+                child: const GlobalAccountPill(),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: 'Manage Tags',
             onPressed: () => context.push('/tags'),
             icon: Icon(Icons.label_outline_rounded, color: c.textSecondary),
           ),
-          IconButton(
-            tooltip: 'Log Trade',
-            onPressed: () => context.push('/trades/new'),
-            icon: Icon(Icons.add_circle_outline_rounded, color: c.accent),
-          ),
+          if (hasAnyTrades)
+            IconButton(
+              tooltip: 'Log Trade',
+              onPressed: () => context.push('/trades/new'),
+              icon: Icon(Icons.add_circle_outline_rounded, color: c.accent),
+            ),
           const SizedBox(width: 4),
         ],
       ),
@@ -124,36 +138,46 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
         ),
         data: (allTrades) {
           if (allTrades.isEmpty) {
-            return SingleChildScrollView(
-              padding: EdgeInsets.only(bottom: dockInset(context)),
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.candlestick_chart_rounded,
-                      size: 48,
-                      color: c.textMuted,
+            return LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, dockInset(context)),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - dockInset(context) - 32)
+                        .clamp(0.0, double.infinity),
+                  ),
+                  child: Center(
+                    child: AppCard(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.candlestick_chart_rounded,
+                            size: 46,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No trades logged yet',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Log a Forex, CFD or crypto trade. Add notes and charts whenever you like.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: c.textMuted, fontSize: 13),
+                          ),
+                          const SizedBox(height: 18),
+                          FilledButton.icon(
+                            onPressed: () => context.push('/trades/new'),
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Log First Trade'),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No trades logged yet',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Log a Forex, CFD or crypto trade. Add notes and charts whenever you like.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: c.textMuted),
-                    ),
-                    const SizedBox(height: 18),
-                    FilledButton.icon(
-                      onPressed: () => context.push('/trades/new'),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Log First Trade'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -225,6 +249,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                           children: [
                             Center(
                               child: BlurPill(
+                                sigma: blur ? 24 : 0,
                                 showBorder: false,
                                 backgroundColor: filter.hasActiveFilters
                                     ? c.accentSoft

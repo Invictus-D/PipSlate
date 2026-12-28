@@ -6,7 +6,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../psychology/domain/psychology_models.dart';
+import '../settings/theme_controller.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
 
@@ -131,36 +133,72 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
     final carryForwardItems =
         prevReview?.focusChecklistItems ?? const <String>[];
 
+    final today = DateUtils.dateOnly(DateTime.now());
+    final isFutureWeek = DateUtils.dateOnly(summary.weekStart).isAfter(today);
+    final scoreColor = _disciplineScore >= 70
+        ? c.profit
+        : _disciplineScore >= 45
+        ? c.warning
+        : c.loss;
+    final blur = ref.watch(dockBlurProvider);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Weekly review'),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: Text(
-              'Save',
-              style: TextStyle(fontWeight: FontWeight.w700, color: c.accent),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
+      extendBody: true,
+      appBar: AppBar(title: const Text('Weekly Review')),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        child: GlassActionPill(
+          label: 'Save Weekly Review',
+          icon: Icons.check_rounded,
+          busy: _saving,
+          useBlur: blur,
+          onPressed: _saving ? null : _save,
+        ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
         children: [
           // Weekly Auto-Summary Stats Card.
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${AppFormatters.shortDate(summary.weekStart)} – ${AppFormatters.shortDate(summary.weekEnd)}',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: c.textMuted,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${AppFormatters.shortDate(summary.weekStart)} – ${AppFormatters.shortDate(summary.weekEnd)}',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
+                    if (isFutureWeek) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.accentSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Upcoming',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: c.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -315,15 +353,17 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Overall Market Condition',
+                  'Overall market condition',
                   style: TextStyle(fontSize: 12, color: c.textMuted),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 6,
+                  runSpacing: 6,
                   children: ReviewOptions.marketConditions.map((cond) {
                     return ChoiceChip(
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
                       label: Text(cond),
                       selected: _marketCondition == cond,
                       onSelected: (_) => setState(
@@ -339,7 +379,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Weekly Discipline Score',
+                        'Weekly discipline score',
                         style: TextStyle(fontSize: 12, color: c.textMuted),
                       ),
                     ),
@@ -350,19 +390,25 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                         TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: c.accent,
+                          color: scoreColor,
                         ),
                       ),
                     ),
                   ],
                 ),
-                Slider(
-                  value: _disciplineScore,
-                  min: 0,
-                  max: 100,
-                  divisions: 20,
-                  activeColor: c.accent,
-                  onChanged: (v) => setState(() => _disciplineScore = v),
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: scoreColor,
+                    thumbColor: scoreColor,
+                    overlayColor: scoreColor.withValues(alpha: 0.16),
+                  ),
+                  child: Slider(
+                    value: _disciplineScore,
+                    min: 0,
+                    max: 100,
+                    divisions: 20,
+                    onChanged: (v) => setState(() => _disciplineScore = v),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -404,22 +450,6 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: c.accent,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            onPressed: _saving ? null : _save,
-            child: const Text(
-              'Save Weekly Review',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-          ),
         ],
       ),
     );
@@ -448,7 +478,7 @@ class _SummaryMini extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: c.surfaceElevated,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

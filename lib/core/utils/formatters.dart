@@ -53,9 +53,17 @@ class AppFormatters {
 
   /// Amount in the instrument's quote currency, with no implied FX conversion.
   static String amount(double value, {bool showSign = false}) {
-    final sign = showSign && value > 0 ? '+' : '';
-    return sign +
-        (value.abs() < 0.01 ? price(value) : value.toStringAsFixed(2));
+    if (value == 0 || !value.isFinite) return '0.00';
+    final absVal = value.abs();
+    if (absVal < 0.005 && absVal > 0) {
+      final sign = value < 0 ? '-' : (showSign ? '+' : '');
+      final raw = price(absVal);
+      return raw == '0' ? '0.00' : '$sign$raw';
+    }
+    final fixed = absVal.toStringAsFixed(2);
+    if ((double.tryParse(fixed) ?? 0) == 0) return '0.00';
+    final sign = value < 0 ? '-' : (showSign ? '+' : '');
+    return '$sign$fixed';
   }
 
   static const _months = [
