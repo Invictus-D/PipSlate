@@ -27,7 +27,7 @@ class AccountItem {
 }
 
 abstract class TradeRepository {
-  Future<void> ensureSeeded();
+  Future<void> ensureSeeded({bool seedShowcaseTrades = false});
   Future<List<AccountItem>> loadAccounts();
   Stream<List<TradeRecord>> watchTrades({String? accountId});
   Future<void> saveTrade(TradeRecord trade);
@@ -51,13 +51,15 @@ class DriftTradeRepository implements TradeRepository {
   static const defaultPaperAccountId = 'acc-paper';
 
   @override
-  Future<void> ensureSeeded() async {
+  Future<void> ensureSeeded({bool seedShowcaseTrades = false}) async {
     final existing = await (_db.select(
       _db.settings,
     )..where((s) => s.key.equals(_seededFlagKey))).getSingleOrNull();
     if (existing != null) {
       await _upgradeLegacyAccounts();
-      await _seedShowcaseIfEmpty();
+      if (seedShowcaseTrades) {
+        await _seedShowcaseIfEmpty();
+      }
       return;
     }
 
@@ -202,7 +204,9 @@ class DriftTradeRepository implements TradeRepository {
           );
     });
 
-    await _seedShowcaseIfEmpty();
+    if (seedShowcaseTrades) {
+      await _seedShowcaseIfEmpty();
+    }
   }
 
   /// Seeds 48 realistic showcase trades + 7 reviews once when the database

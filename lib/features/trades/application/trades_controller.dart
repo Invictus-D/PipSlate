@@ -34,7 +34,7 @@ final screenshotStorageProvider = Provider<ScreenshotStorageService>((ref) {
 
 final bootstrapProvider = FutureProvider<List<AccountItem>>((ref) async {
   final repo = ref.watch(tradeRepositoryProvider);
-  await repo.ensureSeeded();
+  await repo.ensureSeeded(seedShowcaseTrades: true);
   return repo.loadAccounts();
 });
 
