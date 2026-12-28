@@ -63,13 +63,13 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Insights'),
-        actions: const [
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 16),
             child: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 160),
-                child: GlobalAccountPill(),
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: const GlobalAccountPill(),
               ),
             ),
           ),

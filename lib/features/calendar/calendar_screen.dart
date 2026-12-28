@@ -49,13 +49,13 @@ class CalendarScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Journal'),
         bottom: const JournalSwitch(calendar: true),
-        actions: const [
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 16),
             child: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 160),
-                child: GlobalAccountPill(),
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: const GlobalAccountPill(),
               ),
             ),
           ),

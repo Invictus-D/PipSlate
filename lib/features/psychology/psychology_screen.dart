@@ -553,7 +553,10 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                             color: color,
                             shape: BoxShape.circle,
                             border: isSelected
-                                ? Border.all(color: c.textPrimary, width: 2.5)
+                                ? Border.all(
+                                    color: ctx.colors.textPrimary,
+                                    width: 2.5,
+                                  )
                                 : null,
                           ),
                           child: isSelected
