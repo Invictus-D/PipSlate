@@ -29,7 +29,9 @@ void main() {
     testWidgets('Journal shell, keypad and review routes at $width dp', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        'pipslate_setup_complete': true,
+      });
       tester.view.physicalSize = Size(width.toDouble(), 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -93,8 +95,9 @@ void main() {
           child: const TradingJournalApp(),
         ),
       );
-      await tester.pumpAndSettle();
       final router = scope.read(appRouterProvider);
+      router.go('/home');
+      await tester.pumpAndSettle();
       final errors = <String>[];
       final original = FlutterError.onError;
       FlutterError.onError = (details) {
