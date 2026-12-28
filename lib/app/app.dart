@@ -11,13 +11,14 @@ class TradingJournalApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final accent = ref.watch(accentColorProvider);
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
-      title: 'Trading Journal',
+      title: 'PipSlate',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(accent),
+      darkTheme: AppTheme.dark(accent),
       themeMode: themeMode,
       routerConfig: router,
     );

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.invictusd.trading_journal"
+    namespace = "com.app.PipSlate"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.invictusd.trading_journal"
+        applicationId = "com.app.PipSlate"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

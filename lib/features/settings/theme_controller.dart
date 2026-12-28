@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/theme/app_accent.dart';
+
 const _kThemeModeKey = 'theme_mode';
+const _kAccentColorKey = 'pipslate_accent_color';
 
 /// Manages the 1+2 Combo theme mode with Dark Fintech default, Minimalist Light
 /// Journal, and System preference support (persisted via SharedPreferences).
@@ -46,6 +49,34 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
+);
+
+/// Manages the active PipSlate accent color preset (default: PipSlate Lime).
+class AccentColorNotifier extends Notifier<AppAccent> {
+  @override
+  AppAccent build() {
+    _hydrate();
+    return AppAccent.lime;
+  }
+
+  Future<void> _hydrate() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) return;
+    final saved = prefs.getString(_kAccentColorKey);
+    if (saved != null) {
+      state = AppAccent.fromKey(saved);
+    }
+  }
+
+  Future<void> setAccent(AppAccent accent) async {
+    state = accent;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kAccentColorKey, accent.key);
+  }
+}
+
+final accentColorProvider = NotifierProvider<AccentColorNotifier, AppAccent>(
+  AccentColorNotifier.new,
 );
 
 class DockBlur extends Notifier<bool> {

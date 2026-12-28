@@ -1,4 +1,4 @@
-package com.invictusd.trading_journal
+package com.app.PipSlate
 
 import io.flutter.embedding.android.FlutterActivity
 

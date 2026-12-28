@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_accent.dart';
 import 'app_colors.dart';
 
 /// Shared numeric style helper enforcing tabular figures so prices, P&L,
@@ -11,15 +12,45 @@ TextStyle tabularStyle(TextStyle base) {
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData dark() => _build(Brightness.dark, AppColors.dark);
+  static ThemeData dark([AppAccent accent = AppAccent.lime]) {
+    final color = accent.colorFor(Brightness.dark);
+    final soft = accent.softFor(Brightness.dark);
+    final colors = AppColors.dark.copyWith(
+      accent: color,
+      accentSoft: soft,
+      capsuleActiveText: color,
+    );
+    return _build(
+      Brightness.dark,
+      colors,
+      onAccent: accent.onColorFor(Brightness.dark),
+    );
+  }
 
-  static ThemeData light() => _build(Brightness.light, AppColors.light);
+  static ThemeData light([AppAccent accent = AppAccent.lime]) {
+    final color = accent.colorFor(Brightness.light);
+    final soft = accent.softFor(Brightness.light);
+    final colors = AppColors.light.copyWith(
+      accent: color,
+      accentSoft: soft,
+      capsuleActiveText: color,
+    );
+    return _build(
+      Brightness.light,
+      colors,
+      onAccent: accent.onColorFor(Brightness.light),
+    );
+  }
 
-  static ThemeData _build(Brightness brightness, AppColors c) {
+  static ThemeData _build(
+    Brightness brightness,
+    AppColors c, {
+    Color onAccent = Colors.white,
+  }) {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: c.accent,
-      onPrimary: Colors.white,
+      onPrimary: onAccent,
       secondary: c.profit,
       onSecondary: brightness == Brightness.dark ? Colors.black : Colors.white,
       error: c.loss,
@@ -65,7 +96,7 @@ class AppTheme {
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: c.accent,
-        foregroundColor: Colors.white,
+        foregroundColor: onAccent,
         shape: const StadiumBorder(),
         elevation: 0,
       ),
@@ -169,7 +200,7 @@ class AppTheme {
           minimumSize: const Size(48, 48),
           shape: const StadiumBorder(),
           backgroundColor: c.accent,
-          foregroundColor: Colors.white,
+          foregroundColor: onAccent,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(

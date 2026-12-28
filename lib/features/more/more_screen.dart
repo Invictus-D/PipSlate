@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
-import '../../core/widgets/compact_capsule_switcher.dart';
-import '../settings/theme_controller.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -13,7 +11,6 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final themeMode = ref.watch(themeModeProvider);
 
     const plannedTools = <(IconData, String, String)>[];
 
@@ -22,73 +19,22 @@ class MoreScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Floating bar blur'),
-            subtitle: const Text('Turn off for a solid background'),
-            value: ref.watch(dockBlurProvider),
-            onChanged: ref.read(dockBlurProvider.notifier).setEnabled,
-          ),
           AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      themeMode == ThemeMode.light
-                          ? Icons.light_mode_rounded
-                          : themeMode == ThemeMode.system
-                          ? Icons.brightness_auto_rounded
-                          : Icons.dark_mode_rounded,
-                      color: c.accent,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Appearance',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          Text(
-                            switch (themeMode) {
-                              ThemeMode.dark => 'AMOLED dark',
-                              ThemeMode.light => 'Light',
-                              ThemeMode.system => 'Follow device',
-                            },
-                            style: TextStyle(fontSize: 12, color: c.textMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                _TelegramSettingsRow(
+                  icon: Icons.palette_outlined,
+                  badgeColor: c.accent,
+                  title: 'Appearance',
+                  onTap: () => context.push('/appearance'),
                 ),
-                const SizedBox(height: 12),
-                CompactCapsuleSwitcher<ThemeMode>(
-                  height: 38,
-                  useBlur: ref.watch(dockBlurProvider),
-                  segments: const [
-                    CapsuleSegment(
-                      value: ThemeMode.dark,
-                      label: 'Dark',
-                      icon: Icons.dark_mode_outlined,
-                    ),
-                    CapsuleSegment(
-                      value: ThemeMode.light,
-                      label: 'Light',
-                      icon: Icons.light_mode_outlined,
-                    ),
-                    CapsuleSegment(
-                      value: ThemeMode.system,
-                      label: 'System',
-                      icon: Icons.brightness_auto_outlined,
-                    ),
-                  ],
-                  selected: themeMode,
-                  onChanged: (mode) =>
-                      ref.read(themeModeProvider.notifier).setMode(mode),
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.rocket_launch_outlined,
+                  badgeColor: const Color(0xFF14B8A6),
+                  title: 'Setup Wizard',
+                  onTap: () => context.push('/setup'),
                 ),
               ],
             ),

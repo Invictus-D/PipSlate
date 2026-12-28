@@ -12,11 +12,14 @@ import '../features/cloud/cloud_sync_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/data_io/data_io_screen.dart';
 import '../features/more/more_screen.dart';
+import '../features/onboarding/setup_wizard_screen.dart';
 import '../features/psychology/playbooks_screen.dart';
 import '../features/psychology/psychology_screen.dart';
 import '../features/risk/accounts_screen.dart';
 import '../features/risk/domain/risk_models.dart';
 import '../features/risk/position_calculator_screen.dart';
+import '../features/settings/appearance_screen.dart';
+import '../features/splash/splash_screen.dart';
 import '../features/tags/tags_screen.dart';
 import '../features/trades/application/trades_controller.dart';
 import '../features/trades/domain/trade_models.dart';
@@ -26,8 +29,16 @@ import '../features/trades/trades_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: '/home',
+    initialLocation: '/splash',
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/setup',
+        builder: (context, state) => const SetupWizardScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return _AppShell(navigationShell: navigationShell);
@@ -68,6 +79,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/more', builder: (context, state) => const MoreScreen()),
+      GoRoute(
+        path: '/appearance',
+        builder: (context, state) => const AppearanceScreen(),
+      ),
       GoRoute(
         path: '/calendar/day/:dateKey',
         builder: (context, state) =>
