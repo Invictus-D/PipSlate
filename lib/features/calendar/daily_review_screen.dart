@@ -11,6 +11,7 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../settings/theme_controller.dart';
+import '../trades/domain/trade_models.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
 
