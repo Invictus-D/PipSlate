@@ -1,3 +1,5 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../settings/theme_controller.dart';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +13,7 @@ import '../domain/trade_models.dart';
 
 /// Full-screen pinch-to-zoom chart screenshot gallery showcasing our selective
 /// frosted Blur Pill overlays over chart images.
-class ScreenshotViewerPage extends StatefulWidget {
+class ScreenshotViewerPage extends ConsumerStatefulWidget {
   const ScreenshotViewerPage({
     required this.trade,
     required this.initialIndex,
@@ -36,10 +38,11 @@ class ScreenshotViewerPage extends StatefulWidget {
   }
 
   @override
-  State<ScreenshotViewerPage> createState() => _ScreenshotViewerPageState();
+  ConsumerState<ScreenshotViewerPage> createState() =>
+      _ScreenshotViewerPageState();
 }
 
-class _ScreenshotViewerPageState extends State<ScreenshotViewerPage> {
+class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
   late final PageController _pageController;
   late int _currentIndex;
 
@@ -64,6 +67,7 @@ class _ScreenshotViewerPageState extends State<ScreenshotViewerPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final blur = ref.watch(dockBlurProvider);
     final trade = widget.trade;
     final attachments = trade.attachments;
     final isLong = trade.direction == TradeDirection.long;
@@ -129,8 +133,14 @@ class _ScreenshotViewerPageState extends State<ScreenshotViewerPage> {
                   children: [
                     Flexible(
                       child: BlurPill(
-                        backgroundColor: const Color(0x99161B22),
-                        borderColor: const Color(0x40FFFFFF),
+                        sigma: blur ? 12 : 0,
+                        backgroundColor:
+                            blur &&
+                                !MediaQuery.disableAnimationsOf(context) &&
+                                !MediaQuery.highContrastOf(context)
+                            ? const Color(0xCC191E25)
+                            : const Color(0xFF191E25),
+
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
@@ -164,8 +174,8 @@ class _ScreenshotViewerPageState extends State<ScreenshotViewerPage> {
                     ),
                     const SizedBox(width: 10),
                     BlurPill(
-                      backgroundColor: const Color(0x99161B22),
-                      borderColor: const Color(0x40FFFFFF),
+                      backgroundColor: const Color(0xFF191E25),
+
                       padding: const EdgeInsets.all(8),
                       onTap: () => Navigator.of(context).pop(),
                       child: const Icon(
@@ -195,8 +205,8 @@ class _ScreenshotViewerPageState extends State<ScreenshotViewerPage> {
                     if (current?.caption != null &&
                         current!.caption!.trim().isNotEmpty) ...[
                       BlurPill(
-                        backgroundColor: const Color(0x99161B22),
-                        borderColor: const Color(0x33FFFFFF),
+                        backgroundColor: const Color(0xFF191E25),
+
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 6,
@@ -216,8 +226,8 @@ class _ScreenshotViewerPageState extends State<ScreenshotViewerPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         BlurPill(
-                          backgroundColor: const Color(0x99161B22),
-                          borderColor: const Color(0x40FFFFFF),
+                          backgroundColor: const Color(0xFF191E25),
+
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 8,
@@ -260,8 +270,8 @@ class _ScreenshotViewerPageState extends State<ScreenshotViewerPage> {
                         ),
                         if (attachments.isNotEmpty)
                           BlurPill(
-                            backgroundColor: const Color(0x99161B22),
-                            borderColor: const Color(0x40FFFFFF),
+                            backgroundColor: const Color(0xFF191E25),
+
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 8,

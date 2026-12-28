@@ -222,7 +222,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
 
                       // Horizontal frosted Blur Pill filter & quick-chip strip.
                       SizedBox(
-                        height: 36,
+                        height: 48,
                         child: ListView(
                           scrollDirection: Axis.horizontal,
                           children: [
@@ -406,40 +406,72 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final trade = filteredTrades[index];
-                      return Dismissible(
-                        key: ValueKey(trade.id),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 20),
-                          decoration: BoxDecoration(
-                            color: c.lossSoft,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            Icons.delete_outline_rounded,
-                            color: c.loss,
-                          ),
-                        ),
-                        onDismissed: (_) => _deleteWithUndo(trade),
-                        child: _TradeLogCard(
-                          trade: trade,
-                          onTap: () => context.push('/trades/${trade.id}'),
-                          onEdit: () =>
-                              context.push('/trades/${trade.id}/edit'),
-                          onDuplicate: () async {
-                            final copy = await ref
-                                .read(tradesActionsProvider)
-                                .duplicate(trade);
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              SnackBar(
-                                content: Text('Duplicated ${copy.symbol}'),
+                      final day = trade.entryAt.toLocal();
+                      final firstInDay =
+                          filter.sortBy == TradeSortBy.dateDesc &&
+                          (index == 0 ||
+                              !DateUtils.isSameDay(
+                                day,
+                                filteredTrades[index - 1].entryAt.toLocal(),
+                              ));
+                      final now = DateTime.now();
+                      final label = DateUtils.isSameDay(day, now)
+                          ? 'Today'
+                          : DateUtils.isSameDay(
+                              day,
+                              DateTime(now.year, now.month, now.day - 1),
+                            )
+                          ? 'Yesterday'
+                          : MaterialLocalizations.of(
+                              context,
+                            ).formatMediumDate(day);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (firstInDay)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Text(
+                                label,
+                                style: Theme.of(context).textTheme.titleLarge,
                               ),
-                            );
-                          },
-                          onDelete: () => _deleteWithUndo(trade),
-                        ),
+                            ),
+                          Dismissible(
+                            key: ValueKey(trade.id),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20),
+                              decoration: BoxDecoration(
+                                color: c.lossSoft,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(
+                                Icons.delete_outline_rounded,
+                                color: c.loss,
+                              ),
+                            ),
+                            onDismissed: (_) => _deleteWithUndo(trade),
+                            child: _TradeLogCard(
+                              trade: trade,
+                              onTap: () => context.push('/trades/${trade.id}'),
+                              onEdit: () =>
+                                  context.push('/trades/${trade.id}/edit'),
+                              onDuplicate: () async {
+                                final copy = await ref
+                                    .read(tradesActionsProvider)
+                                    .duplicate(trade);
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Duplicated ${copy.symbol}'),
+                                  ),
+                                );
+                              },
+                              onDelete: () => _deleteWithUndo(trade),
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),

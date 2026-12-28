@@ -296,6 +296,168 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     });
   }
 
+  // Share the same controllers and validator with keyboard entry, prefill and edit.
+  Future<void> _openPad(TextEditingController initial) async {
+    FocusScope.of(context).unfocus();
+    final fields = <TextEditingController, String>{
+      _entryPriceCtrl: 'Entry price',
+      if (_status == TradeStatus.closed) _exitPriceCtrl: 'Exit price',
+      _qtyCtrl: _lots
+          ? 'Lots'
+          : _market == TradeMarket.crypto
+          ? 'Coin quantity'
+          : 'Units',
+      if (_lots) _lotSizeCtrl: 'Units per lot',
+    };
+    var selected = initial;
+    var replace = true;
+    final save = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (context, update) {
+          final c = context.colors;
+          void key(String value) {
+            final raw = selected.text;
+            var next = replace ? '' : raw;
+            if (value == '⌫') {
+              next = raw.isEmpty ? '' : raw.substring(0, raw.length - 1);
+            } else if (value == 'C') {
+              next = '';
+            } else {
+              if (value == '.' && next.contains('.')) {
+                return;
+              }
+              if (value == '.' && next.isEmpty) {
+                next = '0';
+              }
+              if (next.length >= 24) {
+                return;
+              }
+              next += value;
+            }
+            selected.value = TextEditingValue(
+              text: next,
+              selection: TextSelection.collapsed(offset: next.length),
+            );
+            update(() {
+              replace = false;
+            });
+          }
+
+          final record = _buildPreviewRecord();
+          final valid =
+              record.avgEntryPrice > 0 &&
+              (record.avgExitPrice ?? 0) > 0 &&
+              record.totalEntryQty > 0 &&
+              record.quoteRate.isFinite &&
+              record.quoteRate > 0;
+          return SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${_symbolCtrl.text} · ${_direction == TradeDirection.long ? "Buy" : "Sell"}',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(sheet),
+                        child: const Text('Done'),
+                      ),
+                    ],
+                  ),
+                  Text(fields[selected]!, style: TextStyle(color: c.textMuted)),
+                  FittedBox(
+                    child: Text(
+                      selected.text.isEmpty ? '0' : selected.text,
+                      style: tabularStyle(
+                        const TextStyle(
+                          fontSize: 40,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (valid)
+                    Text(
+                      'Net P&L  ${AppFormatters.amount(record.netPnl, showSign: true)}',
+                      style: TextStyle(
+                        color: c.pnlColor(record.netPnl),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final pair in fields.entries)
+                        ChoiceChip(
+                          showCheckmark: false,
+                          selected: pair.key == selected,
+                          label: Text(pair.value),
+                          onSelected: (_) => update(() {
+                            selected = pair.key;
+                            replace = true;
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  for (final line in ['123', '456', '789', '.0⌫'])
+                    Row(
+                      children: [
+                        for (final digit in line.split(''))
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(3),
+                              child: TextButton(
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 52),
+                                  foregroundColor: c.textPrimary,
+                                  backgroundColor: c.background,
+                                  textStyle: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 22,
+                                  ),
+                                ),
+                                onPressed: () => key(digit),
+                                onLongPress: digit == '⌫'
+                                    ? () => key('C')
+                                    : null,
+                                child: Text(digit),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(sheet, true),
+                      child: Text(_isEditing ? 'Update trade' : 'Save trade'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (save == true && mounted && !_isSaving) {
+      await _save();
+    }
+  }
+
   Widget _number(TextEditingController ctrl, String label) {
     return TextFormField(
       key: ObjectKey(ctrl),
@@ -820,6 +982,12 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Trade' : 'Log Trade'),
         actions: [
+          if (!_useScalingLegs)
+            IconButton(
+              tooltip: 'Price keypad',
+              icon: const Icon(Icons.dialpad_rounded),
+              onPressed: _isSaving ? null : () => _openPad(_entryPriceCtrl),
+            ),
           TextButton(
             onPressed: _isSaving ? null : _save,
             child: _isSaving
@@ -1024,7 +1192,34 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                     ],
                   ],
                 ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.dialpad_rounded),
+                    label: const Text('Quick keypad'),
+                    onPressed: _isSaving
+                        ? null
+                        : () => _openPad(
+                            _entryPriceCtrl.text.isNotEmpty &&
+                                    _status == TradeStatus.closed
+                                ? _exitPriceCtrl
+                                : _entryPriceCtrl,
+                          ),
+                  ),
+                ),
                 if (_lots) ...[
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final size in ['0.01', '0.05', '0.10', '0.20'])
+                        ActionChip(
+                          label: Text(size),
+                          onPressed: () {
+                            _qtyCtrl.text = size;
+                          },
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   _number(_lotSizeCtrl, 'Units per lot (from broker)'),
                   _live(
