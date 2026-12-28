@@ -151,7 +151,9 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: c.accent,
-                        foregroundColor: Colors.white,
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onPrimary,
                       ),
                       onPressed: () => context.push('/trades/new'),
                       icon: const Icon(Icons.add_rounded),

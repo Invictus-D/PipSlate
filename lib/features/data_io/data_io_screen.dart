@@ -231,7 +231,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: c.accent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   ),
                   onPressed: _busy ? null : _pickFile,
                   icon: const Icon(Icons.upload_file_rounded, size: 18),
@@ -268,6 +268,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                 if (accounts.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: effectiveAccountId,
                     decoration: const InputDecoration(
                       labelText: 'Target Account',
@@ -443,7 +444,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: c.profit,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: (_busy || !_mapping.isValidMinimum)
@@ -570,7 +571,6 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
             .toSet()
             .length >
         1;
-    final service = ref.read(dataIoServiceProvider);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
@@ -610,10 +610,12 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
           onTap: (_busy || targetTrades.isEmpty)
               ? null
               : () => _run(
-                  () => service.exportAndShareCsv(
-                    trades: targetTrades,
-                    accountNames: accountNames,
-                  ),
+                  () => ref
+                      .read(dataIoServiceProvider)
+                      .exportAndShareCsv(
+                        trades: targetTrades,
+                        accountNames: accountNames,
+                      ),
                 ),
           child: Row(
             children: [
@@ -643,10 +645,12 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
           onTap: (_busy || targetTrades.isEmpty)
               ? null
               : () => _run(
-                  () => service.exportAndShareXlsx(
-                    trades: targetTrades,
-                    accountNames: accountNames,
-                  ),
+                  () => ref
+                      .read(dataIoServiceProvider)
+                      .exportAndShareXlsx(
+                        trades: targetTrades,
+                        accountNames: accountNames,
+                      ),
                 ),
           child: Row(
             children: [
@@ -676,12 +680,14 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
           onTap: (_busy || mixed || targetTrades.isEmpty)
               ? null
               : () => _run(
-                  () => service.exportAndSharePdf(
-                    trades: targetTrades,
-                    scopeLabel: _useFilteredOnly
-                        ? 'Filtered Trades (${targetTrades.length})'
-                        : 'All Accounts & Trades (${targetTrades.length})',
-                  ),
+                  () => ref
+                      .read(dataIoServiceProvider)
+                      .exportAndSharePdf(
+                        trades: targetTrades,
+                        scopeLabel: _useFilteredOnly
+                            ? 'Filtered Trades (${targetTrades.length})'
+                            : 'All Accounts & Trades (${targetTrades.length})',
+                      ),
                 ),
           child: Row(
             children: [
@@ -806,7 +812,7 @@ class _BackupTabState extends ConsumerState<_BackupTab> {
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: c.accent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   ),
                   onPressed: _busy
                       ? null

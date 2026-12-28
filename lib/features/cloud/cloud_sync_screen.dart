@@ -178,7 +178,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: c.accent,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     ),
                     onPressed: _busy
                         ? null
@@ -224,7 +224,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: c.accent,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     ),
                     onPressed: _busy
                         ? null
@@ -334,6 +334,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _currencies.contains(prefs.baseCurrency)
                           ? prefs.baseCurrency
                           : 'INR',
@@ -357,6 +358,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _timezones.contains(prefs.timezone)
                           ? prefs.timezone
                           : 'Asia/Kolkata',
@@ -526,7 +528,7 @@ class _CloudSyncTab extends ConsumerWidget {
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: c.accent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   ),
                   onPressed:
                       (!session.isSignedIn ||
@@ -670,6 +672,7 @@ class _BrokerApiTab extends ConsumerWidget {
           const Text('Create a Crypto account to enable sync.')
         else
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: account.id,
             decoration: const InputDecoration(labelText: 'Destination account'),
             items: [
@@ -853,7 +856,7 @@ class _BrokerAdapterCard extends ConsumerWidget {
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: c.accent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   ),
                   onPressed: (!connected || targetAccountId == null)
                       ? null

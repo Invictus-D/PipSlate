@@ -23,9 +23,8 @@ class TradeFilterSheet extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        side: BorderSide(color: c.border),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => DraggableScrollableSheet(
         expand: false,
@@ -83,11 +82,12 @@ class _SheetContent extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
           child: Row(
             children: [
-              Text(
-                'Filters & Sort',
-                style: Theme.of(context).textTheme.titleLarge,
+              Expanded(
+                child: Text(
+                  'Filters & Sort',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-              const Spacer(),
               TextButton(
                 onPressed: filter.hasActiveFilters || filter.hasNonDefaultSort
                     ? notifier.reset
@@ -321,7 +321,7 @@ class _SheetContent extends ConsumerWidget {
               child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: c.accent,
-                  foregroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

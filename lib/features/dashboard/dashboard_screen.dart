@@ -28,6 +28,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final report = ref.watch(analyticsReportProvider);
+    final recent = ref.watch(filteredDashboardTradesProvider).take(4);
     final id = ref.watch(reportingAccountProvider);
     final scope = ref.watch(activeAccountSummariesProvider);
     final summaries = scope
@@ -393,6 +394,27 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  if (recent.isNotEmpty) ...[
+                    Text(
+                      'Recent trades · filtered',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    for (final trade in recent)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        onTap: () => context.push('/trades/${trade.id}'),
+                        title: Text(trade.symbol),
+                        subtitle: Text(
+                          '${trade.status.label} · ${AppFormatters.shortDate((trade.exitAt ?? trade.entryAt).toLocal())}',
+                        ),
+                        trailing: Text(
+                          money(trade.netPnl),
+                          style: tabularStyle(
+                            TextStyle(color: c.pnlColor(trade.netPnl)),
+                          ),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),

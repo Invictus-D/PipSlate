@@ -380,7 +380,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: c.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               padding: const EdgeInsets.symmetric(vertical: 15),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

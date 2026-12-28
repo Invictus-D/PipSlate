@@ -188,6 +188,80 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     ]) {
       ctrl.addListener(_onFieldChanged);
     }
+    _baseline = _snapshot();
+  }
+
+  late final List<Object?> _baseline;
+  List<Object?> _snapshot() => [
+    _accountId,
+    _market,
+    _direction,
+    _status,
+    _entryAt,
+    _exitAt,
+    _lots,
+    _useScalingLegs,
+    for (final c in [
+      _symbolCtrl,
+      _setupCtrl,
+      _entryPriceCtrl,
+      _exitPriceCtrl,
+      _qtyCtrl,
+      _lotSizeCtrl,
+      _rateCtrl,
+      _slCtrl,
+      _tpCtrl,
+      _brokerageCtrl,
+      _sttCtrl,
+      _gstCtrl,
+      _otherChargesCtrl,
+      _slippageCtrl,
+      _rationaleCtrl,
+      _notesCtrl,
+    ])
+      c.text,
+    _playbookId,
+    _preMood,
+    _postMood,
+    _manualDisciplineOverride,
+    _disciplineSliderValue,
+    ..._legs,
+    ..._attachments,
+    ..._selectedTagIds,
+    ..._selectedMistakes.values,
+    ..._checklistItems,
+  ];
+  Future<void> _leaveEditor() async {
+    if (_isSaving) return;
+    final now = _snapshot();
+    final dirty =
+        now.length != _baseline.length ||
+        now.asMap().entries.any((e) => _baseline[e.key] != e.value);
+    if (dirty) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Discard changes?'),
+          content: const Text('Your saved trade will stay unchanged.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Keep editing'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || discard != true) return;
+    }
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/trades');
+    }
   }
 
   void _onFieldChanged() {
@@ -942,7 +1016,11 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_isEditing ? 'Trade updated' : 'Trade logged')),
       );
-      context.pop();
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/trades');
+      }
     } catch (e) {
       if (mounted) _message('Could not save trade. $e');
     } finally {
@@ -978,7 +1056,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     final riskStatus = ref.watch(riskStatusForAccountProvider(_accountId));
     final preview = _buildPreviewRecord();
 
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Trade' : 'Log Trade'),
         actions: [
@@ -2184,6 +2262,13 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
           ),
         ),
       ),
+    );
+    return PopScope<Object?>(
+      canPop: !_isEditing && !_isSaving,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _isEditing) _leaveEditor();
+      },
+      child: page,
     );
   }
 }

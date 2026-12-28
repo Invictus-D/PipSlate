@@ -77,15 +77,17 @@ class CalendarScreen extends ConsumerWidget {
                       onPressed: monthNotifier.prevMonth,
                       icon: const Icon(Icons.chevron_left_rounded, size: 20),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        '${_months[activeMonth.month - 1]} ${activeMonth.year}',
-                        style: tabularStyle(
-                          TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${_months[activeMonth.month - 1]} ${activeMonth.year}',
+                          style: tabularStyle(
+                            TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: c.textPrimary,
+                            ),
                           ),
                         ),
                       ),

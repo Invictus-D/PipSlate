@@ -67,7 +67,7 @@ class AccountsScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: c.accent,
-        foregroundColor: Colors.white,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         onPressed: () => _openAccountEditor(context, ref, null),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New Account'),
@@ -822,6 +822,7 @@ class AccountsScreen extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 initialValue: marketType,
                                 decoration: const InputDecoration(
                                   labelText: 'Segment',
@@ -853,6 +854,7 @@ class AccountsScreen extends ConsumerWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 initialValue: _currencies.contains(currency)
                                     ? currency
                                     : 'INR',

@@ -143,6 +143,7 @@ class _PositionCalculatorScreenState
               children: [
                 if (summaries.isNotEmpty) ...[
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue:
                         summaries.any((s) => s.account.id == _selectedAccountId)
                         ? _selectedAccountId
@@ -423,7 +424,7 @@ class _PositionCalculatorScreenState
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: c.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               padding: const EdgeInsets.symmetric(vertical: 15),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

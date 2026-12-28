@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trading_journal/features/cloud/application/cloud_controller.dart';
+import 'package:trading_journal/features/cloud/services/secure_credentials_store.dart';
 import 'package:trading_journal/app/app.dart';
 import 'package:trading_journal/app/router.dart';
 import 'package:trading_journal/core/utils/trade_math.dart';
@@ -13,6 +15,14 @@ import 'package:trading_journal/features/risk/domain/risk_models.dart';
 import 'package:trading_journal/features/trades/application/tags_controller.dart';
 import 'package:trading_journal/features/trades/application/trades_controller.dart';
 import 'package:trading_journal/features/trades/domain/trade_models.dart';
+
+class _OfflineStore extends SecureCredentialsStore {
+  @override
+  Future<({String url, String anonKey})?> readSupabaseConfig() async => null;
+  @override
+  Future<Map<String, String>> readBrokerCredentials(String providerId) async =>
+      const {};
+}
 
 void main() {
   for (final width in [320, 390, 430]) {
@@ -56,6 +66,7 @@ void main() {
       ];
       final scope = ProviderContainer(
         overrides: [
+          secureCredentialsStoreProvider.overrideWithValue(_OfflineStore()),
           bootstrapProvider.overrideWith((ref) async => const []),
           accountsStreamProvider.overrideWith((ref) => Stream.value(accounts)),
           allAccountsIncludingArchivedProvider.overrideWith(
@@ -120,6 +131,11 @@ void main() {
             matching: find.text('Journal'),
           ),
         );
+        if (trades.isNotEmpty) {
+          await click(find.text('Filters'));
+          expect(find.text('Filters & Sort'), findsOneWidget);
+          await click(find.text('Show 1 Trade'));
+        }
         await click(find.text('Calendar'));
         expect(find.byIcon(Icons.book_rounded), findsOneWidget);
         await click(
@@ -142,6 +158,7 @@ void main() {
           '/playbooks',
           '/tags',
           '/data-io',
+          '/cloud',
           '/calendar/day/2026-12-28',
           '/calendar/week/2026-12-28',
           if (trades.isNotEmpty) ...['/trades/a', '/trades/a/edit'],
@@ -149,6 +166,31 @@ void main() {
           router.go(path);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: path);
+          if (path == '/cloud' || path == '/data-io' || path == '/playbooks') {
+            final controller = DefaultTabController.of(
+              tester.element(find.byType(TabBar)),
+            );
+            for (var i = 1; i < controller.length; i++) {
+              controller.animateTo(i);
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull, reason: '$path tab $i');
+            }
+          }
+        }
+        if (trades.isNotEmpty) {
+          router.go('/trades/a');
+          await tester.pumpAndSettle();
+          await click(find.byTooltip('Edit Trade'));
+          await tester.enterText(find.byType(TextFormField).first, 'EURUSD');
+          await tester.pumpAndSettle();
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await click(find.text('Keep editing'));
+          expect(find.text('EURUSD'), findsWidgets);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await click(find.text('Discard'));
+          expect(find.byTooltip('Edit Trade'), findsOneWidget);
         }
         await tester.pumpWidget(const SizedBox.shrink());
         router.dispose();

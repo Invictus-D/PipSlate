@@ -207,7 +207,9 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: c.accent,
-                        foregroundColor: Colors.white,
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onPrimary,
                       ),
                       onPressed: () => _openEditor(context, ref),
                       icon: const Icon(Icons.add_rounded),
@@ -227,7 +229,7 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
             itemCount: results.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
-              if (index == 0)
+              if (index == 0) {
                 return Column(
                   children: [
                     TextField(
@@ -245,6 +247,7 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
                       ),
                   ],
                 );
+              }
               final tag = results[index - 1];
               final color = parseHexColor(tag.colorHex);
               return AppCard(
@@ -300,7 +303,7 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: c.accent,
-        foregroundColor: Colors.white,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         onPressed: () => _openEditor(context, ref),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New Tag'),
