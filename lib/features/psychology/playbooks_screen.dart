@@ -44,8 +44,6 @@ class PlaybooksScreen extends ConsumerWidget {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: c.accent,
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           onPressed: () => _openPlaybookEditor(context, ref, null),
           icon: const Icon(Icons.add_rounded),
           label: const Text('New Playbook'),
@@ -105,21 +103,23 @@ class PlaybooksScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        runSpacing: 6,
+                      padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                      child: Row(
                         children: [
-                          Text(
-                            existing == null ? 'New Playbook' : 'Edit Playbook',
-                            style: Theme.of(ctx).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              existing == null
+                                  ? 'New Playbook'
+                                  : 'Edit Playbook',
+                              style: Theme.of(ctx).textTheme.titleMedium,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-
                           TextButton(
                             onPressed: () => Navigator.of(sheetCtx).pop(false),
                             child: const Text('Cancel'),
                           ),
+                          const SizedBox(width: 4),
                           FilledButton(
                             onPressed: () => Navigator.of(sheetCtx).pop(true),
                             child: const Text('Save'),
@@ -131,7 +131,7 @@ class PlaybooksScreen extends ConsumerWidget {
                     Expanded(
                       child: ListView(
                         controller: scrollCtrl,
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(16),
                         children: [
                           TextField(
                             controller: nameCtrl,
@@ -165,7 +165,7 @@ class PlaybooksScreen extends ConsumerWidget {
                                     shape: BoxShape.circle,
                                     border: selected
                                         ? Border.all(
-                                            color: Colors.white,
+                                            color: c.textPrimary,
                                             width: 2.5,
                                           )
                                         : null,
@@ -221,18 +221,17 @@ class PlaybooksScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            runSpacing: 6,
+                          Row(
                             children: [
-                              Text(
-                                'Example Charts (${examples.length})',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+                              Expanded(
+                                child: Text(
+                                  'Example Charts (${examples.length})',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-
+                              const SizedBox(width: 8),
                               OutlinedButton.icon(
                                 onPressed: () async {
                                   final path = await ref
@@ -392,7 +391,7 @@ class _PlaybooksListTab extends ConsumerWidget {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 96),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
       itemCount: playbooks.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, idx) {
@@ -587,7 +586,7 @@ class _StrategyComparisonTab extends ConsumerWidget {
     final rows = ref.watch(playbookComparisonProvider);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       children: [
         const GlobalAnalyticsFilterBar(),
         const SizedBox(height: 16),

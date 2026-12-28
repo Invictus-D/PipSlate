@@ -66,14 +66,12 @@ class AccountsScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: c.accent,
-        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         onPressed: () => _openAccountEditor(context, ref, null),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New Account'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 96),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
         children: [
           if (activeSummaries.map((s) => s.account.currency).toSet().length > 1)
             for (final currency
@@ -96,21 +94,20 @@ class AccountsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    runSpacing: 6,
+                  Row(
                     children: [
-                      Text(
-                        'COMBINED LIVE EQUITY',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: c.textMuted,
+                      Expanded(
+                        child: Text(
+                          'COMBINED LIVE EQUITY',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: c.textMuted,
+                          ),
                         ),
                       ),
-
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -196,21 +193,19 @@ class AccountsScreen extends ConsumerWidget {
           const SizedBox(height: 16),
 
           // All Accounts quick switch button.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 6,
+          Row(
             children: [
-              Text(
-                'ACTIVE ACCOUNTS',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.7,
-                  color: c.textMuted,
+              Expanded(
+                child: Text(
+                  'ACTIVE ACCOUNTS',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.7,
+                    color: c.textMuted,
+                  ),
                 ),
               ),
-
               if (activeId != null)
                 TextButton(
                   onPressed: () {
@@ -442,18 +437,17 @@ class AccountsScreen extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 18),
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            runSpacing: 6,
+                          Row(
                             children: [
-                              Text(
-                                'Deposits & Withdrawals',
-                                style: Theme.of(
-                                  consumerCtx,
-                                ).textTheme.titleMedium,
+                              Expanded(
+                                child: Text(
+                                  'Deposits & Withdrawals',
+                                  style: Theme.of(
+                                    consumerCtx,
+                                  ).textTheme.titleMedium,
+                                ),
                               ),
-
+                              const SizedBox(width: 8),
                               FilledButton.icon(
                                 onPressed: () => _openAddTransactionDialog(
                                   consumerCtx,
@@ -774,21 +768,21 @@ class AccountsScreen extends ConsumerWidget {
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      runSpacing: 6,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                    child: Row(
                       children: [
-                        Text(
-                          existing == null ? 'New Account' : 'Edit Account',
-                          style: Theme.of(ctx).textTheme.titleMedium,
+                        Expanded(
+                          child: Text(
+                            existing == null ? 'New Account' : 'Edit Account',
+                            style: Theme.of(ctx).textTheme.titleMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-
                         TextButton(
                           onPressed: () => Navigator.of(sheetCtx).pop(false),
                           child: const Text('Cancel'),
                         ),
+                        const SizedBox(width: 4),
                         FilledButton(
                           onPressed: () => Navigator.of(sheetCtx).pop(true),
                           child: const Text('Save'),

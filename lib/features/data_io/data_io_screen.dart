@@ -210,7 +210,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
         : (accounts.isNotEmpty ? accounts.first.id : null);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
       children: [
         AppCard(
           child: Column(
@@ -573,7 +573,7 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
         1;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
       children: [
         AppCard(
           child: Column(
@@ -790,7 +790,7 @@ class _BackupTabState extends ConsumerState<_BackupTab> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
       children: [
         AppCard(
           child: Column(

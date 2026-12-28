@@ -65,7 +65,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Psychology')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           const GlobalAnalyticsFilterBar(),
           const SizedBox(height: 16),
@@ -383,17 +383,18 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                 child: Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        runSpacing: 6,
+                      padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                      child: Row(
                         children: [
-                          Text(
-                            'Manage Mistake Tags',
-                            style: Theme.of(consumerCtx).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              'Manage Mistake Tags',
+                              style: Theme.of(
+                                consumerCtx,
+                              ).textTheme.titleMedium,
+                            ),
                           ),
-
+                          const SizedBox(width: 8),
                           FilledButton.icon(
                             onPressed: () =>
                                 _openMistakeDialog(consumerCtx, null),
@@ -552,7 +553,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                             color: color,
                             shape: BoxShape.circle,
                             border: isSelected
-                                ? Border.all(color: Colors.white, width: 2.5)
+                                ? Border.all(color: c.textPrimary, width: 2.5)
                                 : null,
                           ),
                           child: isSelected

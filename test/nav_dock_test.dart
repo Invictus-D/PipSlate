@@ -53,7 +53,7 @@ void main() {
         expect(dock.bottom, size.height);
         expect(
           tester.getSize(find.byType(BackdropFilter)).width,
-          closeTo((size.width * .88).clamp(0, 420).toDouble(), .01),
+          closeTo((size.width * .78).clamp(0, 320).toDouble(), .01),
         );
         expect(dock.height, lessThanOrEqualTo(120));
         expect(body.bottom, dock.top);

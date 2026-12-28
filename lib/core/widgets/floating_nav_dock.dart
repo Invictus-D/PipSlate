@@ -5,7 +5,7 @@ import 'blur_pill.dart';
 
 /// The content scrolls behind the pill, but its final row must clear the dock.
 double dockInset(BuildContext context) =>
-    MediaQuery.viewPaddingOf(context).bottom + 116;
+    MediaQuery.viewPaddingOf(context).bottom + 78;
 
 class FloatingNavDock extends StatelessWidget {
   const FloatingNavDock({
@@ -25,73 +25,116 @@ class FloatingNavDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final labelHeight = MediaQuery.textScalerOf(
       context,
-    ).scale(12).clamp(12.0, 24.0);
+    ).scale(10.5).clamp(10.5, 19.0);
+    final dockHeight = 36 + labelHeight;
+    final clampedIndex = currentIndex.clamp(0, tabs.length - 1);
+    final alignX = tabs.length > 1
+        ? -1.0 + (2.0 * clampedIndex / (tabs.length - 1))
+        : 0.0;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 10),
         child: Align(
           alignment: Alignment.bottomCenter,
           heightFactor: 1,
           child: LayoutBuilder(
             builder: (context, box) => SizedBox(
-              width: (box.maxWidth * .88).clamp(0.0, 420.0),
+              width: (box.maxWidth * .78).clamp(0.0, 320.0),
               child: BlurPill(
-                sigma: blur ? 12 : 0,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                sigma: blur ? 18 : 0,
+                elevated: true,
+                padding: const EdgeInsets.all(4),
                 child: SizedBox(
-                  height: 56 + labelHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  height: dockHeight,
+                  child: Stack(
                     children: [
-                      for (final (index, tab) in tabs.indexed)
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            selected: currentIndex == index,
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(60),
-                                onTap: () => onSelectTab(index),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 3,
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        currentIndex == index ? tab.$3 : tab.$2,
-                                        color: index == currentIndex
-                                            ? c.accent
-                                            : c.textPrimary,
-                                        size: 25,
-                                      ),
-                                      const SizedBox(height: 3),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          tab.$1,
-                                          maxLines: 1,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: index == currentIndex
-                                                ? c.accent
-                                                : c.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                      AnimatedAlign(
+                        alignment: Alignment(alignX, 0),
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: FractionallySizedBox(
+                          widthFactor: 1 / tabs.length,
+                          heightFactor: 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.13)
+                                  : c.accent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.14)
+                                    : c.accent.withValues(alpha: 0.18),
+                                width: 0.75,
                               ),
                             ),
                           ),
                         ),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (index, tab) in tabs.indexed)
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                selected: clampedIndex == index,
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: () => onSelectTab(index),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            clampedIndex == index
+                                                ? tab.$3
+                                                : tab.$2,
+                                            color: index == clampedIndex
+                                                ? c.accent
+                                                : c.textPrimary,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(height: 1.5),
+                                          FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              tab.$1,
+                                              maxLines: 1,
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight:
+                                                    index == clampedIndex
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: index == clampedIndex
+                                                    ? c.accent
+                                                    : c.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -108,38 +151,50 @@ class JournalSwitch extends StatelessWidget implements PreferredSizeWidget {
   const JournalSwitch({super.key, required this.calendar});
   final bool calendar;
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => const Size.fromHeight(54);
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-    child: BlurPill(
-      padding: EdgeInsets.zero,
-      child: Row(
-        children: [
-          for (final isCalendar in [false, true])
-            Expanded(
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  backgroundColor: isCalendar == calendar
-                      ? context.colors.accentSoft
-                      : null,
-                  foregroundColor: isCalendar == calendar
-                      ? context.colors.accent
-                      : context.colors.textSecondary,
-                ),
-                onPressed: () {
-                  if (calendar != isCalendar) {
-                    context.go(isCalendar ? '/calendar' : '/trades');
-                  }
-                },
-                child: FittedBox(
-                  child: Text(isCalendar ? 'Calendar' : 'Trades'),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: BlurPill(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          children: [
+            for (final isCalendar in [false, true])
+              Expanded(
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: const StadiumBorder(),
+                    backgroundColor: isCalendar == calendar
+                        ? c.accentSoft
+                        : null,
+                    foregroundColor: isCalendar == calendar
+                        ? c.accent
+                        : c.textSecondary,
+                  ),
+                  onPressed: () {
+                    if (calendar != isCalendar) {
+                      context.go(isCalendar ? '/calendar' : '/trades');
+                    }
+                  },
+                  child: FittedBox(
+                    child: Text(
+                      isCalendar ? 'Calendar' : 'Trades',
+                      style: TextStyle(
+                        fontWeight: isCalendar == calendar
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

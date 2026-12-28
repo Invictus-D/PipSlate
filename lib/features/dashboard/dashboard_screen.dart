@@ -88,16 +88,38 @@ class DashboardScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      IconButton.filled(
-                        tooltip: 'Cloud account',
-                        onPressed: () => context.push('/cloud'),
-                        icon: const Icon(Icons.person_rounded),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: c.surfaceElevated,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.border, width: 0.9),
+                        ),
+                        child: IconButton(
+                          tooltip: 'Cloud account',
+                          onPressed: () => context.push('/cloud'),
+                          icon: Icon(
+                            Icons.person_rounded,
+                            color: c.textPrimary,
+                          ),
+                        ),
                       ),
-                      const Expanded(child: Center(child: GlobalAccountPill())),
-                      IconButton(
-                        tooltip: 'Tools & settings',
-                        onPressed: () => context.push('/more'),
-                        icon: const Icon(Icons.tune_rounded),
+                      const Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: Center(child: GlobalAccountPill()),
+                        ),
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: c.surfaceElevated,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.border, width: 0.9),
+                        ),
+                        child: IconButton(
+                          tooltip: 'Tools & settings',
+                          onPressed: () => context.push('/more'),
+                          icon: Icon(Icons.tune_rounded, color: c.textPrimary),
+                        ),
                       ),
                     ],
                   ),
@@ -165,26 +187,27 @@ class DashboardScreen extends ConsumerWidget {
                     },
                   ),
 
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Activity',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Text(
-                            limit == null
-                                ? '$count trades today'
-                                : '$count of $limit trades',
-                            style: TextStyle(color: c.textMuted),
-                          ),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Activity',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            Text(
+                              limit == null
+                                  ? '$count trades today'
+                                  : '$count of $limit trades',
+                              style: TextStyle(color: c.textMuted),
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 12),
                       FilledButton(
                         onPressed: () => context.push('/trades/new'),
                         child: const Text('Add Trade'),
@@ -199,13 +222,23 @@ class DashboardScreen extends ConsumerWidget {
                   for (final t in todayRows.take(4))
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Text(
-                        TimeOfDay.fromDateTime(
-                          (t.exitAt ?? t.entryAt).toLocal(),
-                        ).format(context),
-                        style: TextStyle(color: c.textMuted),
+                      leading: SizedBox(
+                        width: 68,
+                        child: Text(
+                          TimeOfDay.fromDateTime(
+                            (t.exitAt ?? t.entryAt).toLocal(),
+                          ).format(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tabularStyle(
+                            TextStyle(fontSize: 12, color: c.textMuted),
+                          ),
+                        ),
                       ),
-                      title: Text(t.symbol),
+                      title: Text(
+                        t.symbol,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       subtitle: Text(
                         t.direction == TradeDirection.long ? 'Buy' : 'Sell',
                         style: TextStyle(
@@ -394,12 +427,16 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  if (recent.isNotEmpty) ...[
+                  if (recent.any(
+                    (t) => !todayRows.take(4).any((d) => d.id == t.id),
+                  )) ...[
                     Text(
                       'Recent trades · filtered',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    for (final trade in recent)
+                    for (final trade in recent.where(
+                      (t) => !todayRows.take(4).any((d) => d.id == t.id),
+                    ))
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         onTap: () => context.push('/trades/${trade.id}'),

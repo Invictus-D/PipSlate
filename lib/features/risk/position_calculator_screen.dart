@@ -134,7 +134,7 @@ class _PositionCalculatorScreenState
     return Scaffold(
       appBar: AppBar(title: const Text('Position size')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
         children: [
           // Inputs Card.
           AppCard(
@@ -297,21 +297,20 @@ class _PositionCalculatorScreenState
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        runSpacing: 6,
+                      Row(
                         children: [
-                          Text(
-                            'RECOMMENDED SIZE',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
-                              color: c.textMuted,
+                          Expanded(
+                            child: Text(
+                              'RECOMMENDED SIZE',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: c.textMuted,
+                              ),
                             ),
                           ),
-
+                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 9,
@@ -509,20 +508,18 @@ class _TargetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      runSpacing: 6,
+    return Row(
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: c.textSecondary,
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: c.textSecondary,
+            ),
           ),
         ),
-
         Text(
           AppFormatters.price(price),
           style: tabularStyle(

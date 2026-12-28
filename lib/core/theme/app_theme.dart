@@ -21,7 +21,7 @@ class AppTheme {
       primary: c.accent,
       onPrimary: brightness == Brightness.dark ? Colors.black : Colors.white,
       secondary: c.profit,
-      onSecondary: Colors.white,
+      onSecondary: brightness == Brightness.dark ? Colors.black : Colors.white,
       error: c.loss,
       onError: Colors.white,
       surface: c.surface,
@@ -48,9 +48,9 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          fontSize: 24,
+          fontSize: 22,
           fontWeight: FontWeight.w700,
-          letterSpacing: -0.6,
+          letterSpacing: -0.5,
           color: c.textPrimary,
         ),
       ),
@@ -69,7 +69,7 @@ class AppTheme {
       tabBarTheme: TabBarThemeData(
         indicator: BoxDecoration(
           color: c.accentSoft,
-          borderRadius: BorderRadius.circular(99),
+          borderRadius: BorderRadius.circular(999),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,
@@ -80,7 +80,10 @@ class AppTheme {
         color: c.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.border, width: 1),
+        ),
       ),
       textTheme: baseText.copyWith(
         headlineMedium: baseText.headlineMedium?.copyWith(
@@ -108,10 +111,10 @@ class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
           shape: const StadiumBorder(),
-          backgroundColor: brightness == Brightness.dark
-              ? const Color(0xFF006DB3)
-              : c.accent,
-          foregroundColor: Colors.white,
+          backgroundColor: c.accent,
+          foregroundColor: brightness == Brightness.dark
+              ? Colors.black
+              : Colors.white,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -121,7 +124,7 @@ class AppTheme {
             EdgeInsets.symmetric(horizontal: 9),
           ),
           shape: const WidgetStatePropertyAll(StadiumBorder()),
-          side: const WidgetStatePropertyAll(BorderSide.none),
+          side: WidgetStatePropertyAll(BorderSide(color: c.border)),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
                 ? c.accent
@@ -139,20 +142,20 @@ class AppTheme {
         errorMaxLines: 3,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: 15,
+          vertical: 14,
         ),
         filled: true,
-        fillColor: c.surface,
+        fillColor: c.surfaceElevated,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: c.accent, width: 1.5),
         ),
       ),

@@ -146,7 +146,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           // Day auto-summary card.
           AppCard(
@@ -301,16 +301,15 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 14),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: 6,
+                Row(
                   children: [
-                    Text(
-                      'Discipline / Adherence Score',
-                      style: TextStyle(fontSize: 12, color: c.textMuted),
+                    Expanded(
+                      child: Text(
+                        'Discipline / Adherence Score',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
                     ),
-
+                    const SizedBox(width: 8),
                     Text(
                       '${_disciplineScore.round()} / 100',
                       style: tabularStyle(

@@ -138,7 +138,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
     final prefs = ref.watch(userPreferencesProvider);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
       children: [
         // Supabase Backend Connection Setup.
         if (!session.isConfigured)
@@ -176,10 +176,6 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.accent,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                    ),
                     onPressed: _busy
                         ? null
                         : () => _runAction(
@@ -250,20 +246,20 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: 6,
+                Row(
                   children: [
-                    TextButton(
-                      onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                      child: Text(
-                        _isSignUp
-                            ? 'Have an account? Sign In'
-                            : 'Create Account',
+                    Flexible(
+                      child: TextButton(
+                        onPressed: () => setState(() => _isSignUp = !_isSignUp),
+                        child: Text(
+                          _isSignUp
+                              ? 'Have an account? Sign In'
+                              : 'Create Account',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
-
+                    const Spacer(),
                     TextButton(
                       onPressed: _busy || _emailCtrl.text.trim().isEmpty
                           ? null
@@ -380,16 +376,14 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                 ],
               ),
               const SizedBox(height: 12),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: 6,
+              Row(
                 children: [
-                  Text(
-                    'Default Risk % / Trade',
-                    style: TextStyle(fontSize: 12, color: c.textMuted),
+                  Expanded(
+                    child: Text(
+                      'Default Risk % / Trade',
+                      style: TextStyle(fontSize: 12, color: c.textMuted),
+                    ),
                   ),
-
                   Text(
                     '${prefs.defaultRiskPct.toStringAsFixed(1)}%',
                     style: tabularStyle(
@@ -476,22 +470,21 @@ class _CloudSyncTab extends ConsumerWidget {
     };
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
       children: [
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: 6,
+              Row(
                 children: [
-                  Text(
-                    'Cloud Sync Status',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Expanded(
+                    child: Text(
+                      'Cloud Sync Status',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-
+                  const SizedBox(width: 8),
                   BlurPill(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -656,7 +649,7 @@ class _BrokerApiTab extends ConsumerWidget {
         accounts.where((a) => a.id == selected).firstOrNull ??
         accounts.firstOrNull;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
       children: [
         Text(
           'Import completed spot trades',

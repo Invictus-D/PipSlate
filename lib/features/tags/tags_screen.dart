@@ -225,7 +225,7 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
               .where((tag) => tag.name.toLowerCase().contains(_search))
               .toList();
           return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 36),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
             itemCount: results.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, index) {

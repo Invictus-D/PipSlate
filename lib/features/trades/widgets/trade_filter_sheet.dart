@@ -67,7 +67,6 @@ class _SheetContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final filter = ref.watch(tradeFilterProvider);
     final notifier = ref.read(tradeFilterProvider.notifier);
     final accounts =
@@ -319,14 +318,6 @@ class _SheetContent extends ConsumerWidget {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.accent,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(
                   'Show $resultCount ${resultCount == 1 ? 'Trade' : 'Trades'}',

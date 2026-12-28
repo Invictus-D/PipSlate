@@ -25,7 +25,10 @@ class AppCard extends StatelessWidget {
 
     return Material(
       color: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: radius),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: c.border, width: 1),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,

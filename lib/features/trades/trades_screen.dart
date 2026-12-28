@@ -149,12 +149,6 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                     ),
                     const SizedBox(height: 18),
                     FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: c.accent,
-                        foregroundColor: Theme.of(
-                          context,
-                        ).colorScheme.onPrimary,
-                      ),
                       onPressed: () => context.push('/trades/new'),
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('Log First Trade'),
@@ -180,9 +174,10 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
           return CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 sliver: SliverToBoxAdapter(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // Search field across symbol, notes, rationale, setup, and tags.
                       TextField(
@@ -224,97 +219,110 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
 
                       // Horizontal frosted Blur Pill filter & quick-chip strip.
                       SizedBox(
-                        height: 48,
+                        height: 40,
                         child: ListView(
                           scrollDirection: Axis.horizontal,
                           children: [
-                            BlurPill(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              borderColor: filter.hasActiveFilters
-                                  ? c.accent
-                                  : c.blurBorder,
-                              onTap: () => TradeFilterSheet.open(context),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.tune_rounded,
-                                    size: 15,
-                                    color: filter.hasActiveFilters
-                                        ? c.accent
-                                        : c.textPrimary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    filter.activeFilterCount > 0
-                                        ? 'Filters (${filter.activeFilterCount})'
-                                        : 'Filters',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                            Center(
+                              child: BlurPill(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                borderColor: filter.hasActiveFilters
+                                    ? c.accent
+                                    : c.blurBorder,
+                                onTap: () => TradeFilterSheet.open(context),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.tune_rounded,
+                                      size: 15,
                                       color: filter.hasActiveFilters
                                           ? c.accent
                                           : c.textPrimary,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      filter.activeFilterCount > 0
+                                          ? 'Filters (${filter.activeFilterCount})'
+                                          : 'Filters',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: filter.hasActiveFilters
+                                            ? c.accent
+                                            : c.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
-                            _QuickFilterChip(
-                              label: 'Win',
-                              active: filter.outcome == TradeOutcomeFilter.win,
-                              activeColor: c.profit,
-                              onTap: () => notifier.setOutcome(
-                                filter.outcome == TradeOutcomeFilter.win
-                                    ? TradeOutcomeFilter.all
-                                    : TradeOutcomeFilter.win,
+                            Center(
+                              child: _QuickFilterChip(
+                                label: 'Win',
+                                active: filter.outcome == TradeOutcomeFilter.win,
+                                activeColor: c.profit,
+                                onTap: () => notifier.setOutcome(
+                                  filter.outcome == TradeOutcomeFilter.win
+                                      ? TradeOutcomeFilter.all
+                                      : TradeOutcomeFilter.win,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
-                            _QuickFilterChip(
-                              label: 'Loss',
-                              active: filter.outcome == TradeOutcomeFilter.loss,
-                              activeColor: c.loss,
-                              onTap: () => notifier.setOutcome(
-                                filter.outcome == TradeOutcomeFilter.loss
-                                    ? TradeOutcomeFilter.all
-                                    : TradeOutcomeFilter.loss,
+                            Center(
+                              child: _QuickFilterChip(
+                                label: 'Loss',
+                                active:
+                                    filter.outcome == TradeOutcomeFilter.loss,
+                                activeColor: c.loss,
+                                onTap: () => notifier.setOutcome(
+                                  filter.outcome == TradeOutcomeFilter.loss
+                                      ? TradeOutcomeFilter.all
+                                      : TradeOutcomeFilter.loss,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
-                            _QuickFilterChip(
-                              label: 'Open',
-                              active: filter.status == TradeStatus.open,
-                              activeColor: c.accent,
-                              onTap: () => notifier.setStatus(
-                                filter.status == TradeStatus.open
-                                    ? null
-                                    : TradeStatus.open,
+                            Center(
+                              child: _QuickFilterChip(
+                                label: 'Open',
+                                active: filter.status == TradeStatus.open,
+                                activeColor: c.accent,
+                                onTap: () => notifier.setStatus(
+                                  filter.status == TradeStatus.open
+                                      ? null
+                                      : TradeStatus.open,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
                             for (final market in TradeMarket.supported) ...[
-                              _QuickFilterChip(
-                                label: market.label,
-                                active: filter.markets.contains(market),
-                                activeColor: c.accent,
-                                onTap: () => notifier.toggleMarket(market),
+                              Center(
+                                child: _QuickFilterChip(
+                                  label: market.label,
+                                  active: filter.markets.contains(market),
+                                  activeColor: c.accent,
+                                  onTap: () => notifier.toggleMarket(market),
+                                ),
                               ),
                               const SizedBox(width: 6),
                             ],
                             if (filter.hasActiveFilters ||
                                 filter.hasNonDefaultSort) ...[
-                              const SizedBox(width: 8),
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
+                              const SizedBox(width: 4),
+                              Center(
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  onPressed: _resetFilters,
+                                  child: const Text('Reset'),
                                 ),
-                                onPressed: _resetFilters,
-                                child: const Text('Reset'),
                               ),
                             ],
                           ],
@@ -323,29 +331,32 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                       const SizedBox(height: 12),
 
                       // Summary strip reflecting currently filtered trades.
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        runSpacing: 6,
+                      Row(
                         children: [
-                          _SummaryChip(
-                            label: 'Shown',
-                            value: '${filteredTrades.length}',
-                            color: c.textPrimary,
+                          Expanded(
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                _SummaryChip(
+                                  label: 'Shown',
+                                  value: '${filteredTrades.length}',
+                                  color: c.textPrimary,
+                                ),
+                                _SummaryChip(
+                                  label: 'Open',
+                                  value: '$openCount',
+                                  color: openCount > 0 ? c.accent : c.textMuted,
+                                ),
+                                _SummaryChip(
+                                  label: 'Closed',
+                                  value: '$closedCount',
+                                  color: c.textSecondary,
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(width: 8),
-                          _SummaryChip(
-                            label: 'Open',
-                            value: '$openCount',
-                            color: openCount > 0 ? c.accent : c.textMuted,
-                          ),
-                          const SizedBox(width: 8),
-                          _SummaryChip(
-                            label: 'Closed',
-                            value: '$closedCount',
-                            color: c.textSecondary,
-                          ),
-
                           Text(
                             currencies.length > 1
                                 ? 'Mixed FX'
@@ -405,7 +416,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                 )
               else
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(20, 6, 20, dockInset(context)),
+                  padding: EdgeInsets.fromLTRB(16, 6, 16, dockInset(context)),
                   sliver: SliverList.separated(
                     itemCount: filteredTrades.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -594,8 +605,8 @@ class _TradeLogCard extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
-      borderRadius: 14,
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      borderRadius: 16,
+      padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

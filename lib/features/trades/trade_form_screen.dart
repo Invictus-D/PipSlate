@@ -1066,23 +1066,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               icon: const Icon(Icons.dialpad_rounded),
               onPressed: _isSaving ? null : () => _openPad(_entryPriceCtrl),
             ),
-          TextButton(
-            onPressed: _isSaving ? null : _save,
-            child: _isSaving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    'Save',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: c.accent,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -1156,9 +1140,11 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                     ? 'Choose or type a symbol'
                     : null,
               ),
-              if (!_isEditing)
+              if (!_isEditing) ...[
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
+                  runSpacing: 4,
                   children: [
                     for (final symbol in _market.shortcuts)
                       ActionChip(
@@ -1178,6 +1164,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       ),
                   ],
                 ),
+              ],
+              const SizedBox(height: 10),
               SegmentedButton<TradeDirection>(
                 showSelectedIcon: false,
                 style: ButtonStyle(
@@ -1270,22 +1258,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                     ],
                   ],
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.dialpad_rounded),
-                    label: const Text('Quick keypad'),
-                    onPressed: _isSaving
-                        ? null
-                        : () => _openPad(
-                            _entryPriceCtrl.text.isNotEmpty &&
-                                    _status == TradeStatus.closed
-                                ? _exitPriceCtrl
-                                : _entryPriceCtrl,
-                          ),
-                  ),
-                ),
                 if (_lots) ...[
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 6,
                     children: [
@@ -1430,7 +1404,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                         preview.avgEntryPrice > 0 &&
                         preview.totalExitQty > 0 &&
                         (preview.avgExitPrice ?? 0) > 0
-                    ? _LivePreviewBanner(trade: preview)
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _LivePreviewBanner(trade: preview),
+                      )
                     : const SizedBox.shrink(),
               ),
               ListTile(
@@ -1478,22 +1455,23 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        runSpacing: 6,
+                      Row(
                         children: [
-                          Text(
-                            'Stop Loss & Target',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              'Stop Loss & Target',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
-
                           _live(
                             (t) => Text(
                               t.plannedRr == null
                                   ? ''
                                   : '1 : ${t.plannedRr!.toStringAsFixed(2)}',
-                              style: TextStyle(color: c.accent),
+                              style: TextStyle(
+                                color: c.accent,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
@@ -1552,19 +1530,18 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                         borderRadius: BorderRadius.circular(8),
                         onTap: () =>
                             setState(() => _showCharges = !_showCharges),
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          runSpacing: 6,
+                        child: Row(
                           children: [
-                            Text(
-                              'Fees',
-                              style: Theme.of(context).textTheme.titleMedium,
+                            Expanded(
+                              child: Text(
+                                'Fees',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
                             ),
-
                             _live(
                               (t) => Text(AppFormatters.amount(t.totalCharges)),
                             ),
+                            const SizedBox(width: 4),
                             Icon(
                               _showCharges
                                   ? Icons.expand_less_rounded
@@ -1598,10 +1575,12 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                         ),
                         if (_sttCtrl.text.isNotEmpty ||
                             _gstCtrl.text.isNotEmpty) ...[
+                          const SizedBox(height: 10),
                           TextFormField(
                             controller: _sttCtrl,
                             decoration: const InputDecoration(labelText: 'STT'),
                           ),
+                          const SizedBox(height: 10),
                           TextFormField(
                             controller: _gstCtrl,
                             decoration: const InputDecoration(labelText: 'GST'),
@@ -1644,6 +1623,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                     hintText: 'e.g. ORB Breakout, Pullback',
                   ),
                 ),
+                const SizedBox(height: 12),
                 // Trade Rationale & Notes.
                 AppCard(
                   child: Column(
@@ -1797,16 +1777,16 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            runSpacing: 6,
+                          Row(
                             children: [
-                              Text(
-                                'Tags',
-                                style: Theme.of(context).textTheme.titleMedium,
+                              Expanded(
+                                child: Text(
+                                  'Tags',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
                               ),
-
                               TextButton.icon(
                                 onPressed: () => context.push('/tags'),
                                 icon: const Icon(Icons.edit_outlined, size: 15),
@@ -1917,16 +1897,16 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            runSpacing: 6,
+                          Row(
                             children: [
-                              Text(
-                                'Psychology & Playbook',
-                                style: Theme.of(context).textTheme.titleMedium,
+                              Expanded(
+                                child: Text(
+                                  'Psychology & Playbook',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
                               ),
-
                               TextButton.icon(
                                 onPressed: () => context.push('/psychology'),
                                 icon: const Icon(
@@ -2189,20 +2169,18 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           const Divider(height: 22),
 
                           // Discipline score (Auto or Manual Override).
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            runSpacing: 6,
+                          Row(
                             children: [
-                              Text(
-                                'Discipline Score',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: c.textPrimary,
+                              Expanded(
+                                child: Text(
+                                  'Discipline Score',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary,
+                                  ),
                                 ),
                               ),
-
                               Text(
                                 '$effectiveScore / 100',
                                 style: tabularStyle(

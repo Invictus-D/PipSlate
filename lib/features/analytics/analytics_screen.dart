@@ -67,13 +67,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           Padding(
             padding: EdgeInsets.only(right: 16),
             child: Center(
-              child: SizedBox(width: 144, child: GlobalAccountPill()),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 160),
+                child: GlobalAccountPill(),
+              ),
             ),
           ),
         ],
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(20, 8, 20, dockInset(context)),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, dockInset(context)),
         children: [
           const GlobalAnalyticsFilterBar(),
           const SizedBox(height: 16),
@@ -106,20 +109,20 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    runSpacing: 6,
-                    spacing: 6,
+                  Row(
                     children: [
-                      Text(
-                        'Performance',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: c.textMuted,
+                      Expanded(
+                        child: Text(
+                          'Performance',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: c.textMuted,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
@@ -270,28 +273,32 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    runSpacing: 6,
+                  Row(
                     children: [
-                      Text(
-                        'Equity & Drawdown',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Expanded(
+                        child: Text(
+                          'Equity & Drawdown',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-
-                      if (report.isInDrawdown)
-                        Text(
-                          'DD ${AppFormatters.amount(-report.currentDrawdown)}'
-                          '${report.recoveryNeededPct > 0 ? ' (+${report.recoveryNeededPct.toStringAsFixed(1)}% to recover)' : ''}',
-                          style: tabularStyle(
-                            TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: c.loss,
+                      if (report.isInDrawdown) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'DD ${AppFormatters.amount(-report.currentDrawdown)}'
+                            '${report.recoveryNeededPct > 0 ? ' (+${report.recoveryNeededPct.toStringAsFixed(1)}% to recover)' : ''}',
+                            textAlign: TextAlign.right,
+                            overflow: TextOverflow.ellipsis,
+                            style: tabularStyle(
+                              TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: c.loss,
+                              ),
                             ),
                           ),
                         ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -330,17 +337,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    runSpacing: 6,
+                  Row(
                     children: [
-                      Text(
-                        'R-Multiple Distribution',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Expanded(
+                        child: Text(
+                          'R-Multiple Distribution',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-
-                      if (report.avgRMultiple != null)
+                      if (report.avgRMultiple != null) ...[
+                        const SizedBox(width: 8),
                         Text(
                           'Avg ${AppFormatters.rMultiple(report.avgRMultiple!)}',
                           style: tabularStyle(
@@ -351,6 +357,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                             ),
                           ),
                         ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -377,7 +384,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
-                    height: 34,
+                    height: 36,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: _BreakdownTab.values.length,
@@ -385,24 +392,31 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       itemBuilder: (context, idx) {
                         final tab = _BreakdownTab.values[idx];
                         final active = tab == _activeTab;
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () => setState(() => _activeTab = tab),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: active ? c.accent : c.surfaceElevated,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              tab.label,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: active ? Colors.white : c.textSecondary,
+                        return Center(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () => setState(() => _activeTab = tab),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: active ? c.accent : c.surfaceElevated,
+                                borderRadius: BorderRadius.circular(999),
+                                border: active
+                                    ? null
+                                    : Border.all(color: c.border),
+                              ),
+                              child: Text(
+                                tab.label,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: active
+                                      ? Theme.of(context).colorScheme.onPrimary
+                                      : c.textSecondary,
+                                ),
                               ),
                             ),
                           ),

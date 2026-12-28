@@ -52,18 +52,24 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                 Expanded(
                   child: TextButton(
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 48),
+                      minimumSize: const Size(0, 38),
                       padding: EdgeInsets.zero,
+                      shape: const StadiumBorder(),
                       backgroundColor: filter.timeframe == tf ? c.accent : null,
-                      foregroundColor:
-                          filter.timeframe == tf &&
-                              Theme.of(context).brightness == Brightness.dark
-                          ? Colors.black
+                      foregroundColor: filter.timeframe == tf
+                          ? Theme.of(context).colorScheme.onPrimary
                           : c.textPrimary,
                     ),
                     onPressed: () => notifier.setTimeframe(tf),
                     child: FittedBox(
-                      child: Text(const ['1D', '1W', '1M', '1Y'][index]),
+                      child: Text(
+                        const ['1D', '1W', '1M', '1Y'][index],
+                        style: TextStyle(
+                          fontWeight: filter.timeframe == tf
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -71,7 +77,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
           ),
         ),
         SizedBox(
-          height: 52,
+          height: 46,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
@@ -80,63 +86,78 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                 DashboardTimeframe.mtd,
                 DashboardTimeframe.ytd,
               ])
-                TextButton(
-                  onPressed: () => notifier.setTimeframe(tf),
-                  child: Text(
-                    tf.label,
-                    style: TextStyle(
-                      color: filter.timeframe == tf
-                          ? c.accent
-                          : c.textSecondary,
+                Center(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    onPressed: () => notifier.setTimeframe(tf),
+                    child: Text(
+                      tf.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: filter.timeframe == tf
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: filter.timeframe == tf
+                            ? c.accent
+                            : c.textSecondary,
+                      ),
                     ),
                   ),
                 ),
-              BlurPill(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                borderColor: filter.extraFilterCount > 0
-                    ? c.accent
-                    : c.blurBorder,
-                onTap: () => _openExtraFiltersSheet(context, ref),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.tune_rounded,
-                      size: 14,
-                      color: filter.extraFilterCount > 0
-                          ? c.accent
-                          : c.textPrimary,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      filter.extraFilterCount > 0
-                          ? 'More (${filter.extraFilterCount})'
-                          : 'More',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+              const SizedBox(width: 4),
+              Center(
+                child: BlurPill(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  borderColor: filter.extraFilterCount > 0
+                      ? c.accent
+                      : c.blurBorder,
+                  onTap: () => _openExtraFiltersSheet(context, ref),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.tune_rounded,
+                        size: 14,
                         color: filter.extraFilterCount > 0
                             ? c.accent
                             : c.textPrimary,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 5),
+                      Text(
+                        filter.extraFilterCount > 0
+                            ? 'More (${filter.extraFilterCount})'
+                            : 'More',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: filter.extraFilterCount > 0
+                              ? c.accent
+                              : c.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (filter.hasAnyFilter) ...[
                 const SizedBox(width: 6),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+                Center(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () {
+                      notifier.resetAll();
+                      ref.read(activeAccountIdProvider.notifier).select(null);
+                    },
+                    child: const Text('Reset'),
                   ),
-                  onPressed: () {
-                    notifier.resetAll();
-                    ref.read(activeAccountIdProvider.notifier).select(null);
-                  },
-                  child: const Text('Reset'),
                 ),
               ],
             ],
@@ -393,14 +414,6 @@ class _ExtraFiltersContent extends ConsumerWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.accent,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text(
                   'Done',

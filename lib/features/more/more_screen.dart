@@ -19,7 +19,7 @@ class MoreScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Tools & Settings')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,

@@ -53,7 +53,10 @@ class CalendarScreen extends ConsumerWidget {
           Padding(
             padding: EdgeInsets.only(right: 16),
             child: Center(
-              child: SizedBox(width: 144, child: GlobalAccountPill()),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 160),
+                child: GlobalAccountPill(),
+              ),
             ),
           ),
         ],
@@ -62,45 +65,49 @@ class CalendarScreen extends ConsumerWidget {
         padding: EdgeInsets.fromLTRB(16, 6, 16, dockInset(context)),
         children: [
           // Floating frosted Blur Pill month/year switcher + Today button.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              BlurPill(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Previous month',
-                      onPressed: monthNotifier.prevMonth,
-                      icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                    ),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '${_months[activeMonth.month - 1]} ${activeMonth.year}',
-                          style: tabularStyle(
-                            TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: c.textPrimary,
+              Flexible(
+                child: BlurPill(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Previous month',
+                        onPressed: monthNotifier.prevMonth,
+                        icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                      ),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${_months[activeMonth.month - 1]} ${activeMonth.year}',
+                            style: tabularStyle(
+                              TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: c.textPrimary,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Next month',
-                      onPressed: monthNotifier.nextMonth,
-                      icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                    ),
-                  ],
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Next month',
+                        onPressed: monthNotifier.nextMonth,
+                        icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
@@ -234,20 +241,26 @@ class CalendarScreen extends ConsumerWidget {
           const SizedBox(height: 12),
 
           // Compact legend & hint.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 6,
+          Row(
             children: [
-              _LegendDot(color: c.loss.withValues(alpha: 0.45), label: 'Loss'),
-              const SizedBox(width: 10),
-              _LegendDot(
-                color: c.profit.withValues(alpha: 0.45),
-                label: 'Profit',
+              Expanded(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  children: [
+                    _LegendDot(
+                      color: c.loss.withValues(alpha: 0.5),
+                      label: 'Loss',
+                    ),
+                    _LegendDot(
+                      color: c.profit.withValues(alpha: 0.5),
+                      label: 'Profit',
+                    ),
+                    _LegendDot(color: c.accent, label: 'Review'),
+                  ],
+                ),
               ),
-              const SizedBox(width: 10),
-              _LegendDot(color: c.accent, label: 'Review'),
-
+              const SizedBox(width: 8),
               Text(
                 'Tap day or Wk',
                 style: TextStyle(fontSize: 11, color: c.textMuted),

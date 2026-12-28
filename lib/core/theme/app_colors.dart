@@ -60,8 +60,8 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x2600A4FF),
     warning: Color(0xFFF59E0B),
     warningSoft: Color(0x26F59E0B),
-    blurFill: Color(0xC01E2329),
-    blurBorder: Color(0x00000000),
+    blurFill: Color(0xAD181C24),
+    blurBorder: Color(0x28FFFFFF),
   );
 
   /// Option 2: Minimalist Light Journal (Notion / Apple Stocks vibe).
@@ -81,8 +81,8 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x1A2563EB),
     warning: Color(0xFFD97706),
     warningSoft: Color(0x1FD97706),
-    blurFill: Color(0xCCFFFFFF),
-    blurBorder: Color(0x00000000),
+    blurFill: Color(0xD6FFFFFF),
+    blurBorder: Color(0x1F0F172A),
   );
 
   Color pnlColor(double value) {

@@ -230,7 +230,7 @@ class TradeDetailScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
         children: [
           // Hero Summary Card.
           AppCard(
@@ -378,23 +378,23 @@ class TradeDetailScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: 6,
+                Row(
                   children: [
-                    Text(
-                      'Executions & Scaling',
-                      style: Theme.of(context).textTheme.titleMedium,
+                    Expanded(
+                      child: Text(
+                        'Executions & Scaling',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
-
-                    if (trade.remainingQty > 0)
+                    if (trade.remainingQty > 0) ...[
+                      const SizedBox(width: 8),
                       TextButton.icon(
                         onPressed: () =>
                             _openAddExitLegDialog(context, ref, trade),
                         icon: const Icon(Icons.add_rounded, size: 16),
                         label: const Text('Add Exit'),
                       ),
+                    ],
                   ],
                 ),
                 if (trade.executions.isEmpty)
@@ -695,17 +695,16 @@ class _SlTpComparisonCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 6,
+          Row(
             children: [
-              Text(
-                'SL vs Target vs Actual Exit',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: Text(
+                  'SL vs Target vs Actual Exit',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-
-              if (trade.plannedRr != null)
+              if (trade.plannedRr != null) ...[
+                const SizedBox(width: 8),
                 Text(
                   '1:${trade.plannedRr!.toStringAsFixed(2)} R:R',
                   style: tabularStyle(
@@ -716,6 +715,7 @@ class _SlTpComparisonCard extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 16),
@@ -755,7 +755,7 @@ class _SlTpComparisonCard extends StatelessWidget {
                         child: _MarkerDot(
                           color: c.pnlColor(trade.netPnl),
                           size: 14,
-                          borderColor: Colors.white,
+                          borderColor: c.textPrimary,
                         ),
                       ),
                   ],
@@ -896,20 +896,19 @@ class _AmountRow extends StatelessWidget {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: 6,
+      child: Row(
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: bold ? 14 : 13,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-              color: bold ? c.textPrimary : c.textSecondary,
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: bold ? 14 : 13,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+                color: bold ? c.textPrimary : c.textSecondary,
+              ),
             ),
           ),
-
+          const SizedBox(width: 12),
           Text(
             value,
             style: tabularStyle(
@@ -954,17 +953,16 @@ class _PsychologySummaryCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 6,
+          Row(
             children: [
-              Text(
-                'Psychology & Discipline',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: Text(
+                  'Psychology & Discipline',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-
-              if (score != null)
+              if (score != null) ...[
+                const SizedBox(width: 8),
                 _PillBadge(
                   label: 'SCORE $score/100',
                   fg: score >= 80
@@ -980,6 +978,7 @@ class _PsychologySummaryCard extends ConsumerWidget {
                               : c.loss)
                           .withValues(alpha: 0.14),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 10),
