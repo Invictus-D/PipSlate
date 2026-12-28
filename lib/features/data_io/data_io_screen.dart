@@ -32,8 +32,12 @@ class DataIoScreen extends ConsumerWidget {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Import, Export & Backup'),
+          title: const Text('Data & backup'),
           bottom: TabBar(
+            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+            isScrollable:
+                MediaQuery.sizeOf(context).width < 360 ||
+                MediaQuery.textScalerOf(context).scale(14) > 16,
             indicatorColor: c.accent,
             labelColor: c.accent,
             unselectedLabelColor: c.textMuted,

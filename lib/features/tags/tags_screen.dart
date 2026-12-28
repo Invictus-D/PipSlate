@@ -8,9 +8,15 @@ import '../trades/application/tags_controller.dart';
 import '../trades/domain/trade_models.dart';
 
 /// Phase 2 Custom Tags Manager: create, rename, color-code, and delete tags.
-class TagsScreen extends ConsumerWidget {
+class TagsScreen extends ConsumerStatefulWidget {
   const TagsScreen({super.key});
 
+  @override
+  ConsumerState<TagsScreen> createState() => _TagsScreenState();
+}
+
+class _TagsScreenState extends ConsumerState<TagsScreen> {
+  String _search = '';
   Future<void> _openEditor(
     BuildContext context,
     WidgetRef ref, {
@@ -25,6 +31,7 @@ class TagsScreen extends ConsumerWidget {
         builder: (ctx, setDialogState) {
           final c = ctx.colors;
           return AlertDialog(
+            scrollable: true,
             title: Text(existing == null ? 'New Custom Tag' : 'Edit Tag'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -151,13 +158,13 @@ class TagsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.colors;
     final tagsAsync = ref.watch(tagsStreamProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Custom Tags'),
+        title: const Text('Tags'),
         actions: [
           IconButton(
             tooltip: 'Create Tag',
@@ -212,12 +219,33 @@ class TagsScreen extends ConsumerWidget {
             );
           }
 
+          final results = tags
+              .where((tag) => tag.name.toLowerCase().contains(_search))
+              .toList();
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 36),
-            itemCount: tags.length,
+            itemCount: results.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
-              final tag = tags[index];
+              if (index == 0)
+                return Column(
+                  children: [
+                    TextField(
+                      decoration: const InputDecoration(
+                        hintText: 'Search tags',
+                        prefixIcon: Icon(Icons.search_rounded),
+                      ),
+                      onChanged: (value) =>
+                          setState(() => _search = value.trim().toLowerCase()),
+                    ),
+                    if (results.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text('No matching tags'),
+                      ),
+                  ],
+                );
+              final tag = results[index - 1];
               final color = parseHexColor(tag.colorHex);
               return AppCard(
                 padding: const EdgeInsets.symmetric(

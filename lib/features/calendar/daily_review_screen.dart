@@ -124,7 +124,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppFormatters.shortDate(date)),
+        title: const Text('Daily review'),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
@@ -157,7 +157,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'DAY NET P&L',
+                        '${AppFormatters.shortDate(date)} · Net P&L',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -301,13 +301,16 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 14),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 6,
                   children: [
                     Text(
                       'Discipline / Adherence Score',
                       style: TextStyle(fontSize: 12, color: c.textMuted),
                     ),
-                    const Spacer(),
+
                     Text(
                       '${_disciplineScore.round()} / 100',
                       style: tabularStyle(

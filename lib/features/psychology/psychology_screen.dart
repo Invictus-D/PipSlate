@@ -63,7 +63,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
         : trend.fold<double>(0, (sum, p) => sum + p.avgScore) / trend.length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Psychology & Discipline')),
+      appBar: AppBar(title: const Text('Psychology')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
@@ -384,13 +384,16 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-                      child: Row(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 6,
                         children: [
                           Text(
                             'Manage Mistake Tags',
                             style: Theme.of(consumerCtx).textTheme.titleMedium,
                           ),
-                          const Spacer(),
+
                           FilledButton.icon(
                             onPressed: () =>
                                 _openMistakeDialog(consumerCtx, null),

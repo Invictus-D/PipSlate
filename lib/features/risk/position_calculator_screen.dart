@@ -132,7 +132,7 @@ class _PositionCalculatorScreenState
     final isLong = result.direction == TradeDirection.long;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Position Size Calculator')),
+      appBar: AppBar(title: const Text('Position size')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
         children: [
@@ -296,7 +296,10 @@ class _PositionCalculatorScreenState
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 6,
                         children: [
                           Text(
                             'RECOMMENDED SIZE',
@@ -307,7 +310,7 @@ class _PositionCalculatorScreenState
                               color: c.textMuted,
                             ),
                           ),
-                          const Spacer(),
+
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 9,
@@ -505,7 +508,10 @@ class _TargetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 6,
       children: [
         Text(
           label,
@@ -515,7 +521,7 @@ class _TargetRow extends StatelessWidget {
             color: c.textSecondary,
           ),
         ),
-        const Spacer(),
+
         Text(
           AppFormatters.price(price),
           style: tabularStyle(

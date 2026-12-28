@@ -51,6 +51,10 @@ void main() {
         final body = tester.getRect(find.byKey(const Key('body')));
         final dock = tester.getRect(find.byType(FloatingNavDock));
         expect(dock.bottom, size.height);
+        expect(
+          tester.getSize(find.byType(BackdropFilter)).width,
+          closeTo((size.width * .88).clamp(0, 420).toDouble(), .01),
+        );
         expect(dock.height, lessThanOrEqualTo(120));
         expect(body.bottom, dock.top);
         expect(find.byIcon(Icons.add_rounded), findsNothing);

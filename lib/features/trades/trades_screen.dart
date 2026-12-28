@@ -321,7 +321,10 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                       const SizedBox(height: 12),
 
                       // Summary strip reflecting currently filtered trades.
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 6,
                         children: [
                           _SummaryChip(
                             label: 'Shown',
@@ -340,7 +343,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                             value: '$closedCount',
                             color: c.textSecondary,
                           ),
-                          const Spacer(),
+
                           Text(
                             currencies.length > 1
                                 ? 'Mixed FX'

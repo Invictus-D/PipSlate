@@ -232,7 +232,10 @@ class CalendarScreen extends ConsumerWidget {
           const SizedBox(height: 12),
 
           // Compact legend & hint.
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 6,
             children: [
               _LegendDot(color: c.loss.withValues(alpha: 0.45), label: 'Loss'),
               const SizedBox(width: 10),
@@ -242,7 +245,7 @@ class CalendarScreen extends ConsumerWidget {
               ),
               const SizedBox(width: 10),
               _LegendDot(color: c.accent, label: 'Review'),
-              const Spacer(),
+
               Text(
                 'Tap day or Wk',
                 style: TextStyle(fontSize: 11, color: c.textMuted),

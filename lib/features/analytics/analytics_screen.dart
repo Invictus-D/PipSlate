@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../trades/domain/trade_models.dart';
 import 'application/analytics_controller.dart';
 import 'domain/analytics_engine.dart';
 import 'widgets/dashboard_filter_bar.dart';
@@ -98,15 +99,20 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               ),
             )
           else ...[
+            const _DailyBars(),
+            const SizedBox(height: 16),
             // Overview KPI summary card (Gross vs Net + Charges + W/L/BE).
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    runSpacing: 6,
+                    spacing: 6,
                     children: [
                       Text(
-                        'PERFORMANCE OVERVIEW',
+                        'Performance',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -114,7 +120,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           color: c.textMuted,
                         ),
                       ),
-                      const Spacer(),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
@@ -265,13 +270,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 6,
                     children: [
                       Text(
                         'Equity & Drawdown',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const Spacer(),
+
                       if (report.isInDrawdown)
                         Text(
                           'DD ${AppFormatters.amount(-report.currentDrawdown)}'
@@ -322,13 +330,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 6,
                     children: [
                       Text(
                         'R-Multiple Distribution',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const Spacer(),
+
                       if (report.avgRMultiple != null)
                         Text(
                           'Avg ${AppFormatters.rMultiple(report.avgRMultiple!)}',
@@ -792,6 +803,90 @@ class _BreakdownList extends StatelessWidget {
           const SizedBox(height: 12),
         ],
       ],
+    );
+  }
+}
+
+final _dailyResults = Provider.autoDispose((ref) {
+  final totals = <DateTime, double>{};
+  for (final trade in ref.watch(filteredDashboardTradesProvider)) {
+    for (final slice in trade.byExitDay) {
+      if (slice.status != TradeStatus.closed) continue;
+      final day = DateUtils.dateOnly((slice.exitAt ?? slice.entryAt).toLocal());
+      totals[day] = (totals[day] ?? 0) + slice.netPnl;
+    }
+  }
+  final days = totals.keys.toList()..sort();
+  return days
+      .skip(math.max(0, days.length - 30))
+      .map((day) => MapEntry(day, totals[day]!))
+      .toList();
+});
+
+class _DailyBars extends ConsumerWidget {
+  const _DailyBars();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final days = ref.watch(_dailyResults);
+    if (days.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    final peak = days.fold<double>(0, (v, d) => math.max(v, d.value.abs()));
+    Widget bar(MapEntry<DateTime, double> day) {
+      final value = day.value;
+      final height = peak == 0 ? 0.0 : 54 * value.abs() / peak;
+      final label =
+          '${AppFormatters.shortDate(day.key)} · ${AppFormatters.amount(value, showSign: true)}';
+      return Expanded(
+        child: Tooltip(
+          message: label,
+          triggerMode: TooltipTriggerMode.tap,
+          child: Center(
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 24),
+              margin: EdgeInsets.fromLTRB(
+                1,
+                value > 0 ? 54 - height : 54,
+                1,
+                value < 0 ? 54 - height : 54,
+              ),
+              height: math.max(2.0, height),
+              decoration: BoxDecoration(
+                color: value == 0 ? c.textMuted : c.pnlColor(value),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Daily P&L', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 112,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Divider(color: c.border),
+                Row(children: days.map(bar).toList()),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              Text(AppFormatters.shortDate(days.first.key)),
+              if (days.length > 1)
+                Text('– ${AppFormatters.shortDate(days.last.key)}'),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

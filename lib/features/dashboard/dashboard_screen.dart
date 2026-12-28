@@ -29,9 +29,13 @@ class DashboardScreen extends ConsumerWidget {
     final c = context.colors;
     final report = ref.watch(analyticsReportProvider);
     final id = ref.watch(reportingAccountProvider);
-    final summaries = ref
-        .watch(activeAccountSummariesProvider)
-        .where((s) => id == null || s.account.id == id)
+    final scope = ref.watch(activeAccountSummariesProvider);
+    final summaries = scope
+        .where(
+          (s) => id == null
+              ? s.account.currency == scope.firstOrNull?.account.currency
+              : s.account.id == id,
+        )
         .toList();
     final currency = summaries.firstOrNull?.account.currency ?? '';
     final balance = summaries.fold<double>(0, (v, s) => v + s.liveEquity);

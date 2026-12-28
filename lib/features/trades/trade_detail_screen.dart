@@ -243,7 +243,7 @@ class TradeDetailScreen extends ConsumerWidget {
                   runSpacing: 6,
                   children: [
                     _PillBadge(
-                      label: isLong ? 'LONG' : 'SHORT',
+                      label: isLong ? 'Buy · Long' : 'Sell · Short',
                       fg: isLong ? c.profit : c.loss,
                       bg: isLong ? c.profitSoft : c.lossSoft,
                     ),
@@ -378,13 +378,16 @@ class TradeDetailScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 6,
                   children: [
                     Text(
                       'Executions & Scaling',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const Spacer(),
+
                     if (trade.remainingQty > 0)
                       TextButton.icon(
                         onPressed: () =>
@@ -692,13 +695,16 @@ class _SlTpComparisonCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 6,
             children: [
               Text(
                 'SL vs Target vs Actual Exit',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              const Spacer(),
+
               if (trade.plannedRr != null)
                 Text(
                   '1:${trade.plannedRr!.toStringAsFixed(2)} R:R',
@@ -890,7 +896,10 @@ class _AmountRow extends StatelessWidget {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 6,
         children: [
           Text(
             label,
@@ -900,7 +909,7 @@ class _AmountRow extends StatelessWidget {
               color: bold ? c.textPrimary : c.textSecondary,
             ),
           ),
-          const Spacer(),
+
           Text(
             value,
             style: tabularStyle(
@@ -945,13 +954,16 @@ class _PsychologySummaryCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 6,
             children: [
               Text(
                 'Psychology & Discipline',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              const Spacer(),
+
               if (score != null)
                 _PillBadge(
                   label: 'SCORE $score/100',

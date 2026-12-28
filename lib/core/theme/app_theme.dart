@@ -19,7 +19,7 @@ class AppTheme {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: c.accent,
-      onPrimary: Colors.white,
+      onPrimary: brightness == Brightness.dark ? Colors.black : Colors.white,
       secondary: c.profit,
       onSecondary: Colors.white,
       error: c.loss,
@@ -47,6 +47,12 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        titleTextStyle: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.6,
+          color: c.textPrimary,
+        ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: c.accent,

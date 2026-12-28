@@ -35,10 +35,9 @@ class FloatingNavDock extends StatelessWidget {
         child: Align(
           alignment: Alignment.bottomCenter,
           heightFactor: 1,
-          child: FractionallySizedBox(
-            widthFactor: .88,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+          child: LayoutBuilder(
+            builder: (context, box) => SizedBox(
+              width: (box.maxWidth * .88).clamp(0.0, 420.0),
               child: BlurPill(
                 sigma: blur ? 12 : 0,
                 padding: const EdgeInsets.symmetric(horizontal: 6),

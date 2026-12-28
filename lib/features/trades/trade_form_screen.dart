@@ -1400,13 +1400,16 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 6,
                         children: [
                           Text(
                             'Stop Loss & Target',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          const Spacer(),
+
                           _live(
                             (t) => Text(
                               t.plannedRr == null
@@ -1471,13 +1474,16 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                         borderRadius: BorderRadius.circular(8),
                         onTap: () =>
                             setState(() => _showCharges = !_showCharges),
-                        child: Row(
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          runSpacing: 6,
                           children: [
                             Text(
                               'Fees',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
-                            const Spacer(),
+
                             _live(
                               (t) => Text(AppFormatters.amount(t.totalCharges)),
                             ),
@@ -1713,13 +1719,16 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            runSpacing: 6,
                             children: [
                               Text(
                                 'Tags',
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
-                              const Spacer(),
+
                               TextButton.icon(
                                 onPressed: () => context.push('/tags'),
                                 icon: const Icon(Icons.edit_outlined, size: 15),
@@ -1830,13 +1839,16 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            runSpacing: 6,
                             children: [
                               Text(
                                 'Psychology & Playbook',
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
-                              const Spacer(),
+
                               TextButton.icon(
                                 onPressed: () => context.push('/psychology'),
                                 icon: const Icon(
@@ -2099,7 +2111,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           const Divider(height: 22),
 
                           // Discipline score (Auto or Manual Override).
-                          Row(
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            runSpacing: 6,
                             children: [
                               Text(
                                 'Discipline Score',
@@ -2109,7 +2124,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                   color: c.textPrimary,
                                 ),
                               ),
-                              const Spacer(),
+
                               Text(
                                 '$effectiveScore / 100',
                                 style: tabularStyle(

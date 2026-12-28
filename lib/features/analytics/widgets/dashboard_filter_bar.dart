@@ -23,9 +23,8 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        side: BorderSide(color: c.border),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const _ExtraFiltersContent(),
     );
@@ -133,7 +132,10 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: notifier.resetAll,
+                  onPressed: () {
+                    notifier.resetAll();
+                    ref.read(activeAccountIdProvider.notifier).select(null);
+                  },
                   child: const Text('Reset'),
                 ),
               ],
@@ -159,12 +161,11 @@ class GlobalAccountPill extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        side: BorderSide(color: c.border),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,

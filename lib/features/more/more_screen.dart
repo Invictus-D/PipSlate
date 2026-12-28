@@ -43,19 +43,24 @@ class MoreScreen extends ConsumerWidget {
                       color: c.accent,
                     ),
                     const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Appearance',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        Text(switch (themeMode) {
-                          ThemeMode.dark => 'Dark Fintech Terminal',
-                          ThemeMode.light => 'Minimalist Light Journal',
-                          ThemeMode.system => 'Follow System Theme',
-                        }, style: TextStyle(fontSize: 12, color: c.textMuted)),
-                      ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Appearance',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            switch (themeMode) {
+                              ThemeMode.dark => 'AMOLED dark',
+                              ThemeMode.light => 'Light',
+                              ThemeMode.system => 'Follow device',
+                            },
+                            style: TextStyle(fontSize: 12, color: c.textMuted),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -63,6 +68,12 @@ class MoreScreen extends ConsumerWidget {
                 SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      padding: WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                    ),
                     segments: const [
                       ButtonSegment(
                         value: ThemeMode.dark,

@@ -56,7 +56,7 @@ class AccountsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Accounts & Risk Limits'),
+        title: const Text('Accounts'),
         actions: [
           IconButton(
             tooltip: 'Position Size Calculator',
@@ -96,7 +96,10 @@ class AccountsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 6,
                     children: [
                       Text(
                         'COMBINED LIVE EQUITY',
@@ -107,7 +110,7 @@ class AccountsScreen extends ConsumerWidget {
                           color: c.textMuted,
                         ),
                       ),
-                      const Spacer(),
+
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -193,7 +196,10 @@ class AccountsScreen extends ConsumerWidget {
           const SizedBox(height: 16),
 
           // All Accounts quick switch button.
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 6,
             children: [
               Text(
                 'ACTIVE ACCOUNTS',
@@ -204,7 +210,7 @@ class AccountsScreen extends ConsumerWidget {
                   color: c.textMuted,
                 ),
               ),
-              const Spacer(),
+
               if (activeId != null)
                 TextButton(
                   onPressed: () {
@@ -436,7 +442,10 @@ class AccountsScreen extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 18),
-                          Row(
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            runSpacing: 6,
                             children: [
                               Text(
                                 'Deposits & Withdrawals',
@@ -444,7 +453,7 @@ class AccountsScreen extends ConsumerWidget {
                                   consumerCtx,
                                 ).textTheme.titleMedium,
                               ),
-                              const Spacer(),
+
                               FilledButton.icon(
                                 onPressed: () => _openAddTransactionDialog(
                                   consumerCtx,
@@ -766,13 +775,16 @@ class AccountsScreen extends ConsumerWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-                    child: Row(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 6,
                       children: [
                         Text(
                           existing == null ? 'New Account' : 'Edit Account',
                           style: Theme.of(ctx).textTheme.titleMedium,
                         ),
-                        const Spacer(),
+
                         TextButton(
                           onPressed: () => Navigator.of(sheetCtx).pop(false),
                           child: const Text('Cancel'),

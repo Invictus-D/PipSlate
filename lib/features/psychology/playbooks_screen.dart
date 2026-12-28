@@ -28,8 +28,12 @@ class PlaybooksScreen extends ConsumerWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Playbooks & Strategies'),
+          title: const Text('Playbooks'),
           bottom: TabBar(
+            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+            isScrollable:
+                MediaQuery.sizeOf(context).width < 360 ||
+                MediaQuery.textScalerOf(context).scale(14) > 16,
             indicatorColor: c.accent,
             labelColor: c.accent,
             unselectedLabelColor: c.textMuted,
@@ -41,7 +45,7 @@ class PlaybooksScreen extends ConsumerWidget {
         ),
         floatingActionButton: FloatingActionButton.extended(
           backgroundColor: c.accent,
-          foregroundColor: Colors.white,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           onPressed: () => _openPlaybookEditor(context, ref, null),
           icon: const Icon(Icons.add_rounded),
           label: const Text('New Playbook'),
@@ -102,13 +106,16 @@ class PlaybooksScreen extends ConsumerWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-                      child: Row(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 6,
                         children: [
                           Text(
                             existing == null ? 'New Playbook' : 'Edit Playbook',
                             style: Theme.of(ctx).textTheme.titleMedium,
                           ),
-                          const Spacer(),
+
                           TextButton(
                             onPressed: () => Navigator.of(sheetCtx).pop(false),
                             child: const Text('Cancel'),
@@ -214,7 +221,10 @@ class PlaybooksScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          Row(
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            runSpacing: 6,
                             children: [
                               Text(
                                 'Example Charts (${examples.length})',
@@ -222,7 +232,7 @@ class PlaybooksScreen extends ConsumerWidget {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const Spacer(),
+
                               OutlinedButton.icon(
                                 onPressed: () async {
                                   final path = await ref

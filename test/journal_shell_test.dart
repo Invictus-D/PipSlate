@@ -84,62 +84,78 @@ void main() {
       );
       await tester.pumpAndSettle();
       final router = scope.read(appRouterProvider);
-      Future<void> click(Finder f) async {
-        await tester.tap(f.first);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-      }
+      final errors = <String>[];
+      final original = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (details.exceptionAsString().contains('A RenderFlex overflowed')) {
+          errors.add(
+            '${router.routeInformationProvider.value.uri} ${details.exceptionAsString()} ${details.toString().split("The overflowing").first}',
+          );
+        } else {
+          original!(details);
+        }
+      };
+      try {
+        Future<void> click(Finder f) async {
+          await tester.tap(f.first);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
 
-      expect(find.byType(FloatingNavDock), findsOneWidget);
-      expect(find.text('Add Trade'), findsOneWidget);
-      await click(find.text('Add Trade'));
-      expect(find.byType(FloatingNavDock), findsNothing);
-      await click(find.byTooltip('Price keypad'));
-      for (final digit in ['2', '6', '4', '0', '.', '5']) {
-        await click(find.text(digit));
-      }
-      expect(find.text('2640.5'), findsWidgets);
-      await click(find.text('Done'));
-      router.pop();
-      await tester.pumpAndSettle();
-      await click(
-        find.descendant(
-          of: find.byType(FloatingNavDock),
-          matching: find.text('Journal'),
-        ),
-      );
-      await click(find.text('Calendar'));
-      expect(find.byIcon(Icons.book_rounded), findsOneWidget);
-      await click(
-        find.descendant(
-          of: find.byType(FloatingNavDock),
-          matching: find.text('Insights'),
-        ),
-      );
-      expect(find.byIcon(Icons.analytics_rounded), findsOneWidget);
-      await click(find.text('Overview'));
-      await click(find.byTooltip('Tools & settings'));
-      await click(find.text('Floating bar blur'));
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(find.byType(BackdropFilter), findsNothing);
-      for (final path in [
-        '/accounts',
-        '/calculator',
-        '/psychology',
-        '/playbooks',
-        '/tags',
-        '/data-io',
-        '/calendar/day/2026-12-28',
-        '/calendar/week/2026-12-28',
-        if (trades.isNotEmpty) ...['/trades/a', '/trades/a/edit'],
-      ]) {
-        router.go(path);
+        expect(find.byType(FloatingNavDock), findsOneWidget);
+        expect(find.text('Add Trade'), findsOneWidget);
+        await click(find.text('Add Trade'));
+        expect(find.byType(FloatingNavDock), findsNothing);
+        await click(find.byTooltip('Price keypad'));
+        for (final digit in ['2', '6', '4', '0', '.', '5']) {
+          await click(find.text(digit));
+        }
+        expect(find.text('2640.5'), findsWidgets);
+        await click(find.text('Done'));
+        router.pop();
         await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: path);
+        await click(
+          find.descendant(
+            of: find.byType(FloatingNavDock),
+            matching: find.text('Journal'),
+          ),
+        );
+        await click(find.text('Calendar'));
+        expect(find.byIcon(Icons.book_rounded), findsOneWidget);
+        await click(
+          find.descendant(
+            of: find.byType(FloatingNavDock),
+            matching: find.text('Insights'),
+          ),
+        );
+        expect(find.byIcon(Icons.analytics_rounded), findsOneWidget);
+        await click(find.text('Overview'));
+        await click(find.byTooltip('Tools & settings'));
+        await click(find.text('Floating bar blur'));
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsNothing);
+        for (final path in [
+          '/accounts',
+          '/calculator',
+          '/psychology',
+          '/playbooks',
+          '/tags',
+          '/data-io',
+          '/calendar/day/2026-12-28',
+          '/calendar/week/2026-12-28',
+          if (trades.isNotEmpty) ...['/trades/a', '/trades/a/edit'],
+        ]) {
+          router.go(path);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: path);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        router.dispose();
+      } finally {
+        FlutterError.onError = original;
       }
-      await tester.pumpWidget(const SizedBox.shrink());
-      router.dispose();
+      expect(errors, isEmpty, reason: errors.join('\n'));
     });
   }
 }

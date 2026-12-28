@@ -133,9 +133,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Week ${AppFormatters.shortDate(summary.weekStart)}–${AppFormatters.shortDate(summary.weekEnd)}',
-        ),
+        title: const Text('Weekly review'),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
@@ -156,7 +154,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'WEEKLY AUTO-SUMMARY',
+                  '${AppFormatters.shortDate(summary.weekStart)} – ${AppFormatters.shortDate(summary.weekEnd)}',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -337,13 +335,16 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 6,
                   children: [
                     Text(
                       'Weekly Discipline Score',
                       style: TextStyle(fontSize: 12, color: c.textMuted),
                     ),
-                    const Spacer(),
+
                     Text(
                       '${_disciplineScore.round()} / 100',
                       style: tabularStyle(

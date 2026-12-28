@@ -27,8 +27,12 @@ class CloudSyncScreen extends ConsumerWidget {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Cloud Sync & Broker APIs'),
+          title: const Text('Profile & sync'),
           bottom: TabBar(
+            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+            isScrollable:
+                MediaQuery.sizeOf(context).width < 360 ||
+                MediaQuery.textScalerOf(context).scale(14) > 16,
             indicatorColor: c.accent,
             labelColor: c.accent,
             unselectedLabelColor: c.textMuted,
@@ -246,7 +250,10 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 6,
                   children: [
                     TextButton(
                       onPressed: () => setState(() => _isSignUp = !_isSignUp),
@@ -256,7 +263,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                             : 'Create Account',
                       ),
                     ),
-                    const Spacer(),
+
                     TextButton(
                       onPressed: _busy || _emailCtrl.text.trim().isEmpty
                           ? null
@@ -371,13 +378,16 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                 ],
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 6,
                 children: [
                   Text(
                     'Default Risk % / Trade',
                     style: TextStyle(fontSize: 12, color: c.textMuted),
                   ),
-                  const Spacer(),
+
                   Text(
                     '${prefs.defaultRiskPct.toStringAsFixed(1)}%',
                     style: tabularStyle(
@@ -470,13 +480,16 @@ class _CloudSyncTab extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 6,
                 children: [
                   Text(
                     'Cloud Sync Status',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const Spacer(),
+
                   BlurPill(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
