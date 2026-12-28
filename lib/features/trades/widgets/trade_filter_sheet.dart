@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../analytics/application/analytics_controller.dart';
 import '../../risk/application/risk_controller.dart';
 import '../../risk/domain/risk_models.dart';
 import '../../../core/theme/app_colors.dart';
@@ -21,6 +22,7 @@ class TradeFilterSheet extends ConsumerWidget {
     final c = context.colors;
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(
@@ -68,12 +70,19 @@ class _SheetContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(tradeFilterProvider);
+    final activeAcc = filter.accountId ?? ref.watch(activeAccountIdProvider);
     final notifier = ref.read(tradeFilterProvider.notifier);
     final accounts =
         ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
     final tags = ref.watch(tagsStreamProvider).value ?? const <TagModel>[];
     final setups = ref.watch(availableSetupsProvider);
     final resultCount = ref.watch(filteredTradesProvider).length;
+
+    void selectAccount(String? id) {
+      notifier.setAccount(id);
+      ref.read(activeAccountIdProvider.notifier).select(id);
+      ref.read(dashboardFilterProvider.notifier).setAccount(id);
+    }
 
     return Column(
       children: [
@@ -88,8 +97,17 @@ class _SheetContent extends ConsumerWidget {
                 ),
               ),
               TextButton(
-                onPressed: filter.hasActiveFilters || filter.hasNonDefaultSort
-                    ? notifier.reset
+                onPressed:
+                    filter.hasActiveFilters ||
+                        filter.hasNonDefaultSort ||
+                        activeAcc != null
+                    ? () {
+                        notifier.reset();
+                        ref.read(activeAccountIdProvider.notifier).select(null);
+                        ref
+                            .read(dashboardFilterProvider.notifier)
+                            .setAccount(null);
+                      }
                     : null,
                 child: const Text('Reset All'),
               ),
@@ -117,8 +135,8 @@ class _SheetContent extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
 
-              // Date range.
-              const _SectionTitle('Date Range'),
+              // Entry date range.
+              const _SectionTitle('Entry Date Range'),
               Row(
                 children: [
                   Expanded(
@@ -144,7 +162,7 @@ class _SheetContent extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
 
-              // Account.
+              // Account (synced with GlobalAccountPill).
               if (accounts.isNotEmpty) ...[
                 const _SectionTitle('Account'),
                 Wrap(
@@ -153,15 +171,15 @@ class _SheetContent extends ConsumerWidget {
                   children: [
                     ChoiceChip(
                       label: const Text('All Accounts'),
-                      selected: filter.accountId == null,
-                      onSelected: (_) => notifier.setAccount(null),
+                      selected: activeAcc == null,
+                      onSelected: (_) => selectAccount(null),
                     ),
                     for (final acc in accounts)
                       ChoiceChip(
                         label: Text(acc.name),
-                        selected: filter.accountId == acc.id,
-                        onSelected: (_) => notifier.setAccount(
-                          filter.accountId == acc.id ? null : acc.id,
+                        selected: activeAcc == acc.id,
+                        onSelected: (_) => selectAccount(
+                          activeAcc == acc.id ? null : acc.id,
                         ),
                       ),
                   ],

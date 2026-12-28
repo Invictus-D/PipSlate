@@ -120,10 +120,14 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
       _hydrateOnce(reviewsAsync.value!);
     }
 
-    final netPnl = trades.fold<double>(0, (sum, t) => sum + t.netPnl);
-    final charges = trades.fold<double>(0, (sum, t) => sum + t.totalCharges);
-    final wins = trades.where((t) => t.netPnl > 0).length;
-    final winRate = trades.isEmpty ? 0.0 : (wins / trades.length) * 100;
+    final realized = trades
+        .where((t) => t.status == TradeStatus.closed || t.totalExitQty > 0)
+        .toList();
+    final netPnl = realized.fold<double>(0, (sum, t) => sum + t.netPnl);
+    final charges = realized.fold<double>(0, (sum, t) => sum + t.totalCharges);
+    final wins = realized.where((t) => t.netPnl > 0).length;
+    final winRate = realized.isEmpty ? 0.0 : (wins / realized.length) * 100;
+    final openCount = trades.length - realized.length;
 
     final today = DateUtils.dateOnly(DateTime.now());
     final isFutureDate = DateUtils.dateOnly(date).isAfter(today);
@@ -207,7 +211,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                         ),
                       ),
                       Text(
-                        '${trades.length} trades  •  Win ${AppFormatters.pct(winRate, decimals: 0)}  •  Fees ${AppFormatters.amount(charges)}',
+                        '${realized.length} closed${openCount > 0 ? ' (+$openCount open)' : ''}  •  Win ${AppFormatters.pct(winRate, decimals: 0)}  •  Fees ${AppFormatters.amount(charges)}',
                         style: tabularStyle(
                           TextStyle(fontSize: 11.5, color: c.textMuted),
                         ),

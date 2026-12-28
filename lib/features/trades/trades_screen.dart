@@ -190,10 +190,13 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
           final currencies = filteredTrades
               .map((t) => units[t.accountId] ?? t.accountId)
               .toSet();
-          final netTotal = filteredTrades.fold<double>(
-            0,
-            (sum, t) => sum + t.netPnl,
+          final isOpenOnly = filter.status == TradeStatus.open;
+          final realizedTrades = filteredTrades.where(
+            (t) => t.status == TradeStatus.closed || t.totalExitQty > 0,
           );
+          final netTotal = isOpenOnly
+              ? filteredTrades.fold<double>(0, (sum, t) => sum + t.netPnl)
+              : realizedTrades.fold<double>(0, (sum, t) => sum + t.netPnl);
 
           return CustomScrollView(
             slivers: [
@@ -387,22 +390,36 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            currencies.length > 1
-                                ? 'Mixed FX'
-                                : AppFormatters.amount(
-                                    netTotal,
-                                    showSign: true,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                currencies.length > 1
+                                    ? 'Mixed FX'
+                                    : AppFormatters.amount(
+                                        netTotal,
+                                        showSign: true,
+                                      ),
+                                style: tabularStyle(
+                                  TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: currencies.length > 1
+                                        ? c.textSecondary
+                                        : c.pnlColor(netTotal),
                                   ),
-                            style: tabularStyle(
-                              TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: currencies.length > 1
-                                    ? c.textSecondary
-                                    : c.pnlColor(netTotal),
+                                ),
                               ),
-                            ),
+                              if (currencies.length <= 1)
+                                Text(
+                                  isOpenOnly ? 'Open fees' : 'Realized',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ),
@@ -757,14 +774,20 @@ class _TradeLogCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                r != null
-                    ? AppFormatters.rMultiple(r)
-                    : AppFormatters.pct(trade.returnPct, showSign: true),
+                trade.status == TradeStatus.open && trade.totalExitQty == 0
+                    ? (trade.totalCharges > 0 ? 'Open fee' : 'Open')
+                    : (r != null
+                          ? AppFormatters.rMultiple(r)
+                          : AppFormatters.pct(trade.returnPct, showSign: true)),
                 style: tabularStyle(
                   TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: r != null ? c.pnlColor(r) : c.textMuted,
+                    color:
+                        trade.status == TradeStatus.open &&
+                            trade.totalExitQty == 0
+                        ? c.textMuted
+                        : (r != null ? c.pnlColor(r) : c.textMuted),
                   ),
                 ),
               ),

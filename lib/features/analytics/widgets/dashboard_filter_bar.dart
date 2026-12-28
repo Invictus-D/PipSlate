@@ -24,6 +24,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
     final c = context.colors;
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(
@@ -40,9 +41,8 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final filter = ref.watch(dashboardFilterProvider);
     final notifier = ref.read(dashboardFilterProvider.notifier);
-    final activeChipBg = isDark
-        ? const Color(0xFF28333F).withValues(alpha: 0.88)
-        : c.accentSoft;
+    final activeChipBg = c.capsuleActiveFill;
+    final activeChipFg = c.capsuleActiveText;
 
     return Column(
       children: [
@@ -100,7 +100,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                               ? FontWeight.w700
                               : FontWeight.w500,
                           color: filter.timeframe == tf
-                              ? c.accent
+                              ? activeChipFg
                               : c.textSecondary,
                         ),
                       ),
@@ -128,7 +128,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                           Icons.tune_rounded,
                           size: 13,
                           color: filter.extraFilterCount > 0
-                              ? c.accent
+                              ? activeChipFg
                               : c.textPrimary,
                         ),
                         const SizedBox(width: 4),
@@ -140,7 +140,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: filter.extraFilterCount > 0
-                                ? c.accent
+                                ? activeChipFg
                                 : c.textPrimary,
                           ),
                         ),
@@ -195,6 +195,7 @@ class GlobalAccountPill extends ConsumerWidget {
     final c = context.colors;
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

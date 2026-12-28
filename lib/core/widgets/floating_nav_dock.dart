@@ -71,10 +71,8 @@ class FloatingNavDock extends StatelessWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: isDark
-                                    ? const Color(
-                                        0xFF28333F,
-                                      ).withValues(alpha: 0.88)
-                                    : c.accent.withValues(alpha: 0.14),
+                                    ? c.capsuleActiveFill
+                                    : c.accent.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                             ),
@@ -92,6 +90,11 @@ class FloatingNavDock extends StatelessWidget {
                                     color: Colors.transparent,
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(999),
+                                      splashFactory: NoSplash.splashFactory,
+                                      splashColor: Colors.transparent,
+                                      highlightColor: Colors.transparent,
+                                      hoverColor: Colors.transparent,
+                                      focusColor: Colors.transparent,
                                       onTap: () {
                                         if (index != clampedIndex) {
                                           HapticFeedback.selectionClick();
@@ -123,7 +126,7 @@ class FloatingNavDock extends StatelessWidget {
                                                     ? tab.$3
                                                     : tab.$2,
                                                 color: index == clampedIndex
-                                                    ? c.accent
+                                                    ? c.capsuleActiveText
                                                     : c.textPrimary,
                                                 size: 20,
                                               ),
@@ -141,7 +144,7 @@ class FloatingNavDock extends StatelessWidget {
                                                       ? FontWeight.w700
                                                       : FontWeight.w500,
                                                   color: index == clampedIndex
-                                                      ? c.accent
+                                                      ? c.capsuleActiveText
                                                       : c.textPrimary,
                                                 ),
                                               ),

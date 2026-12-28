@@ -238,7 +238,8 @@ class AppTheme {
   }
 }
 
-/// Crisp, GPU-only slide + fade transition tuned for Android responsiveness.
+/// Crisp, GPU-only slide transition tuned for Android responsiveness without
+/// forcing an offscreen opacity saveLayer over BackdropFilter pills.
 /// Automatically skips motion when the user enables Reduce Motion.
 class _FastSlideFadeTransitionsBuilder extends PageTransitionsBuilder {
   const _FastSlideFadeTransitionsBuilder();
@@ -258,12 +259,9 @@ class _FastSlideFadeTransitionsBuilder extends PageTransitionsBuilder {
       reverseCurve: Curves.easeInCubic,
     );
     final slide = Tween<Offset>(
-      begin: const Offset(0.06, 0),
+      begin: const Offset(0.08, 0),
       end: Offset.zero,
     ).animate(curved);
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(position: slide, child: child),
-    );
+    return SlideTransition(position: slide, child: child);
   }
 }

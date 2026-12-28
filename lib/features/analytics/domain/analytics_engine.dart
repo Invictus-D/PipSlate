@@ -7,8 +7,8 @@ import '../../trades/domain/trade_models.dart';
 /// Timeframe presets shared by the global Dashboard & Analytics filter bar.
 enum DashboardTimeframe {
   day('1D'),
-  d7('7D'),
-  d30('30D'),
+  d7('1W'),
+  d30('1M'),
   year('1Y'),
   mtd('MTD'),
   ytd('YTD'),

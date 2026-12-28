@@ -69,9 +69,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
     final capsuleColor =
         activeSeg?.activeBackgroundColor ??
         activeBackgroundColor ??
-        (isDark
-            ? const Color(0xFF28333F).withValues(alpha: 0.88)
-            : c.accentSoft);
+        c.capsuleActiveFill;
     final pillContent = BlurPill(
       sigma: 0,
       elevated: elevated,
@@ -110,7 +108,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
                     child: _CapsuleSegmentTile<T>(
                       segment: seg,
                       isSelected: seg.value == selected,
-                      activeColor: activeColor ?? c.accent,
+                      activeColor: activeColor ?? c.capsuleActiveText,
                       fontSize: fontSize,
                       enabled: onChanged != null,
                       onTap: onChanged == null
@@ -172,6 +170,11 @@ class _CapsuleSegmentTile<T> extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),

@@ -23,6 +23,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.warningSoft,
     required this.blurFill,
     required this.blurBorder,
+    required this.capsuleActiveFill,
+    required this.capsuleActiveText,
   });
 
   final Color background;
@@ -42,6 +44,8 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color warningSoft;
   final Color blurFill;
   final Color blurBorder;
+  final Color capsuleActiveFill;
+  final Color capsuleActiveText;
 
   /// Option 1: Crisp Dark Fintech Terminal (TradingView / TradeZella vibe).
   static const dark = AppColors(
@@ -62,6 +66,8 @@ class AppColors extends ThemeExtension<AppColors> {
     warningSoft: Color(0x26F59E0B),
     blurFill: Color(0xA3181B20),
     blurBorder: Color(0x00000000),
+    capsuleActiveFill: Color(0xEB2E3B4B),
+    capsuleActiveText: Color(0xFF56B4FF),
   );
 
   /// Option 2: Minimalist Light Journal (Notion / Apple Stocks vibe).
@@ -83,6 +89,8 @@ class AppColors extends ThemeExtension<AppColors> {
     warningSoft: Color(0x1FD97706),
     blurFill: Color(0xCCFFFFFF),
     blurBorder: Color(0x00000000),
+    capsuleActiveFill: Color(0xFFFFFFFF),
+    capsuleActiveText: Color(0xFF1D4ED8),
   );
 
   Color pnlColor(double value) {
@@ -116,6 +124,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? warningSoft,
     Color? blurFill,
     Color? blurBorder,
+    Color? capsuleActiveFill,
+    Color? capsuleActiveText,
   }) {
     return AppColors(
       background: background ?? this.background,
@@ -135,6 +145,8 @@ class AppColors extends ThemeExtension<AppColors> {
       warningSoft: warningSoft ?? this.warningSoft,
       blurFill: blurFill ?? this.blurFill,
       blurBorder: blurBorder ?? this.blurBorder,
+      capsuleActiveFill: capsuleActiveFill ?? this.capsuleActiveFill,
+      capsuleActiveText: capsuleActiveText ?? this.capsuleActiveText,
     );
   }
 
@@ -159,6 +171,16 @@ class AppColors extends ThemeExtension<AppColors> {
       warningSoft: Color.lerp(warningSoft, other.warningSoft, t)!,
       blurFill: Color.lerp(blurFill, other.blurFill, t)!,
       blurBorder: Color.lerp(blurBorder, other.blurBorder, t)!,
+      capsuleActiveFill: Color.lerp(
+        capsuleActiveFill,
+        other.capsuleActiveFill,
+        t,
+      )!,
+      capsuleActiveText: Color.lerp(
+        capsuleActiveText,
+        other.capsuleActiveText,
+        t,
+      )!,
     );
   }
 }

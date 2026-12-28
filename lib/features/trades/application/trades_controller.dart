@@ -134,7 +134,12 @@ final tradeFilterProvider =
 final filteredTradesProvider = Provider<List<TradeRecord>>((ref) {
   final allTrades = ref.watch(allTradesStreamProvider).value ?? const [];
   final filter = ref.watch(tradeFilterProvider);
-  return TradeFilterEngine.apply(allTrades, filter);
+  final activeAccountId = ref.watch(activeAccountIdProvider);
+  final effectiveFilter =
+      filter.accountId == null && activeAccountId != null
+      ? filter.copyWith(accountId: activeAccountId)
+      : filter;
+  return TradeFilterEngine.apply(allTrades, effectiveFilter);
 });
 
 final availableSetupsProvider = Provider<List<String>>((ref) {
