@@ -63,7 +63,8 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
         const SizedBox(height: 8),
         SizedBox(
           height: 32,
-          child: Center(
+          child: Align(
+            alignment: Alignment.centerLeft,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
