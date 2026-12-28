@@ -24,7 +24,6 @@ class AccentSwatchRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               'Accent Color',
@@ -34,53 +33,57 @@ class AccentSwatchRow extends StatelessWidget {
                 color: c.textSecondary,
               ),
             ),
-            Text(
-              selected.label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: c.accent,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                selected.label,
+                textAlign: TextAlign.right,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.accent,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        Row(
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
           children: AppAccent.values.map((preset) {
             final isActive = preset == selected;
             final swatchColor = preset.colorFor(brightness);
-            return Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: GestureDetector(
-                onTap: () => onChanged(preset),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: isActive ? 36 : 32,
-                  height: isActive ? 36 : 32,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: swatchColor,
-                    border: Border.all(
-                      color: isActive ? c.textPrimary : Colors.transparent,
-                      width: isActive ? 2.5 : 0,
-                    ),
-                    boxShadow: isActive
-                        ? [
-                            BoxShadow(
-                              color: swatchColor.withValues(alpha: 0.35),
-                              blurRadius: 12,
-                            ),
-                          ]
-                        : null,
+            return GestureDetector(
+              onTap: () => onChanged(preset),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: isActive ? 36 : 32,
+                height: isActive ? 36 : 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: swatchColor,
+                  border: Border.all(
+                    color: isActive ? c.textPrimary : Colors.transparent,
+                    width: isActive ? 2.5 : 0,
                   ),
-                  child: isActive
-                      ? Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: preset.onColorFor(brightness),
-                        )
+                  boxShadow: isActive
+                      ? [
+                          BoxShadow(
+                            color: swatchColor.withValues(alpha: 0.35),
+                            blurRadius: 12,
+                          ),
+                        ]
                       : null,
                 ),
+                child: isActive
+                    ? Icon(
+                        Icons.check_rounded,
+                        size: 16,
+                        color: preset.onColorFor(brightness),
+                      )
+                    : null,
               ),
             );
           }).toList(),
