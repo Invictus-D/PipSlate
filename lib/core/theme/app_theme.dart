@@ -100,9 +100,52 @@ class AppTheme {
         bodyMedium: baseText.bodyMedium?.copyWith(color: c.textPrimary),
         bodySmall: baseText.bodySmall?.copyWith(color: c.textMuted),
       ),
+      dividerTheme: DividerThemeData(
+        color: c.border,
+        thickness: 0.6,
+        space: 1,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: c.surfaceElevated,
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      chipTheme: ChipThemeData(
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        backgroundColor: c.surfaceElevated,
+        selectedColor: c.accentSoft,
+        checkmarkColor: c.accent,
+        labelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: c.textPrimary,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: c.accent,
+        ),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        backgroundColor: c.surfaceElevated,
+        contentTextStyle: TextStyle(color: c.textPrimary),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 44),
+          shape: const StadiumBorder(),
+          side: BorderSide.none,
+          backgroundColor: c.surfaceElevated,
+          foregroundColor: c.textPrimary,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

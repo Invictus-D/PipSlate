@@ -437,8 +437,9 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
+                    backgroundColor: c.lossSoft,
                     foregroundColor: c.loss,
-                    side: BorderSide(color: c.loss.withValues(alpha: 0.45)),
+                    side: BorderSide.none,
                   ),
                   onPressed: _busy ? null : _confirmDeleteAccount,
                   icon: const Icon(Icons.delete_forever_outlined, size: 18),

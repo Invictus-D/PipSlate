@@ -271,7 +271,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         t.direction == TradeDirection.long ? 'Buy' : 'Sell',
                         style: TextStyle(
                           color: t.direction == TradeDirection.long
-                              ? c.accent
+                              ? c.profit
                               : c.loss,
                         ),
                       ),
@@ -302,11 +302,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       'Yesterday',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    subtitle: Text('${previous.length} realized trades'),
+                    subtitle: Text(
+                      '${previous.length} realized trades',
+                      style: TextStyle(color: c.textMuted),
+                    ),
                     onTap: () => context.push(
                       '/calendar/day/${CalendarEngine.dateKey(yesterday)}',
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: Icon(Icons.chevron_right, color: c.textMuted),
                   ),
                   for (final label in ['Net P&L', 'Wins', 'Losses'])
                     Builder(
@@ -322,34 +325,56 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           0,
                           (v, t) => v + t.netPnl,
                         );
+                        final icon = label == 'Wins'
+                            ? Icons.trending_up_rounded
+                            : label == 'Losses'
+                            ? Icons.trending_down_rounded
+                            : Icons.show_chart_rounded;
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: CircleAvatar(
                             backgroundColor: c.pnlSoftColor(total),
-                            child: Icon(
-                              Icons.paid_outlined,
-                              color: c.pnlColor(total),
-                            ),
+                            child: Icon(icon, color: c.pnlColor(total)),
                           ),
                           title: Text(label),
                           trailing: Text(
                             money(total),
-                            style: TextStyle(color: c.pnlColor(total)),
+                            style: tabularStyle(
+                              TextStyle(
+                                color: c.pnlColor(total),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         );
                       },
                     ),
                   const Divider(),
+                  const SizedBox(height: 8),
                   Text(
                     'Filtered performance',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     'Net ${money(report.netPnl)} · Gross ${money(report.grossPnl)} · Fees ${money(report.totalCharges, sign: false)} · ${report.tradeCount} closed',
+                    style: tabularStyle(
+                      TextStyle(fontSize: 12.5, color: c.textMuted),
+                    ),
                   ),
                   if (report.avgRMultiple != null)
-                    Text(
-                      'Average ${AppFormatters.rMultiple(report.avgRMultiple!)}',
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        'Average ${AppFormatters.rMultiple(report.avgRMultiple!)}',
+                        style: tabularStyle(
+                          TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: c.pnlColor(report.avgRMultiple!),
+                          ),
+                        ),
+                      ),
                     ),
                   const SizedBox(height: 12),
                   // 2x2 KPI Grid.
@@ -589,7 +614,8 @@ class _EquityChart extends StatelessWidget {
     final spots = [
       for (final p in points) FlSpot(p.index.toDouble(), p.cumulativePnl),
     ];
-    final lineColor = colors.accent;
+    final latestPnl = points.isEmpty ? 0.0 : points.last.cumulativePnl;
+    final lineColor = latestPnl < 0 ? colors.loss : colors.profit;
     return LineChart(
       LineChartData(
         gridData: const FlGridData(show: false),
@@ -598,7 +624,7 @@ class _EquityChart extends StatelessWidget {
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => colors.blurFill,
-            tooltipBorder: BorderSide(color: colors.blurBorder),
+            tooltipBorder: BorderSide.none,
             tooltipBorderRadius: BorderRadius.circular(999),
             getTooltipItems: (items) {
               return items.map((spot) {

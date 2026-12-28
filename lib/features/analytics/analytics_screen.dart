@@ -516,7 +516,7 @@ class _CumulativeEquityChart extends StatelessWidget {
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => colors.blurFill,
-            tooltipBorder: BorderSide(color: colors.blurBorder),
+            tooltipBorder: BorderSide.none,
             tooltipBorderRadius: BorderRadius.circular(999),
             getTooltipItems: (items) {
               return items.map((spot) {
@@ -588,7 +588,7 @@ class _DrawdownBarChart extends StatelessWidget {
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => colors.blurFill,
-            tooltipBorder: BorderSide(color: colors.blurBorder),
+            tooltipBorder: BorderSide.none,
             tooltipBorderRadius: BorderRadius.circular(999),
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final idx = group.x.clamp(0, points.length - 1);
@@ -695,7 +695,7 @@ class _RDistributionChart extends StatelessWidget {
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => colors.blurFill,
-            tooltipBorder: BorderSide(color: colors.blurBorder),
+            tooltipBorder: BorderSide.none,
             tooltipBorderRadius: BorderRadius.circular(12),
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final idx = group.x.clamp(0, bins.length - 1);
