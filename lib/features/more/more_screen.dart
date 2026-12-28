@@ -21,6 +21,13 @@ class MoreScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
         children: [
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Floating bar blur'),
+            subtitle: const Text('Turn off for a solid background'),
+            value: ref.watch(dockBlurProvider),
+            onChanged: ref.read(dockBlurProvider.notifier).setEnabled,
+          ),
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,7 +92,7 @@ class MoreScreen extends ConsumerWidget {
 
           // Active Phase 3 tool: Full Analytics & Breakdowns.
           AppCard(
-            onTap: () => context.push('/analytics'),
+            onTap: () => context.go('/analytics'),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
               children: [

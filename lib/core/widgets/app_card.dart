@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-/// Solid matte surface card with crisp 1px hairline border for dense trade
+/// Solid matte surface card without outlines for dense trade
 /// data and KPIs where high contrast matters more than glass blur.
 class AppCard extends StatelessWidget {
   const AppCard({
@@ -25,10 +25,7 @@ class AppCard extends StatelessWidget {
 
     return Material(
       color: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: c.border),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: radius),
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,

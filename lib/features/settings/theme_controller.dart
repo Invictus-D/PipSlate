@@ -47,3 +47,31 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
 );
+
+class DockBlur extends Notifier<bool> {
+  static const _key = 'journal_dock_blur';
+  bool changed = false;
+  @override
+  bool build() {
+    _restore();
+    return true;
+  }
+
+  Future<void> _restore() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (ref.mounted && !changed) {
+      state = prefs.getBool(_key) ?? true;
+    }
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    changed = true;
+    state = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    if (ref.mounted && state == enabled) {
+      await prefs.setBool(_key, enabled);
+    }
+  }
+}
+
+final dockBlurProvider = NotifierProvider<DockBlur, bool>(DockBlur.new);

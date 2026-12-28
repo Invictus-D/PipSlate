@@ -1,3 +1,4 @@
+import '../../core/widgets/floating_nav_dock.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,7 +95,8 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Trades'),
+        title: const Text('Journal'),
+        bottom: const JournalSwitch(calendar: false),
         actions: [
           IconButton(
             tooltip: 'Manage Tags',
@@ -122,7 +124,8 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
         ),
         data: (allTrades) {
           if (allTrades.isEmpty) {
-            return Center(
+            return SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: dockInset(context)),
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(
@@ -397,7 +400,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 110),
+                  padding: EdgeInsets.fromLTRB(20, 6, 20, dockInset(context)),
                   sliver: SliverList.separated(
                     itemCount: filteredTrades.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),

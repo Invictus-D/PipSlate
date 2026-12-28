@@ -1,67 +1,101 @@
 import 'package:material_ui/material_ui.dart';
-
+import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
 import 'blur_pill.dart';
 
-/// Floating translucent frosted blur pill dock matching the locked 1+2 Combo
-/// design system: Home | Trades | + Quick Log | Calendar | More.
+/// The content scrolls behind the pill, but its final row must clear the dock.
+double dockInset(BuildContext context) =>
+    MediaQuery.viewPaddingOf(context).bottom + 116;
+
 class FloatingNavDock extends StatelessWidget {
   const FloatingNavDock({
+    super.key,
     required this.currentIndex,
     required this.onSelectTab,
-    required this.onQuickLog,
-    super.key,
+    this.blur = true,
   });
-
   final int currentIndex;
   final ValueChanged<int> onSelectTab;
-  final VoidCallback onQuickLog;
-
+  final bool blur;
+  static const tabs = [
+    ('Overview', Icons.home_outlined, Icons.home_rounded),
+    ('Journal', Icons.menu_book_outlined, Icons.book_rounded),
+    ('Insights', Icons.analytics_outlined, Icons.analytics_rounded),
+  ];
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-
+    final labelHeight = MediaQuery.textScalerOf(
+      context,
+    ).scale(12).clamp(12.0, 24.0);
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+        padding: const EdgeInsets.only(bottom: 12),
         child: Align(
           alignment: Alignment.bottomCenter,
           heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: BlurPill(
-              borderRadius: 24,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _NavItem(
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    isActive: currentIndex == 0,
-                    onTap: () => onSelectTab(0),
+          child: FractionallySizedBox(
+            widthFactor: .88,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: BlurPill(
+                sigma: blur ? 12 : 0,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: SizedBox(
+                  height: 56 + labelHeight,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, tab) in tabs.indexed)
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: currentIndex == index,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(60),
+                                onTap: () => onSelectTab(index),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        currentIndex == index ? tab.$3 : tab.$2,
+                                        color: index == currentIndex
+                                            ? c.accent
+                                            : c.textPrimary,
+                                        size: 25,
+                                      ),
+                                      const SizedBox(height: 3),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          tab.$1,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: index == currentIndex
+                                                ? c.accent
+                                                : c.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  _NavItem(
-                    icon: Icons.candlestick_chart_rounded,
-                    label: 'Trades',
-                    isActive: currentIndex == 1,
-                    onTap: () => onSelectTab(1),
-                  ),
-                  _QuickLogButton(color: c.accent, onTap: onQuickLog),
-                  _NavItem(
-                    icon: Icons.calendar_month_rounded,
-                    label: 'Calendar',
-                    isActive: currentIndex == 2,
-                    onTap: () => onSelectTab(2),
-                  ),
-                  _NavItem(
-                    icon: Icons.grid_view_rounded,
-                    label: 'More',
-                    isActive: currentIndex == 3,
-                    onTap: () => onSelectTab(3),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -71,93 +105,42 @@ class FloatingNavDock extends StatelessWidget {
   }
 }
 
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
+class JournalSwitch extends StatelessWidget implements PreferredSizeWidget {
+  const JournalSwitch({super.key, required this.calendar});
+  final bool calendar;
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final tint = isActive ? c.accent : c.textMuted;
-
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: isActive,
-        label: label,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: onTap,
-          child: Container(
-            alignment: Alignment.center,
-            // A centered Container otherwise expands to the full Scaffold height.
-            height: 56,
-            decoration: BoxDecoration(
-              color: isActive ? c.accentSoft : null,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 21, color: tint),
-                const SizedBox(height: 3),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: isActive ? tint : c.textSecondary,
-                      ),
-                    ),
-                  ),
+  Size get preferredSize => const Size.fromHeight(60);
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    child: BlurPill(
+      padding: EdgeInsets.zero,
+      child: Row(
+        children: [
+          for (final isCalendar in [false, true])
+            Expanded(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  backgroundColor: isCalendar == calendar
+                      ? context.colors.accentSoft
+                      : null,
+                  foregroundColor: isCalendar == calendar
+                      ? context.colors.accent
+                      : context.colors.textSecondary,
                 ),
-              ],
+                onPressed: () {
+                  if (calendar != isCalendar) {
+                    context.go(isCalendar ? '/calendar' : '/trades');
+                  }
+                },
+                child: FittedBox(
+                  child: Text(isCalendar ? 'Calendar' : 'Trades'),
+                ),
+              ),
             ),
-          ),
-        ),
+        ],
       ),
-    );
-  }
-}
-
-class _QuickLogButton extends StatelessWidget {
-  const _QuickLogButton({required this.color, required this.onTap});
-
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Log new trade',
-      child: Material(
-        color: color,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: const SizedBox(
-            width: 48,
-            height: 48,
-            child: Icon(Icons.add_rounded, color: Colors.white, size: 26),
-          ),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }

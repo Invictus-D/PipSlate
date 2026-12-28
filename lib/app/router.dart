@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/floating_nav_dock.dart';
+import '../features/settings/theme_controller.dart';
 import '../features/analytics/analytics_screen.dart';
 import '../features/calendar/calendar_screen.dart';
 import '../features/calendar/daily_review_screen.dart';
@@ -59,17 +60,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/more',
-                builder: (context, state) => const MoreScreen(),
+                path: '/analytics',
+                builder: (context, state) => const AnalyticsScreen(),
               ),
             ],
           ),
         ],
       ),
-      GoRoute(
-        path: '/analytics',
-        builder: (context, state) => const AnalyticsScreen(),
-      ),
+      GoRoute(path: '/more', builder: (context, state) => const MoreScreen()),
       GoRoute(
         path: '/calendar/day/:dateKey',
         builder: (context, state) =>
@@ -159,16 +157,23 @@ class _AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: false,
+      extendBody: true,
       body: navigationShell,
-      bottomNavigationBar: FloatingNavDock(
-        currentIndex: navigationShell.currentIndex,
-        onSelectTab: (index) => navigationShell.goBranch(
-          index,
-          initialLocation: index == navigationShell.currentIndex,
-        ),
-        onQuickLog: () => context.push('/trades/new'),
-      ),
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : Consumer(
+              builder: (context, ref, _) => FloatingNavDock(
+                blur: ref.watch(dockBlurProvider),
+                currentIndex: const [0, 1, 1, 2][navigationShell.currentIndex],
+                onSelectTab: (tab) {
+                  final index = tab == 2 ? 3 : tab;
+                  navigationShell.goBranch(
+                    index,
+                    initialLocation: index == navigationShell.currentIndex,
+                  );
+                },
+              ),
+            ),
     );
   }
 }

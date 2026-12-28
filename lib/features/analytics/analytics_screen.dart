@@ -1,3 +1,4 @@
+import '../../core/widgets/floating_nav_dock.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -60,16 +61,18 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Analytics'),
+        title: const Text('Insights'),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 16),
-            child: Center(child: GlobalAccountPill()),
+            child: Center(
+              child: SizedBox(width: 144, child: GlobalAccountPill()),
+            ),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        padding: EdgeInsets.fromLTRB(20, 8, 20, dockInset(context)),
         children: [
           const GlobalAnalyticsFilterBar(),
           const SizedBox(height: 16),

@@ -6,8 +6,10 @@ import '../../trades/domain/trade_models.dart';
 
 /// Timeframe presets shared by the global Dashboard & Analytics filter bar.
 enum DashboardTimeframe {
+  day('1D'),
   d7('7D'),
   d30('30D'),
+  year('1Y'),
   mtd('MTD'),
   ytd('YTD'),
   all('ALL');
@@ -224,6 +226,10 @@ class AnalyticsEngine {
 
     DateTime? minDate;
     switch (filter.timeframe) {
+      case DashboardTimeframe.day:
+        minDate = startOfToday;
+      case DashboardTimeframe.year:
+        minDate = DateTime(clock.year - 1, clock.month, clock.day + 1);
       case DashboardTimeframe.d7:
         minDate = startOfToday.subtract(const Duration(days: 6));
       case DashboardTimeframe.d30:

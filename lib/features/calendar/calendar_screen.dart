@@ -1,3 +1,4 @@
+import '../../core/widgets/floating_nav_dock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,19 +47,24 @@ class CalendarScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Calendar'),
+        title: const Text('Journal'),
+        bottom: const JournalSwitch(calendar: true),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 16),
-            child: Center(child: GlobalAccountPill()),
+            child: Center(
+              child: SizedBox(width: 144, child: GlobalAccountPill()),
+            ),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 110),
+        padding: EdgeInsets.fromLTRB(16, 6, 16, dockInset(context)),
         children: [
           // Floating frosted Blur Pill month/year switcher + Today button.
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               BlurPill(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -93,7 +99,6 @@ class CalendarScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const Spacer(),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,

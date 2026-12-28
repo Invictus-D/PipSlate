@@ -45,23 +45,23 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Option 1: Crisp Dark Fintech Terminal (TradingView / TradeZella vibe).
   static const dark = AppColors(
-    background: Color(0xFF0D1117),
-    surface: Color(0xFF161B22),
-    surfaceElevated: Color(0xFF1C222B),
-    border: Color(0xFF262C36),
-    textPrimary: Color(0xFFF0F6FC),
-    textSecondary: Color(0xFFB1BAC4),
-    textMuted: Color(0xFF7D8590),
-    profit: Color(0xFF10B981),
-    profitSoft: Color(0x2610B981),
-    loss: Color(0xFFEF4444),
-    lossSoft: Color(0x26EF4444),
-    accent: Color(0xFF3B82F6),
-    accentSoft: Color(0x263B82F6),
+    background: Color(0xFF000000),
+    surface: Color(0xFF101216),
+    surfaceElevated: Color(0xFF191E25),
+    border: Color(0xFF23262B),
+    textPrimary: Color(0xFFFAFAFA),
+    textSecondary: Color(0xFFC6CBD3),
+    textMuted: Color(0xFF9CA4B1),
+    profit: Color(0xFF65EFB2),
+    profitSoft: Color(0x2665EFB2),
+    loss: Color(0xFFFF8883),
+    lossSoft: Color(0x26FF8883),
+    accent: Color(0xFF00A4FF),
+    accentSoft: Color(0x2600A4FF),
     warning: Color(0xFFF59E0B),
     warningSoft: Color(0x26F59E0B),
-    blurFill: Color(0xB8161B22),
-    blurBorder: Color(0x38FFFFFF),
+    blurFill: Color(0xC01E2329),
+    blurBorder: Color(0x00000000),
   );
 
   /// Option 2: Minimalist Light Journal (Notion / Apple Stocks vibe).
@@ -82,7 +82,7 @@ class AppColors extends ThemeExtension<AppColors> {
     warning: Color(0xFFD97706),
     warningSoft: Color(0x1FD97706),
     blurFill: Color(0xCCFFFFFF),
-    blurBorder: Color(0x99CBD5E1),
+    blurBorder: Color(0x00000000),
   );
 
   Color pnlColor(double value) {

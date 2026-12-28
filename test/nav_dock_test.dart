@@ -6,6 +6,8 @@ import 'package:trading_journal/core/widgets/floating_nav_dock.dart';
 void main() {
   for (final size in const [
     Size(320, 568),
+    Size(430, 820),
+    Size(390, 844),
     Size(360, 800),
     Size(800, 360),
     Size(768, 1024),
@@ -41,7 +43,6 @@ void main() {
                 bottomNavigationBar: FloatingNavDock(
                   currentIndex: 0,
                   onSelectTab: selected.add,
-                  onQuickLog: () => taps++,
                 ),
               ),
             ),
@@ -50,20 +51,18 @@ void main() {
         final body = tester.getRect(find.byKey(const Key('body')));
         final dock = tester.getRect(find.byType(FloatingNavDock));
         expect(dock.bottom, size.height);
-        expect(dock.height, lessThanOrEqualTo(100));
+        expect(dock.height, lessThanOrEqualTo(120));
         expect(body.bottom, dock.top);
-        expect(
-          tester.getCenter(find.byIcon(Icons.add_rounded)).dy,
-          greaterThan(size.height - 80),
-        );
+        expect(find.byIcon(Icons.add_rounded), findsNothing);
+        expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsOneWidget);
         await tester.tap(find.text('Dashboard'));
-        await tester.tap(find.byIcon(Icons.add_rounded));
-        for (final label in ['Home', 'Trades', 'Calendar', 'More']) {
+        for (final label in ['Overview', 'Journal', 'Insights']) {
           await tester.tap(find.text(label));
         }
         await tester.pumpAndSettle();
-        expect(taps, 2);
-        expect(selected, [0, 1, 2, 3]);
+        expect(taps, 1);
+        expect(selected, [0, 1, 2]);
         expect(tester.takeException(), isNull);
       },
     );
