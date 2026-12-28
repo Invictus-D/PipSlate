@@ -42,6 +42,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
       DashboardTimeframe.d30,
       DashboardTimeframe.year,
     ];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         BlurPill(
@@ -55,9 +56,15 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                       minimumSize: const Size(0, 38),
                       padding: EdgeInsets.zero,
                       shape: const StadiumBorder(),
-                      backgroundColor: filter.timeframe == tf ? c.accent : null,
+                      backgroundColor: filter.timeframe == tf
+                          ? (isDark
+                                ? const Color(
+                                    0xFF28333F,
+                                  ).withValues(alpha: 0.88)
+                                : c.accentSoft)
+                          : null,
                       foregroundColor: filter.timeframe == tf
-                          ? Theme.of(context).colorScheme.onPrimary
+                          ? c.accent
                           : c.textPrimary,
                     ),
                     onPressed: () => notifier.setTimeframe(tf),

@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/blur_pill.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../analytics/domain/analytics_engine.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
@@ -16,17 +17,47 @@ import '../risk/application/risk_controller.dart';
 import '../risk/widgets/risk_alert_banner.dart';
 import '../calendar/application/calendar_controller.dart';
 import '../calendar/domain/calendar_models.dart';
+import '../settings/theme_controller.dart';
 import '../trades/application/trades_controller.dart';
 import '../trades/domain/trade_models.dart';
 
 /// Live Dashboard wired to the Phase 3 [analyticsReportProvider] & shared
 /// global filter bar (timeframe, account, market, tag, strategy).
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  bool _showAddTrade = true;
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    if (notification is ScrollUpdateNotification) {
+      final pixels = notification.metrics.pixels;
+      final delta = notification.scrollDelta ?? 0;
+      if (pixels <= 8) {
+        if (!_showAddTrade) setState(() => _showAddTrade = true);
+      } else if (delta > 2 && _showAddTrade) {
+        setState(() => _showAddTrade = false);
+      } else if (delta < -2 && !_showAddTrade) {
+        setState(() => _showAddTrade = true);
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
+    final blur = ref.watch(dockBlurProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final labelHeight = MediaQuery.textScalerOf(
+      context,
+    ).scale(10.5).clamp(10.5, 19.0);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final report = ref.watch(analyticsReportProvider);
     final recent = ref.watch(filteredDashboardTradesProvider).take(4);
     final id = ref.watch(reportingAccountProvider);
@@ -77,9 +108,13 @@ class DashboardScreen extends ConsumerWidget {
         ref.watch(accountTransactionsStreamProvider).hasValue &&
         summaries.isNotEmpty;
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: CustomScrollView(
+      body: Stack(
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: SafeArea(
+              bottom: false,
+              child: CustomScrollView(
           slivers: [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(16, 14, 16, dockInset(context)),
@@ -204,11 +239,6 @@ class DashboardScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      FilledButton(
-                        onPressed: () => context.push('/trades/new'),
-                        child: const Text('Add Trade'),
                       ),
                     ],
                   ),
@@ -455,6 +485,59 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    ),
+          Positioned(
+            right: 16,
+            bottom: MediaQuery.viewPaddingOf(context).bottom + 66 + labelHeight,
+            child: IgnorePointer(
+              ignoring: !_showAddTrade,
+              child: AnimatedSlide(
+                offset: _showAddTrade ? Offset.zero : const Offset(0, 0.35),
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: AnimatedOpacity(
+                  opacity: _showAddTrade ? 1 : 0,
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  child: BlurPill(
+                    sigma: blur ? 24 : 0,
+                    elevated: true,
+                    showBorder: false,
+                    backgroundColor: isDark
+                        ? (blur
+                              ? const Color(0xD928333F)
+                              : const Color(0xFF28333F))
+                        : c.accentSoft,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 11,
+                    ),
+                    onTap: () => context.push('/trades/new'),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_rounded, size: 19, color: c.accent),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Add Trade',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: c.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
