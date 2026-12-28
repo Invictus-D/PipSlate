@@ -150,7 +150,10 @@ void main() {
         expect(find.byIcon(Icons.analytics_rounded), findsOneWidget);
         await click(find.text('Overview'));
         await click(find.byTooltip('Tools & settings'));
+        await click(find.text('Appearance'));
         await click(find.text('Floating bar blur'));
+        router.pop();
+        await tester.pumpAndSettle();
         router.pop();
         await tester.pumpAndSettle();
         expect(find.byType(BackdropFilter), findsNothing);
