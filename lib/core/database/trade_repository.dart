@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../features/psychology/domain/psychology_models.dart';
 import '../../features/trades/domain/trade_models.dart';
 import '../seed/demo_seed_data.dart';
+import '../seed/showcase_seed_data.dart';
 import '../utils/trade_math.dart';
 import 'app_database.dart';
 
@@ -56,6 +57,7 @@ class DriftTradeRepository implements TradeRepository {
     )..where((s) => s.key.equals(_seededFlagKey))).getSingleOrNull();
     if (existing != null) {
       await _upgradeLegacyAccounts();
+      await _seedShowcaseIfEmpty();
       return;
     }
 
@@ -189,7 +191,6 @@ class DriftTradeRepository implements TradeRepository {
         ]);
       });
 
-      // Leave new journals empty. Existing trades and IDs stay untouched.
       await _db
           .into(_db.settings)
           .insertOnConflictUpdate(
@@ -200,6 +201,123 @@ class DriftTradeRepository implements TradeRepository {
             ),
           );
     });
+
+    await _seedShowcaseIfEmpty();
+  }
+
+  /// Seeds 48 realistic showcase trades + 7 reviews once when the database
+  /// has no user trades yet, leaving existing user journals untouched.
+  Future<void> _seedShowcaseIfEmpty() async {
+    final marker = await (_db.select(
+      _db.settings,
+    )..where((s) => s.key.equals(ShowcaseSeedData.markerKey))).getSingleOrNull();
+    if (marker != null) return;
+
+    final now = DateTime.now().toUtc();
+    final existingTrades = await (_db.select(
+      _db.trades,
+    )..where((t) => t.deletedAt.isNull())).get();
+    final hasUserTrades = existingTrades.any((t) => !_isDemo(t));
+    if (hasUserTrades) {
+      await _db
+          .into(_db.settings)
+          .insertOnConflictUpdate(
+            SettingsCompanion.insert(
+              key: ShowcaseSeedData.markerKey,
+              value: 'skipped',
+              updatedAt: now,
+            ),
+          );
+      return;
+    }
+
+    final accounts = await (_db.select(
+      _db.accounts,
+    )..where((a) => a.deletedAt.isNull() & a.isArchived.equals(false))).get();
+    if (accounts.isEmpty) return;
+
+    final accountByMarket = <TradeMarket, String>{};
+    for (final market in TradeMarket.supported) {
+      final matched = accounts
+          .where((a) => a.marketType == market.key)
+          .firstOrNull;
+      accountByMarket[market] = matched?.id ?? accounts.first.id;
+    }
+
+    const demoBalances = <TradeMarket, double>{
+      TradeMarket.cfd: 15000,
+      TradeMarket.forex: 10000,
+      TradeMarket.crypto: 8000,
+    };
+    for (final acc in accounts) {
+      final market = TradeMarket.fromKey(acc.marketType);
+      final target = demoBalances[market];
+      if (acc.startingBalance == 0 && target != null) {
+        await (_db.update(
+          _db.accounts,
+        )..where((a) => a.id.equals(acc.id))).write(
+          AccountsCompanion(
+            startingBalance: Value(target),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+    }
+
+    final availablePlaybooks = (await (_db.select(
+      _db.playbooks,
+    )..where((p) => p.deletedAt.isNull())).get()).map((p) => p.id).toSet();
+    final availableTags = (await (_db.select(
+      _db.tags,
+    )..where((t) => t.deletedAt.isNull())).get()).map((t) => t.id).toSet();
+    final availableMistakes = (await (_db.select(
+      _db.mistakes,
+    )..where((m) => m.deletedAt.isNull())).get()).map((m) => m.id).toSet();
+
+    final anchorLocal = DateTime.now();
+    final trades = ShowcaseSeedData.buildTrades(
+      anchorLocal: anchorLocal,
+      accountByMarket: accountByMarket,
+      availablePlaybooks: availablePlaybooks,
+      availableTags: availableTags,
+      availableMistakes: availableMistakes,
+    );
+    await saveAll(trades);
+
+    final reviews = ShowcaseSeedData.buildReviews(anchorLocal);
+    await _db.batch((batch) {
+      batch.insertAllOnConflictUpdate(
+        _db.dailyReviews,
+        reviews.map(
+          (r) => DailyReviewsCompanion.insert(
+            id: r.id,
+            accountId: Value(r.accountId),
+            reviewType: Value(r.reviewType.key),
+            reviewDate: r.reviewDate,
+            marketCondition: Value(r.marketCondition),
+            wentWell: Value(r.wentWell),
+            mistakesSummary: Value(r.mistakesSummary),
+            lessons: Value(r.lessons),
+            nextFocus: Value(r.nextFocus),
+            mood: Value(r.mood),
+            disciplineScore: Value(r.disciplineScore),
+            createdAt: r.createdAt.toUtc(),
+            updatedAt: now,
+            deletedAt: const Value(null),
+          ),
+        ),
+      );
+    });
+
+    await _db
+        .into(_db.settings)
+        .insertOnConflictUpdate(
+          SettingsCompanion.insert(
+            key: ShowcaseSeedData.markerKey,
+            value: 'true',
+            updatedAt: now,
+          ),
+        );
   }
 
   // Leave renamed or funded accounts and user trades untouched. Archive only
