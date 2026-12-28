@@ -1,5 +1,6 @@
 import '../../core/widgets/floating_nav_dock.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -185,42 +186,68 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             child: Text('Account balance unavailable'),
                           )
                         else ...[
-                          Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                money(balance, sign: false),
-                                style: tabularStyle(
-                                  TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 42,
-                                    letterSpacing: -1.4,
-                                    color: c.textPrimary,
+                          Builder(
+                            builder: (context) {
+                              final reduceMotion =
+                                  MediaQuery.disableAnimationsOf(context);
+                              final balText = money(balance, sign: false);
+                              final pnlText = '${money(pnl)} today';
+                              return Column(
+                                children: [
+                                  Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: AnimatedSwitcher(
+                                        duration: reduceMotion
+                                            ? Duration.zero
+                                            : const Duration(milliseconds: 180),
+                                        child: Text(
+                                          balText,
+                                          key: ValueKey(balText),
+                                          style: tabularStyle(
+                                            TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 42,
+                                              letterSpacing: -1.4,
+                                              color: c.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Center(
-                            child: Text(
-                              '${money(pnl)} today',
-                              style: tabularStyle(
-                                TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 18,
-                                  color: c.pnlColor(pnl),
-                                ),
-                              ),
-                            ),
+                                  Center(
+                                    child: AnimatedSwitcher(
+                                      duration: reduceMotion
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 180),
+                                      child: Text(
+                                        pnlText,
+                                        key: ValueKey(pnlText),
+                                        style: tabularStyle(
+                                          TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 18,
+                                            color: c.pnlColor(pnl),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                         const SizedBox(height: 12),
                         if (report.equityCurve.length > 1)
                           SizedBox(
                             height: 148,
-                            child: _EquityChart(
-                              points: report.chartPoints,
-                              colors: c,
+                            child: RepaintBoundary(
+                              child: _EquityChart(
+                                points: report.chartPoints,
+                                colors: c,
+                              ),
                             ),
                           )
                         else
@@ -616,32 +643,38 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ? Duration.zero
                     : const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
-                child: AnimatedOpacity(
-                  opacity: _showAddTrade ? 1 : 0,
+                child: AnimatedScale(
+                  scale: _showAddTrade ? 1 : 0,
                   duration: reduceMotion
                       ? Duration.zero
                       : const Duration(milliseconds: 180),
-                  child: Semantics(
-                    label: 'Add Trade',
-                    button: true,
-                    child: Tooltip(
-                      message: 'Add Trade',
-                      child: BlurPill(
-                        sigma: blur ? 24 : 0,
-                        elevated: true,
-                        showBorder: false,
-                        backgroundColor: isDark
-                            ? (blur
-                                  ? const Color(0xCC28333F)
-                                  : const Color(0xFF28333F))
-                            : c.accentSoft,
-                        padding: EdgeInsets.zero,
-                        onTap: () => context.push('/trades/new'),
-                        child: SizedBox(
-                          width: 52,
-                          height: 52,
-                          child: Center(
-                            child: _CustomPlusIcon(color: c.accent, size: 22),
+                  curve: Curves.easeOutCubic,
+                  child: RepaintBoundary(
+                    child: Semantics(
+                      label: 'Add Trade',
+                      button: true,
+                      child: Tooltip(
+                        message: 'Add Trade',
+                        child: BlurPill(
+                          sigma: blur ? 24 : 0,
+                          elevated: true,
+                          showBorder: false,
+                          backgroundColor: isDark
+                              ? (blur
+                                    ? const Color(0xCC28333F)
+                                    : const Color(0xFF28333F))
+                              : c.accentSoft,
+                          padding: EdgeInsets.zero,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            context.push('/trades/new');
+                          },
+                          child: SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: Center(
+                              child: _CustomPlusIcon(color: c.accent, size: 22),
+                            ),
                           ),
                         ),
                       ),

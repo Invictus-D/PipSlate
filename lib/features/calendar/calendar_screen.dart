@@ -1,4 +1,5 @@
 import '../../core/widgets/floating_nav_dock.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +10,6 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
-import '../settings/theme_controller.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
 
@@ -41,11 +41,13 @@ class CalendarScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final blur = ref.watch(dockBlurProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final activeMonth = ref.watch(calendarMonthProvider);
     final monthNotifier = ref.read(calendarMonthProvider.notifier);
     final summary = ref.watch(monthCalendarSummaryProvider);
     final todayKey = CalendarEngine.dateKey(DateTime.now());
+    final monthKey = ValueKey('${activeMonth.year}-${activeMonth.month}');
 
     return Scaffold(
       appBar: AppBar(
@@ -66,13 +68,14 @@ class CalendarScreen extends ConsumerWidget {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 6, 16, dockInset(context)),
         children: [
-          // Floating frosted Blur Pill month/year switcher + Today button.
+          // Smoked-glass month/year switcher + Today button (no inline blur).
           Row(
             children: [
               Flexible(
                 child: BlurPill(
-                  sigma: blur ? 24 : 0,
+                  sigma: 0,
                   showBorder: false,
+                  backgroundColor: isDark ? c.blurFill : c.surfaceElevated,
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: SizedBox(
                     height: 36,
@@ -87,7 +90,10 @@ class CalendarScreen extends ConsumerWidget {
                           ),
                           visualDensity: VisualDensity.compact,
                           tooltip: 'Previous month',
-                          onPressed: monthNotifier.prevMonth,
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            monthNotifier.prevMonth();
+                          },
                           icon: const Icon(
                             Icons.chevron_left_rounded,
                             size: 20,
@@ -98,13 +104,19 @@ class CalendarScreen extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text(
-                                '${_months[activeMonth.month - 1]} ${activeMonth.year}',
-                                style: tabularStyle(
-                                  TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: c.textPrimary,
+                              child: AnimatedSwitcher(
+                                duration: reduceMotion
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 180),
+                                child: Text(
+                                  '${_months[activeMonth.month - 1]} ${activeMonth.year}',
+                                  key: monthKey,
+                                  style: tabularStyle(
+                                    TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.textPrimary,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -119,7 +131,10 @@ class CalendarScreen extends ConsumerWidget {
                           ),
                           visualDensity: VisualDensity.compact,
                           tooltip: 'Next month',
-                          onPressed: monthNotifier.nextMonth,
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            monthNotifier.nextMonth();
+                          },
                           icon: const Icon(
                             Icons.chevron_right_rounded,
                             size: 20,
@@ -132,10 +147,14 @@ class CalendarScreen extends ConsumerWidget {
               ),
               const Spacer(),
               BlurPill(
-                sigma: blur ? 24 : 0,
+                sigma: 0,
                 showBorder: false,
+                backgroundColor: isDark ? c.blurFill : c.surfaceElevated,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                onTap: monthNotifier.jumpToToday,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  monthNotifier.jumpToToday();
+                },
                 child: SizedBox(
                   height: 36,
                   child: Center(
@@ -173,13 +192,21 @@ class CalendarScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        AppFormatters.amount(summary.netPnl, showSign: true),
-                        style: tabularStyle(
-                          TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: c.pnlColor(summary.netPnl),
+                      AnimatedSwitcher(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        child: Text(
+                          AppFormatters.amount(summary.netPnl, showSign: true),
+                          key: ValueKey(
+                            '${activeMonth.year}-${activeMonth.month}-${summary.netPnl}',
+                          ),
+                          style: tabularStyle(
+                            TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: c.pnlColor(summary.netPnl),
+                            ),
                           ),
                         ),
                       ),
@@ -234,38 +261,62 @@ class CalendarScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
 
-                // Week rows.
-                for (final week in summary.weeks) ...[
-                  Row(
+                // Week rows with smooth month transition.
+                AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.03),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: Column(
+                    key: monthKey,
                     children: [
-                      for (final day in week.days)
-                        Expanded(
-                          flex: 10,
-                          child: Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: _DayCell(
-                              day: day,
-                              isToday: day.dateKey == todayKey,
-                              onTap: () =>
-                                  context.push('/calendar/day/${day.dateKey}'),
+                      for (final week in summary.weeks) ...[
+                        Row(
+                          children: [
+                            for (final day in week.days)
+                              Expanded(
+                                flex: 10,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: _DayCell(
+                                    day: day,
+                                    isToday: day.dateKey == todayKey,
+                                    onTap: () => context.push(
+                                      '/calendar/day/${day.dateKey}',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            Expanded(
+                              flex: 13,
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: _WeekSummaryCell(
+                                  week: week,
+                                  onTap: () => context.push(
+                                    '/calendar/week/${week.weekKey}',
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      Expanded(
-                        flex: 13,
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: _WeekSummaryCell(
-                            week: week,
-                            onTap: () =>
-                                context.push('/calendar/week/${week.weekKey}'),
-                          ),
-                        ),
-                      ),
+                        const SizedBox(height: 2),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 2),
-                ],
+                ),
               ],
             ),
           ),

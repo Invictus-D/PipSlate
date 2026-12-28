@@ -73,22 +73,63 @@ class BlurPill extends StatelessWidget {
         child: InkWell(borderRadius: radius, onTap: onTap, child: content),
       );
     }
-    if (!elevated) return content;
+    if (elevated) {
+      content = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.35)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.09),
+              blurRadius: isDark ? 18 : 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: content,
+      );
+    }
+    if (onTap == null) return content;
+    return _TapScale(child: content);
+  }
+}
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.35)
-                : const Color(0xFF0F172A).withValues(alpha: 0.09),
-            blurRadius: isDark ? 18 : 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+/// Passive pointer-driven micro-scale (0.95) for tactile pill press feedback.
+/// Placed outside [BackdropFilter] so it stays a pure GPU transform.
+class _TapScale extends StatefulWidget {
+  const _TapScale({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_TapScale> createState() => _TapScaleState();
+}
+
+class _TapScaleState extends State<_TapScale> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value || !mounted) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: AnimatedScale(
+        scale: _pressed && !reduceMotion ? 0.95 : 1.0,
+        duration: reduceMotion
+            ? Duration.zero
+            : Duration(milliseconds: _pressed ? 90 : 140),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
       ),
-      child: content,
     );
   }
 }

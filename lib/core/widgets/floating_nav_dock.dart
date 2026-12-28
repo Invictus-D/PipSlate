@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -48,94 +49,114 @@ class FloatingNavDock extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) => SizedBox(
               width: (box.maxWidth * .78).clamp(0.0, 320.0),
-              child: BlurPill(
-                sigma: blur ? 24 : 0,
-                elevated: true,
-                showBorder: false,
-                padding: const EdgeInsets.all(4),
-                child: SizedBox(
-                  height: dockHeight,
-                  child: Stack(
-                    children: [
-                      AnimatedAlign(
-                        alignment: Alignment(alignX, 0),
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child: FractionallySizedBox(
-                          widthFactor: 1 / tabs.length,
-                          heightFactor: 1,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(
-                                      0xFF28333F,
-                                    ).withValues(alpha: 0.88)
-                                  : c.accent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
+              child: RepaintBoundary(
+                child: BlurPill(
+                  sigma: blur ? 24 : 0,
+                  elevated: true,
+                  showBorder: false,
+                  padding: const EdgeInsets.all(4),
+                  child: SizedBox(
+                    height: dockHeight,
+                    child: Stack(
+                      children: [
+                        AnimatedAlign(
+                          alignment: Alignment(alignX, 0),
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: FractionallySizedBox(
+                            widthFactor: 1 / tabs.length,
+                            heightFactor: 1,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(
+                                        0xFF28333F,
+                                      ).withValues(alpha: 0.88)
+                                    : c.accent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (index, tab) in tabs.indexed)
-                            Expanded(
-                              child: Semantics(
-                                button: true,
-                                selected: clampedIndex == index,
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(999),
-                                    onTap: () => onSelectTab(index),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 4,
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            clampedIndex == index
-                                                ? tab.$3
-                                                : tab.$2,
-                                            color: index == clampedIndex
-                                                ? c.accent
-                                                : c.textPrimary,
-                                            size: 20,
-                                          ),
-                                          const SizedBox(height: 1.5),
-                                          FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              tab.$1,
-                                              maxLines: 1,
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight:
-                                                    index == clampedIndex
-                                                    ? FontWeight.w700
-                                                    : FontWeight.w500,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (index, tab) in tabs.indexed)
+                              Expanded(
+                                child: Semantics(
+                                  button: true,
+                                  selected: clampedIndex == index,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(999),
+                                      onTap: () {
+                                        if (index != clampedIndex) {
+                                          HapticFeedback.selectionClick();
+                                        }
+                                        onSelectTab(index);
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                        ),
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            AnimatedScale(
+                                              scale:
+                                                  clampedIndex == index &&
+                                                      !reduceMotion
+                                                  ? 1.07
+                                                  : 1.0,
+                                              duration: reduceMotion
+                                                  ? Duration.zero
+                                                  : const Duration(
+                                                      milliseconds: 180,
+                                                    ),
+                                              curve: Curves.easeOutCubic,
+                                              child: Icon(
+                                                clampedIndex == index
+                                                    ? tab.$3
+                                                    : tab.$2,
                                                 color: index == clampedIndex
                                                     ? c.accent
                                                     : c.textPrimary,
+                                                size: 20,
                                               ),
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(height: 1.5),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                tab.$1,
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight:
+                                                      index == clampedIndex
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                  color: index == clampedIndex
+                                                      ? c.accent
+                                                      : c.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

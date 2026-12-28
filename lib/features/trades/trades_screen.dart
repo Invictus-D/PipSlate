@@ -249,11 +249,15 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                           children: [
                             Center(
                               child: BlurPill(
-                                sigma: blur ? 24 : 0,
+                                sigma: 0,
                                 showBorder: false,
                                 backgroundColor: filter.hasActiveFilters
                                     ? c.accentSoft
-                                    : null,
+                                    : (Theme.of(context).brightness ==
+                                              Brightness.dark &&
+                                          blur
+                                      ? c.blurFill
+                                      : c.surfaceElevated),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 7,

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
@@ -72,10 +73,12 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
             ? const Color(0xFF28333F).withValues(alpha: 0.88)
             : c.accentSoft);
     final pillContent = BlurPill(
-      sigma: useBlur ? 24 : 0,
+      sigma: 0,
       elevated: elevated,
       showBorder: false,
-      backgroundColor: backgroundColor,
+      backgroundColor:
+          backgroundColor ??
+          (isDark && useBlur ? c.blurFill : c.surfaceElevated),
       padding: const EdgeInsets.all(3),
       child: SizedBox(
         height: innerHeight,
@@ -112,7 +115,12 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
                       enabled: onChanged != null,
                       onTap: onChanged == null
                           ? null
-                          : () => onChanged!(seg.value),
+                          : () {
+                              if (seg.value != selected) {
+                                HapticFeedback.selectionClick();
+                              }
+                              onChanged!(seg.value);
+                            },
                     ),
                   ),
               ],
@@ -234,19 +242,27 @@ class GlassActionPill extends StatelessWidget {
         (isDark
             ? const Color(0xFF28333F).withValues(alpha: useBlur ? 0.84 : 0.96)
             : c.accentSoft);
+    final effectiveFg = enabled ? fg : fg.withValues(alpha: 0.48);
+    final effectiveBg = enabled
+        ? bg
+        : bg.withValues(alpha: (bg.a * (isDark ? 0.55 : 0.65)).clamp(0.0, 1.0));
 
     return Semantics(
       button: true,
       enabled: enabled,
-      child: Opacity(
-        opacity: enabled ? 1.0 : 0.5,
+      child: RepaintBoundary(
         child: BlurPill(
           sigma: useBlur ? 24 : 0,
           elevated: true,
           showBorder: false,
-          backgroundColor: bg,
+          backgroundColor: effectiveBg,
           padding: EdgeInsets.zero,
-          onTap: enabled ? onPressed : null,
+          onTap: enabled
+              ? () {
+                  HapticFeedback.lightImpact();
+                  onPressed?.call();
+                }
+              : null,
           child: SizedBox(
             height: height,
             width: double.infinity,
@@ -257,7 +273,7 @@ class GlassActionPill extends StatelessWidget {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: fg,
+                        color: effectiveFg,
                       ),
                     )
                   : Padding(
@@ -268,7 +284,7 @@ class GlassActionPill extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (icon != null) ...[
-                              Icon(icon, size: 19, color: fg),
+                              Icon(icon, size: 19, color: effectiveFg),
                               const SizedBox(width: 7),
                             ],
                             Text(
@@ -278,7 +294,7 @@ class GlassActionPill extends StatelessWidget {
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: -0.1,
-                                color: fg,
+                                color: effectiveFg,
                               ),
                             ),
                           ],

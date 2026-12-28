@@ -173,7 +173,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                       ),
                     ),
                     BlurPill(
-                      sigma: ref.watch(dockBlurProvider) ? 24 : 0,
+                      sigma: 0,
                       showBorder: false,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,

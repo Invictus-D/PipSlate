@@ -1230,78 +1230,109 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               ),
               const SizedBox(height: 12),
               if (!_useScalingLegs) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _number(_entryPriceCtrl, 'Entry price')),
-                    if (_status == TradeStatus.closed) ...[
-                      const SizedBox(width: 10),
-                      Expanded(child: _number(_exitPriceCtrl, 'Exit price')),
+                AnimatedSize(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _number(_entryPriceCtrl, 'Entry price')),
+                      if (_status == TradeStatus.closed) ...[
+                        const SizedBox(width: 10),
+                        Expanded(child: _number(_exitPriceCtrl, 'Exit price')),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: _number(
-                        _qtyCtrl,
-                        _lots
-                            ? 'Lot size'
-                            : _market == TradeMarket.crypto
-                            ? 'Coin quantity'
-                            : 'Quantity',
-                      ),
-                    ),
-                    if (_market == TradeMarket.forex ||
-                        _market == TradeMarket.cfd) ...[
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 124,
-                        child: CompactCapsuleSwitcher<bool>(
-                          height: 48,
-                          useBlur: blur,
-                          segments: const [
-                            CapsuleSegment(value: false, label: 'Units'),
-                            CapsuleSegment(value: true, label: 'Lots'),
-                          ],
-                          selected: _lots,
-                          onChanged: (v) => setState(() {
-                            final size = _parse(_lotSizeCtrl);
-                            final units = _units;
-                            _lots = v;
-                            _qtyCtrl.text = size <= 0
-                                ? ''
-                                : _numText(_lots ? units / size : units);
-                          }),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (_lots) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
+                AnimatedSize(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      for (final size in ['0.01', '0.05', '0.10', '0.20'])
-                        ActionChip(
-                          label: Text(size),
-                          onPressed: () {
-                            _qtyCtrl.text = size;
-                          },
+                      Expanded(
+                        child: _number(
+                          _qtyCtrl,
+                          _lots
+                              ? 'Lot size'
+                              : _market == TradeMarket.crypto
+                              ? 'Coin quantity'
+                              : 'Quantity',
                         ),
+                      ),
+                      if (_market == TradeMarket.forex ||
+                          _market == TradeMarket.cfd) ...[
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 124,
+                          child: CompactCapsuleSwitcher<bool>(
+                            height: 48,
+                            useBlur: blur,
+                            segments: const [
+                              CapsuleSegment(value: false, label: 'Units'),
+                              CapsuleSegment(value: true, label: 'Lots'),
+                            ],
+                            selected: _lots,
+                            onChanged: (v) => setState(() {
+                              final size = _parse(_lotSizeCtrl);
+                              final units = _units;
+                              _lots = v;
+                              _qtyCtrl.text = size <= 0
+                                  ? ''
+                                  : _numText(_lots ? units / size : units);
+                            }),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  _number(_lotSizeCtrl, 'Units per lot (from broker)'),
-                  _live(
-                    (_) => _units > 0
-                        ? Text('${AppFormatters.price(_units)} units')
-                        : const SizedBox.shrink(),
-                  ),
-                ],
+                ),
+                AnimatedSize(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: _lots
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                for (final size in [
+                                  '0.01',
+                                  '0.05',
+                                  '0.10',
+                                  '0.20',
+                                ])
+                                  ActionChip(
+                                    label: Text(size),
+                                    onPressed: () {
+                                      _qtyCtrl.text = size;
+                                    },
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            _number(_lotSizeCtrl, 'Units per lot (from broker)'),
+                            _live(
+                              (_) => _units > 0
+                                  ? Text('${AppFormatters.price(_units)} units')
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(),
+                ),
               ] else ...[
                 Row(
                   children: [

@@ -117,7 +117,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               ),
             )
           else ...[
-            const _DailyBars(),
+            const RepaintBoundary(child: _DailyBars()),
             const SizedBox(height: 16),
             // Overview KPI summary card (Gross vs Net + Charges + W/L/BE).
             AppCard(
@@ -167,13 +167,19 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     runSpacing: 4,
                     children: [
-                      Text(
-                        AppFormatters.amount(report.netPnl, showSign: true),
-                        style: tabularStyle(
-                          TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            color: c.pnlColor(report.netPnl),
+                      AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        child: Text(
+                          AppFormatters.amount(report.netPnl, showSign: true),
+                          key: ValueKey(report.netPnl),
+                          style: tabularStyle(
+                            TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              color: c.pnlColor(report.netPnl),
+                            ),
                           ),
                         ),
                       ),
@@ -337,9 +343,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   const SizedBox(height: 6),
                   SizedBox(
                     height: 64,
-                    child: _DrawdownBarChart(
-                      points: report.chartPoints,
-                      colors: c,
+                    child: RepaintBoundary(
+                      child: _DrawdownBarChart(
+                        points: report.chartPoints,
+                        colors: c,
+                      ),
                     ),
                   ),
                 ],
@@ -378,9 +386,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   const SizedBox(height: 14),
                   SizedBox(
                     height: 160,
-                    child: _RDistributionChart(
-                      bins: report.rDistribution,
-                      colors: c,
+                    child: RepaintBoundary(
+                      child: _RDistributionChart(
+                        bins: report.rDistribution,
+                        colors: c,
+                      ),
                     ),
                   ),
                 ],
@@ -518,8 +528,9 @@ class _CumulativeEquityChart extends StatelessWidget {
     final lineColor = points.last.cumulativePnl >= 0
         ? colors.profit
         : colors.loss;
-    return LineChart(
-      LineChartData(
+    return RepaintBoundary(
+      child: LineChart(
+        LineChartData(
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -576,6 +587,7 @@ class _CumulativeEquityChart extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

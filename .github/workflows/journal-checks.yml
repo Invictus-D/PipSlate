@@ -31,7 +31,7 @@ jobs:
         if: contains(github.event.head_commit.message, '[apk]')
         with:
           gradle-version: '9.5.0'
-      - name: Build and verify debug APK
+      - name: Build and verify release APK
         if: contains(github.event.head_commit.message, '[apk]')
         run: |
           if [ ! -f android/gradlew ]; then
@@ -41,15 +41,15 @@ jobs:
             cp -r "$temp/gradle" "$temp/gradlew" android/
           fi
           chmod +x android/gradlew
-          flutter build apk --debug
-          apk=build/app/outputs/flutter-apk/app-debug.apk
+          flutter build apk --release
+          apk=build/app/outputs/flutter-apk/app-release.apk
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$tools" verify --verbose "$apk"
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         if: contains(github.event.head_commit.message, '[apk]')
         with:
-          name: trading-journal-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: trading-journal-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 7

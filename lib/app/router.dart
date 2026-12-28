@@ -149,16 +149,69 @@ class _EditTradeLoader extends ConsumerWidget {
   }
 }
 
-class _AppShell extends StatelessWidget {
+class _AppShell extends StatefulWidget {
   const _AppShell({required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
+  State<_AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<_AppShell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _tabCtrl;
+  late final Animation<double> _fade;
+  late final Animation<double> _scale;
+  int _lastIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastIndex = widget.navigationShell.currentIndex;
+    _tabCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 170),
+      value: 1,
+    );
+    final curved = CurvedAnimation(
+      parent: _tabCtrl,
+      curve: Curves.easeOutCubic,
+    );
+    _fade = Tween<double>(begin: 0.86, end: 1).animate(curved);
+    _scale = Tween<double>(begin: 0.988, end: 1).animate(curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextIndex = widget.navigationShell.currentIndex;
+    if (nextIndex != _lastIndex) {
+      _lastIndex = nextIndex;
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        _tabCtrl.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final navigationShell = widget.navigationShell;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       extendBody: true,
-      body: navigationShell,
+      body: reduceMotion
+          ? navigationShell
+          : FadeTransition(
+              opacity: _fade,
+              child: ScaleTransition(scale: _scale, child: navigationShell),
+            ),
       bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
           ? null
           : Consumer(

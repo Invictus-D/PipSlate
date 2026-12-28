@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -76,16 +77,21 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                     DashboardTimeframe.ytd,
                   ]) ...[
                     BlurPill(
-                      sigma: blur ? 24 : 0,
+                      sigma: 0,
                       showBorder: false,
                       backgroundColor: filter.timeframe == tf
                           ? activeChipBg
-                          : null,
+                          : (isDark && blur ? c.blurFill : c.surfaceElevated),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 11,
                         vertical: 5,
                       ),
-                      onTap: () => notifier.setTimeframe(tf),
+                      onTap: () {
+                        if (filter.timeframe != tf) {
+                          HapticFeedback.selectionClick();
+                        }
+                        notifier.setTimeframe(tf);
+                      },
                       child: Text(
                         tf.label,
                         style: TextStyle(
@@ -102,16 +108,19 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                     const SizedBox(width: 6),
                   ],
                   BlurPill(
-                    sigma: blur ? 24 : 0,
+                    sigma: 0,
                     showBorder: false,
                     backgroundColor: filter.extraFilterCount > 0
                         ? activeChipBg
-                        : null,
+                        : (isDark && blur ? c.blurFill : c.surfaceElevated),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 11,
                       vertical: 5,
                     ),
-                    onTap: () => _openExtraFiltersSheet(context, ref),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _openExtraFiltersSheet(context, ref);
+                    },
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -141,7 +150,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                   if (filter.hasAnyFilter) ...[
                     const SizedBox(width: 6),
                     BlurPill(
-                      sigma: blur ? 24 : 0,
+                      sigma: 0,
                       showBorder: false,
                       backgroundColor: c.lossSoft,
                       padding: const EdgeInsets.symmetric(
@@ -149,6 +158,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                         vertical: 5,
                       ),
                       onTap: () {
+                        HapticFeedback.selectionClick();
                         notifier.resetAll();
                         ref.read(activeAccountIdProvider.notifier).select(null);
                       },
