@@ -44,9 +44,9 @@ class AppTheme {
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: _FastSlideFadeTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: _FastSlideFadeTransitionsBuilder(),
           TargetPlatform.linux: _FastSlideFadeTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: _FastSlideFadeTransitionsBuilder(),
           TargetPlatform.windows: _FastSlideFadeTransitionsBuilder(),
         },
       ),
