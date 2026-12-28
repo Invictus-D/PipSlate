@@ -10,6 +10,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../settings/theme_controller.dart';
 import 'application/psychology_controller.dart';
@@ -520,19 +521,24 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Name',
-                      hintText: 'e.g. Chasing Entry, Early Exit',
+                  LabeledField(
+                    label: 'Name',
+                    child: TextField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. Chasing Entry, Early Exit',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
-                  TextField(
-                    controller: descCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Description (optional)',
+                  LabeledField(
+                    label: 'Description (optional)',
+                    child: TextField(
+                      controller: descCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        hintText: 'Short reminder of this mistake…',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -671,22 +677,25 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Template Name',
-                    hintText: 'e.g. London session rules',
+                LabeledField(
+                  label: 'Template Name',
+                  child: TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'e.g. London session rules',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: itemsCtrl,
-                  maxLines: 6,
-                  decoration: const InputDecoration(
-                    labelText: 'Checklist Items (one per line)',
-                    hintText:
-                        'Trend aligned on 15m?\nRisk <= 1%?\nNot revenge trading?',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: 'Checklist Items (one per line)',
+                  child: TextField(
+                    controller: itemsCtrl,
+                    maxLines: 6,
+                    decoration: const InputDecoration(
+                      hintText:
+                          'Trend aligned on 15m?\nRisk <= 1%?\nNot revenge trading?',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),

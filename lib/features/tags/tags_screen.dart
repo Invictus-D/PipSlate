@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/color_utils.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../trades/application/tags_controller.dart';
 import '../trades/domain/trade_models.dart';
 
@@ -37,13 +38,15 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  controller: nameCtrl,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Tag Name',
-                    hintText: 'e.g. A+ Setup, Expiry Day',
+                LabeledField(
+                  label: 'Tag Name',
+                  child: TextField(
+                    controller: nameCtrl,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      hintText: 'e.g. A+ Setup, Expiry Day',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),

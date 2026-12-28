@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
 import '../trades/application/trades_controller.dart';
@@ -264,21 +265,21 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                 ),
                 if (accounts.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: effectiveAccountId,
-                    decoration: const InputDecoration(
-                      labelText: 'Target Account',
+                  LabeledField(
+                    label: 'Target Account',
+                    child: DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: effectiveAccountId,
+                      items: accounts
+                          .map(
+                            (a) => DropdownMenuItem(
+                              value: a.id,
+                              child: Text(a.name),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _targetAccountId = v),
                     ),
-                    items: accounts
-                        .map(
-                          (a) => DropdownMenuItem(
-                            value: a.id,
-                            child: Text(a.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() => _targetAccountId = v),
                   ),
                 ],
               ],
@@ -331,25 +332,31 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
                   selected: _inLots,
                   onChanged: (v) => setState(() => _lots = v),
                 ),
-                if (_inLots)
-                  TextField(
-                    controller: _contract,
+                const SizedBox(height: 10),
+                if (_inLots) ...[
+                  LabeledField(
+                    label: 'Units per lot • one symbol per file',
+                    child: TextField(
+                      controller: _contract,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(hintText: 'e.g. 100'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                LabeledField(
+                  label: 'Quote → account rate',
+                  child: TextField(
+                    controller: _rate,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
                     decoration: const InputDecoration(
-                      labelText: 'Units per lot • one symbol per file',
+                      helperText:
+                          'Use 1 for matching currencies. Fees in account currency.',
                     ),
-                  ),
-                TextField(
-                  controller: _rate,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Quote → account rate',
-                    helperText:
-                        'Use 1 for matching currencies. Fees in account currency.',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -507,9 +514,12 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
         : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: DropdownButtonFormField<int?>(
-        initialValue: safeVal,
-        decoration: InputDecoration(labelText: label, isDense: true),
+      child: LabeledField(
+        label: label,
+        child: DropdownButtonFormField<int?>(
+          isExpanded: true,
+          initialValue: safeVal,
+          decoration: const InputDecoration(isDense: true),
         items: [
           const DropdownMenuItem<int?>(
             value: null,
@@ -522,6 +532,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
             ),
         ],
         onChanged: onChanged,
+        ),
       ),
     );
   }

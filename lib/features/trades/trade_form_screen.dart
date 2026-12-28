@@ -14,6 +14,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../psychology/application/psychology_controller.dart';
 import '../psychology/domain/psychology_models.dart';
 import '../risk/application/risk_controller.dart';
@@ -535,24 +536,27 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   }
 
   Widget _number(TextEditingController ctrl, String label) {
-    return TextFormField(
-      key: ObjectKey(ctrl),
-      controller: ctrl,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textInputAction: TextInputAction.next,
-      decoration: InputDecoration(labelText: label),
-      validator: (text) {
-        final value = double.tryParse(text?.trim() ?? '');
-        if (value == null || !value.isFinite || value <= 0) {
-          return 'Enter a positive number';
-        }
-        if (ctrl == _qtyCtrl &&
-            (!_units.isFinite ||
-                (_lots && _parse(_lotSizeCtrl) > 0 && _units == 0))) {
-          return 'Check size';
-        }
-        return null;
-      },
+    return LabeledField(
+      label: label,
+      child: TextFormField(
+        key: ObjectKey(ctrl),
+        controller: ctrl,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        decoration: const InputDecoration(hintText: '0.00'),
+        validator: (text) {
+          final value = double.tryParse(text?.trim() ?? '');
+          if (value == null || !value.isFinite || value <= 0) {
+            return 'Enter a positive number';
+          }
+          if (ctrl == _qtyCtrl &&
+              (!_units.isFinite ||
+                  (_lots && _parse(_lotSizeCtrl) > 0 && _units == 0))) {
+            return 'Check size';
+          }
+          return null;
+        },
+      ),
     );
   }
 
@@ -741,40 +745,46 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextField(
-                      controller: priceCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Execution Price',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: qtyCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Quantity in units',
+                    LabeledField(
+                      label: 'Execution Price',
+                      child: TextField(
+                        controller: priceCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(hintText: '0.00'),
                       ),
                     ),
                     const SizedBox(height: 10),
-                    TextField(
-                      controller: feeCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Leg Charges (optional)',
+                    LabeledField(
+                      label: 'Quantity in units',
+                      child: TextField(
+                        controller: qtyCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(hintText: '0'),
                       ),
                     ),
                     const SizedBox(height: 10),
-                    TextField(
-                      controller: noteCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (e.g. Partial TP1)',
+                    LabeledField(
+                      label: 'Leg Charges (optional)',
+                      child: TextField(
+                        controller: feeCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(hintText: '0.00'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    LabeledField(
+                      label: 'Note (optional)',
+                      child: TextField(
+                        controller: noteCtrl,
+                        decoration: const InputDecoration(
+                          hintText: 'e.g. Partial TP1',
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1134,26 +1144,28 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   selected: _market,
                   onChanged: (v) => _selectMarket(v, accounts),
                 ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _symbolCtrl,
-                textCapitalization: TextCapitalization.characters,
-                autocorrect: false,
-                onChanged: (v) {
-                  if (widget.prefill == null) _resetRate(v, accounts);
-                  if (_lots && !_isEditing && widget.prefill == null) {
-                    _lotSizeCtrl.clear();
-                  }
-                },
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: 'Symbol',
-                  hintText: _market.shortcuts.firstOrNull,
-                  prefixIcon: const Icon(Icons.search_rounded),
+              const SizedBox(height: 12),
+              LabeledField(
+                label: 'Symbol',
+                child: TextFormField(
+                  controller: _symbolCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  autocorrect: false,
+                  onChanged: (v) {
+                    if (widget.prefill == null) _resetRate(v, accounts);
+                    if (_lots && !_isEditing && widget.prefill == null) {
+                      _lotSizeCtrl.clear();
+                    }
+                  },
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    hintText: _market.shortcuts.firstOrNull ?? 'Enter symbol',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                  ),
+                  validator: (s) => s == null || s.trim().isEmpty
+                      ? 'Choose or type a symbol'
+                      : null,
                 ),
-                validator: (s) => s == null || s.trim().isEmpty
-                    ? 'Choose or type a symbol'
-                    : null,
               ),
               if (!_isEditing) ...[
                 const SizedBox(height: 10),
@@ -1219,6 +1231,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               const SizedBox(height: 12),
               if (!_useScalingLegs) ...[
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: _number(_entryPriceCtrl, 'Entry price')),
                     if (_status == TradeStatus.closed) ...[
@@ -1229,6 +1242,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 ),
                 const SizedBox(height: 12),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
                       child: _number(
@@ -1246,7 +1260,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                       SizedBox(
                         width: 124,
                         child: CompactCapsuleSwitcher<bool>(
-                          height: 46,
+                          height: 48,
                           useBlur: blur,
                           segments: const [
                             CapsuleSegment(value: false, label: 'Units'),
@@ -1345,33 +1359,35 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 ],
               ],
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               if (accounts.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  key: ValueKey(_accountId),
-                  initialValue: _accountId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Account'),
-                  items: [
-                    if (!accounts.any((a) => a.id == _accountId))
-                      DropdownMenuItem(
-                        value: _accountId,
-                        child: const Text('Original account'),
-                      ),
-                    for (final a in accounts)
-                      DropdownMenuItem(
-                        value: a.id,
-                        child: Text('${a.name} · ${a.currency}'),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null && v != _accountId) {
-                      setState(() {
-                        _accountId = v;
-                        _resetRate(_symbolCtrl.text, accounts);
-                      });
-                    }
-                  },
+                LabeledField(
+                  label: 'Account',
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey(_accountId),
+                    initialValue: _accountId,
+                    isExpanded: true,
+                    items: [
+                      if (!accounts.any((a) => a.id == _accountId))
+                        DropdownMenuItem(
+                          value: _accountId,
+                          child: const Text('Original account'),
+                        ),
+                      for (final a in accounts)
+                        DropdownMenuItem(
+                          value: a.id,
+                          child: Text('${a.name} · ${a.currency}'),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null && v != _accountId) {
+                        setState(() {
+                          _accountId = v;
+                          _resetRate(_symbolCtrl.text, accounts);
+                        });
+                      }
+                    },
+                  ),
                 ),
               const SizedBox(height: 10),
               ValueListenableBuilder<TextEditingValue>(
@@ -1390,15 +1406,17 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   }
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: TextFormField(
-                      controller: _rateCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: '${quote ?? "Quote"} → $currency rate',
-                        helperText:
-                            'Account currency per quote unit. Verify with your broker.',
+                    child: LabeledField(
+                      label: '${quote ?? "Quote"} → $currency rate',
+                      child: TextFormField(
+                        controller: _rateCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          helperText:
+                              'Account currency per quote unit. Verify with your broker.',
+                        ),
                       ),
                     ),
                   );
@@ -1505,29 +1523,36 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                             ),
                             const SizedBox(height: 10),
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Expanded(
-                                  child: TextFormField(
-                                    controller: _slCtrl,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                          decimal: true,
-                                        ),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Stop loss',
+                                  child: LabeledField(
+                                    label: 'Stop loss',
+                                    child: TextFormField(
+                                      controller: _slCtrl,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Optional',
+                                      ),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: TextFormField(
-                                    controller: _tpCtrl,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                          decimal: true,
-                                        ),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Target',
+                                  child: LabeledField(
+                                    label: 'Target',
+                                    child: TextFormField(
+                                      controller: _tpCtrl,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Optional',
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1581,53 +1606,68 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                             ),
                             if (_showCharges) ...[
                               const SizedBox(height: 10),
-                              TextFormField(
-                                controller: _brokerageCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Commission / trading fees',
+                              LabeledField(
+                                label: 'Commission / trading fees',
+                                child: TextFormField(
+                                  controller: _brokerageCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    hintText: '0.00',
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              TextFormField(
-                                controller: _otherChargesCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Other costs / funding paid',
+                              LabeledField(
+                                label: 'Other costs / funding paid',
+                                child: TextFormField(
+                                  controller: _otherChargesCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    hintText: '0.00',
+                                  ),
                                 ),
                               ),
                               if (_sttCtrl.text.isNotEmpty ||
                                   _gstCtrl.text.isNotEmpty) ...[
                                 const SizedBox(height: 10),
-                                TextFormField(
-                                  controller: _sttCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'STT',
+                                LabeledField(
+                                  label: 'STT',
+                                  child: TextFormField(
+                                    controller: _sttCtrl,
+                                    decoration: const InputDecoration(
+                                      hintText: '0.00',
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 10),
-                                TextFormField(
-                                  controller: _gstCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'GST',
+                                LabeledField(
+                                  label: 'GST',
+                                  child: TextFormField(
+                                    controller: _gstCtrl,
+                                    decoration: const InputDecoration(
+                                      hintText: '0.00',
+                                    ),
                                   ),
                                 ),
                               ],
                               const SizedBox(height: 10),
-                              TextFormField(
-                                controller: _slippageCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Slippage',
+                              LabeledField(
+                                label: 'Slippage',
+                                child: TextFormField(
+                                  controller: _slippageCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    hintText: '0.00',
+                                  ),
                                 ),
                               ),
                             ],
@@ -1666,11 +1706,13 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               ),
               if (_journal) ...[
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: _setupCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Setup / Playbook tag (optional)',
-                    hintText: 'e.g. ORB Breakout, Pullback',
+                LabeledField(
+                  label: 'Setup / Playbook tag (optional)',
+                  child: TextFormField(
+                    controller: _setupCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'e.g. ORB Breakout, Pullback',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1684,23 +1726,25 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 10),
-                      TextFormField(
-                        controller: _rationaleCtrl,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Trade Rationale',
-                          hintText: 'Why did you take this trade?',
-                          alignLabelWithHint: true,
+                      LabeledField(
+                        label: 'Trade Rationale',
+                        child: TextFormField(
+                          controller: _rationaleCtrl,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            hintText: 'Why did you take this trade?',
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _notesCtrl,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Execution / Post-Trade Notes',
-                          hintText: 'What happened? Anything to improve?',
-                          alignLabelWithHint: true,
+                      LabeledField(
+                        label: 'Execution / Post-Trade Notes',
+                        child: TextFormField(
+                          controller: _notesCtrl,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            hintText: 'What happened? Anything to improve?',
+                          ),
                         ),
                       ),
                     ],
@@ -1970,34 +2014,36 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           const SizedBox(height: 8),
 
                           // Playbook selector.
-                          DropdownButtonFormField<String?>(
-                            initialValue: validPlaybookValue,
-                            decoration: const InputDecoration(
-                              labelText: 'Linked Playbook (optional)',
-                            ),
-                            items: [
-                              const DropdownMenuItem<String?>(
-                                value: null,
-                                child: Text('None'),
-                              ),
-                              ...playbooks.map(
-                                (pb) => DropdownMenuItem<String?>(
-                                  value: pb.id,
-                                  child: Text(pb.name),
+                          LabeledField(
+                            label: 'Linked Playbook (optional)',
+                            child: DropdownButtonFormField<String?>(
+                              isExpanded: true,
+                              initialValue: validPlaybookValue,
+                              items: [
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('None'),
                                 ),
-                              ),
-                            ],
-                            onChanged: (v) => setState(() {
-                              _playbookId = v;
-                              if (v != null && _setupCtrl.text.trim().isEmpty) {
-                                for (final pb in playbooks) {
-                                  if (pb.id == v) {
-                                    _setupCtrl.text = pb.name;
-                                    break;
+                                ...playbooks.map(
+                                  (pb) => DropdownMenuItem<String?>(
+                                    value: pb.id,
+                                    child: Text(pb.name),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (v) => setState(() {
+                                _playbookId = v;
+                                if (v != null &&
+                                    _setupCtrl.text.trim().isEmpty) {
+                                  for (final pb in playbooks) {
+                                    if (pb.id == v) {
+                                      _setupCtrl.text = pb.name;
+                                      break;
+                                    }
                                   }
                                 }
-                              }
-                            }),
+                              }),
+                            ),
                           ),
                           const SizedBox(height: 14),
 
@@ -2162,17 +2208,19 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                               title: Text(
                                                 'Estimated Cost: ${link.name}',
                                               ),
-                                              content: TextField(
-                                                controller: ctrl,
-                                                keyboardType:
-                                                    const TextInputType.numberWithOptions(
-                                                      decimal: true,
-                                                    ),
-                                                decoration:
-                                                    const InputDecoration(
-                                                      labelText:
-                                                          'Cost (blank = auto)',
-                                                    ),
+                                              content: LabeledField(
+                                                label: 'Cost (blank = auto)',
+                                                child: TextField(
+                                                  controller: ctrl,
+                                                  keyboardType:
+                                                      const TextInputType.numberWithOptions(
+                                                        decimal: true,
+                                                      ),
+                                                  decoration:
+                                                      const InputDecoration(
+                                                        hintText: 'Auto',
+                                                      ),
+                                                ),
                                               ),
                                               actions: [
                                                 TextButton(

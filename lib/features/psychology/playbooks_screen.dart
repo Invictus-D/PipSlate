@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../trades/application/trades_controller.dart';
 import 'application/psychology_controller.dart';
@@ -133,11 +134,13 @@ class PlaybooksScreen extends ConsumerWidget {
                         controller: scrollCtrl,
                         padding: const EdgeInsets.all(16),
                         children: [
-                          TextField(
-                            controller: nameCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Playbook Name',
-                              hintText: 'e.g. ORB Breakout, VWAP Pullback',
+                          LabeledField(
+                            label: 'Playbook Name',
+                            child: TextField(
+                              controller: nameCtrl,
+                              decoration: const InputDecoration(
+                                hintText: 'e.g. ORB Breakout, VWAP Pullback',
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -182,42 +185,48 @@ class PlaybooksScreen extends ConsumerWidget {
                             }).toList(),
                           ),
                           const SizedBox(height: 14),
-                          TextField(
-                            controller: descCtrl,
-                            maxLines: 2,
-                            decoration: const InputDecoration(
-                              labelText: 'Overview / Edge',
-                              alignLabelWithHint: true,
+                          LabeledField(
+                            label: 'Overview / Edge',
+                            child: TextField(
+                              controller: descCtrl,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                hintText: 'Describe the setup edge…',
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),
-                          TextField(
-                            controller: entryCtrl,
-                            maxLines: 3,
-                            decoration: const InputDecoration(
-                              labelText: 'Entry Criteria / Rules',
-                              hintText:
-                                  '• Trigger candle\n• Volume confirmation',
-                              alignLabelWithHint: true,
+                          LabeledField(
+                            label: 'Entry Criteria / Rules',
+                            child: TextField(
+                              controller: entryCtrl,
+                              maxLines: 3,
+                              decoration: const InputDecoration(
+                                hintText:
+                                    '• Trigger candle\n• Volume confirmation',
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),
-                          TextField(
-                            controller: exitCtrl,
-                            maxLines: 3,
-                            decoration: const InputDecoration(
-                              labelText: 'Exit & Risk Rules',
-                              hintText:
-                                  '• Stop loss placement\n• Partial TP plan',
-                              alignLabelWithHint: true,
+                          LabeledField(
+                            label: 'Exit & Risk Rules',
+                            child: TextField(
+                              controller: exitCtrl,
+                              maxLines: 3,
+                              decoration: const InputDecoration(
+                                hintText:
+                                    '• Stop loss placement\n• Partial TP plan',
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),
-                          TextField(
-                            controller: condCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Ideal Market Conditions',
-                              hintText: 'e.g. Trending / High VIX open',
+                          LabeledField(
+                            label: 'Ideal Market Conditions',
+                            child: TextField(
+                              controller: condCtrl,
+                              decoration: const InputDecoration(
+                                hintText: 'e.g. Trending / High VIX open',
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),

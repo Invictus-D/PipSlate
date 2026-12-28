@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../trades/application/trades_controller.dart';
 import 'application/risk_controller.dart';
@@ -667,19 +668,24 @@ class AccountsScreen extends ConsumerWidget {
                 onChanged: (v) => setDialogState(() => type = v),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: amountCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              LabeledField(
+                label: 'Amount',
+                child: TextField(
+                  controller: amountCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(hintText: '0.00'),
                 ),
-                decoration: const InputDecoration(labelText: 'Amount'),
               ),
               const SizedBox(height: 10),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'e.g. Monthly capital top-up',
+              LabeledField(
+                label: 'Note (optional)',
+                child: TextField(
+                  controller: noteCtrl,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Monthly capital top-up',
+                  ),
                 ),
               ),
             ],
@@ -798,90 +804,96 @@ class AccountsScreen extends ConsumerWidget {
                       controller: scrollCtrl,
                       padding: const EdgeInsets.all(20),
                       children: [
-                        TextField(
-                          controller: nameCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Account Name',
-                            hintText: 'e.g. Gold CFD, Forex Demo',
+                        LabeledField(
+                          label: 'Account Name',
+                          child: TextField(
+                            controller: nameCtrl,
+                            decoration: const InputDecoration(
+                              hintText: 'e.g. Gold CFD, Forex Demo',
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
-                        TextField(
-                          controller: brokerCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Broker (optional)',
-                            hintText: 'Broker or exchange name',
+                        LabeledField(
+                          label: 'Broker (optional)',
+                          child: TextField(
+                            controller: brokerCtrl,
+                            decoration: const InputDecoration(
+                              hintText: 'Broker or exchange name',
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: DropdownButtonFormField<String>(
-                                isExpanded: true,
-                                initialValue: marketType,
-                                decoration: const InputDecoration(
-                                  labelText: 'Segment',
+                              child: LabeledField(
+                                label: 'Segment',
+                                child: DropdownButtonFormField<String>(
+                                  isExpanded: true,
+                                  initialValue: marketType,
+                                  items:
+                                      <String, String>{
+                                            ..._marketTypes,
+                                            if (existing != null &&
+                                                !_marketTypes.containsKey(
+                                                  existing.marketType,
+                                                ))
+                                              existing.marketType:
+                                                  '${existing.marketType} (legacy)',
+                                          }.entries
+                                          .map(
+                                            (e) => DropdownMenuItem(
+                                              value: e.key,
+                                              child: Text(e.value),
+                                            ),
+                                          )
+                                          .toList(),
+                                  onChanged: (v) {
+                                    if (v != null) {
+                                      setSheetState(() => marketType = v);
+                                    }
+                                  },
                                 ),
-                                items:
-                                    <String, String>{
-                                          ..._marketTypes,
-                                          if (existing != null &&
-                                              !_marketTypes.containsKey(
-                                                existing.marketType,
-                                              ))
-                                            existing.marketType:
-                                                '${existing.marketType} (legacy)',
-                                        }.entries
-                                        .map(
-                                          (e) => DropdownMenuItem(
-                                            value: e.key,
-                                            child: Text(e.value),
-                                          ),
-                                        )
-                                        .toList(),
-                                onChanged: (v) {
-                                  if (v != null) {
-                                    setSheetState(() => marketType = v);
-                                  }
-                                },
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: DropdownButtonFormField<String>(
-                                isExpanded: true,
-                                initialValue: _currencies.contains(currency)
-                                    ? currency
-                                    : 'INR',
-                                decoration: const InputDecoration(
-                                  labelText: 'Currency',
+                              child: LabeledField(
+                                label: 'Currency',
+                                child: DropdownButtonFormField<String>(
+                                  isExpanded: true,
+                                  initialValue: _currencies.contains(currency)
+                                      ? currency
+                                      : 'INR',
+                                  items: _currencies
+                                      .map(
+                                        (cur) => DropdownMenuItem(
+                                          value: cur,
+                                          child: Text(cur),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: (v) {
+                                    if (v != null) {
+                                      setSheetState(() => currency = v);
+                                    }
+                                  },
                                 ),
-                                items: _currencies
-                                    .map(
-                                      (cur) => DropdownMenuItem(
-                                        value: cur,
-                                        child: Text(cur),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (v) {
-                                  if (v != null) {
-                                    setSheetState(() => currency = v);
-                                  }
-                                },
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 12),
-                        TextField(
-                          controller: startCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Starting Balance',
+                        LabeledField(
+                          label: 'Starting Balance',
+                          child: TextField(
+                            controller: startCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(hintText: '0.00'),
                           ),
                         ),
                         const SizedBox(height: 18),
@@ -891,31 +903,36 @@ class AccountsScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 10),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: TextField(
-                                controller: lossLimitCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Max loss / day',
-                                  hintText: 'e.g. 5000',
+                              child: LabeledField(
+                                label: 'Max loss / day',
+                                child: TextField(
+                                  controller: lossLimitCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    hintText: 'e.g. 5000',
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: TextField(
-                                controller: lossPctCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Max Loss / Day (%)',
-                                  hintText: 'e.g. 2',
+                              child: LabeledField(
+                                label: 'Max Loss / Day (%)',
+                                child: TextField(
+                                  controller: lossPctCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    hintText: 'e.g. 2',
+                                  ),
                                 ),
                               ),
                             ),
@@ -923,28 +940,33 @@ class AccountsScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 12),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: TextField(
-                                controller: maxTradesCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Max Trades / Day',
-                                  hintText: 'e.g. 3',
+                              child: LabeledField(
+                                label: 'Max Trades / Day',
+                                child: TextField(
+                                  controller: maxTradesCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    hintText: 'e.g. 3',
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: TextField(
-                                controller: riskPctCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Default Risk % / Trade',
-                                  hintText: 'e.g. 1.0',
+                              child: LabeledField(
+                                label: 'Default Risk % / Trade',
+                                child: TextField(
+                                  controller: riskPctCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    hintText: 'e.g. 1.0',
+                                  ),
                                 ),
                               ),
                             ),

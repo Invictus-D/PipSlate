@@ -10,6 +10,7 @@ import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../psychology/application/psychology_controller.dart';
 import '../psychology/domain/psychology_models.dart';
 import 'application/trades_controller.dart';
@@ -85,39 +86,45 @@ class TradeDetailScreen extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: priceCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(labelText: 'Exit Price'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: qtyCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText:
-                    'Quantity (Open: ${AppFormatters.price(trade.remainingQty)})',
+            LabeledField(
+              label: 'Exit Price',
+              child: TextField(
+                controller: priceCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(hintText: '0.00'),
               ),
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: feeCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Charges (optional)',
+            LabeledField(
+              label:
+                  'Quantity (Open: ${AppFormatters.price(trade.remainingQty)})',
+              child: TextField(
+                controller: qtyCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(hintText: '0'),
               ),
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Note (e.g. TP1 hit)',
+            LabeledField(
+              label: 'Charges (optional)',
+              child: TextField(
+                controller: feeCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(hintText: '0.00'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            LabeledField(
+              label: 'Note (optional)',
+              child: TextField(
+                controller: noteCtrl,
+                decoration: const InputDecoration(hintText: 'e.g. TP1 hit'),
               ),
             ),
           ],

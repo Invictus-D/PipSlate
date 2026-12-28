@@ -9,6 +9,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../settings/theme_controller.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
@@ -369,41 +370,48 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextField(
-                  controller: _wentWellCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'What went well today?',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: 'What went well today?',
+                  child: TextField(
+                    controller: _wentWellCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Good setups, patience, rule adherence…',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _mistakesCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Mistakes made',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: 'Mistakes made',
+                  child: TextField(
+                    controller: _mistakesCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Early exit, FOMO, oversized…',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _lessonsCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Lessons learned',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: 'Lessons learned',
+                  child: TextField(
+                    controller: _lessonsCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Key takeaway from today…',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _nextFocusCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: "Tomorrow's focus (one per line)",
-                    hintText:
-                        '- Wait for candle close\n- Stick to max 2 trades',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: "Tomorrow's focus (one per line)",
+                  child: TextField(
+                    controller: _nextFocusCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText:
+                          '- Wait for candle close\n- Stick to max 2 trades',
+                    ),
                   ),
                 ),
               ],

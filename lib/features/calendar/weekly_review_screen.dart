@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../psychology/domain/psychology_models.dart';
 import '../settings/theme_controller.dart';
 import 'application/calendar_controller.dart';
@@ -411,40 +412,47 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextField(
-                  controller: _wentWellCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Key wins & strengths this week',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: 'Key wins & strengths this week',
+                  child: TextField(
+                    controller: _wentWellCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Best setups, execution wins…',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _mistakesCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Recurring mistakes / leaks',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: 'Recurring mistakes / leaks',
+                  child: TextField(
+                    controller: _mistakesCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Patterns that hurt performance…',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _lessonsCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Main takeaways',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: 'Main takeaways',
+                  child: TextField(
+                    controller: _lessonsCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Core lessons to carry forward…',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _nextFocusCtrl,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Next week action items (one per line)',
-                    hintText: '- Cut losers faster\n- Only take A+ ORB setups',
-                    alignLabelWithHint: true,
+                LabeledField(
+                  label: 'Next week action items (one per line)',
+                  child: TextField(
+                    controller: _nextFocusCtrl,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      hintText: '- Cut losers faster\n- Only take A+ ORB setups',
+                    ),
                   ),
                 ),
               ],

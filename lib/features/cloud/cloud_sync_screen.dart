@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
 import '../settings/theme_controller.dart';
@@ -158,19 +159,24 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                   style: TextStyle(fontSize: 12, color: c.textMuted),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _urlCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Supabase Project URL',
-                    hintText: 'https://xxxx.supabase.co',
+                LabeledField(
+                  label: 'Supabase Project URL',
+                  child: TextField(
+                    controller: _urlCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'https://xxxx.supabase.co',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: _anonKeyCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Anon / Publishable Key',
+                LabeledField(
+                  label: 'Anon / Publishable Key',
+                  child: TextField(
+                    controller: _anonKeyCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Paste anon key',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -204,16 +210,26 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                LabeledField(
+                  label: 'Email',
+                  child: TextField(
+                    controller: _emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      hintText: 'you@example.com',
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: _passwordCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Password'),
+                LabeledField(
+                  label: 'Password',
+                  child: TextField(
+                    controller: _passwordCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter password',
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -324,50 +340,53 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
               ),
               const SizedBox(height: 12),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _currencies.contains(prefs.baseCurrency)
-                          ? prefs.baseCurrency
-                          : 'INR',
-                      decoration: const InputDecoration(
-                        labelText: 'Base Currency',
+                    child: LabeledField(
+                      label: 'Base Currency',
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _currencies.contains(prefs.baseCurrency)
+                            ? prefs.baseCurrency
+                            : 'INR',
+                        items: _currencies
+                            .map(
+                              (v) => DropdownMenuItem(value: v, child: Text(v)),
+                            )
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            ref
+                                .read(userPreferencesProvider.notifier)
+                                .update(prefs.copyWith(baseCurrency: v));
+                          }
+                        },
                       ),
-                      items: _currencies
-                          .map(
-                            (v) => DropdownMenuItem(value: v, child: Text(v)),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) {
-                          ref
-                              .read(userPreferencesProvider.notifier)
-                              .update(prefs.copyWith(baseCurrency: v));
-                        }
-                      },
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _timezones.contains(prefs.timezone)
-                          ? prefs.timezone
-                          : 'Asia/Kolkata',
-                      decoration: const InputDecoration(labelText: 'Timezone'),
-                      items: _timezones
-                          .map(
-                            (v) => DropdownMenuItem(value: v, child: Text(v)),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) {
-                          ref
-                              .read(userPreferencesProvider.notifier)
-                              .update(prefs.copyWith(timezone: v));
-                        }
-                      },
+                    child: LabeledField(
+                      label: 'Timezone',
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: _timezones.contains(prefs.timezone)
+                            ? prefs.timezone
+                            : 'Asia/Kolkata',
+                        items: _timezones
+                            .map(
+                              (v) => DropdownMenuItem(value: v, child: Text(v)),
+                            )
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            ref
+                                .read(userPreferencesProvider.notifier)
+                                .update(prefs.copyWith(timezone: v));
+                          }
+                        },
+                      ),
                     ),
                   ),
                 ],
@@ -660,18 +679,20 @@ class _BrokerApiTab extends ConsumerWidget {
         if (account == null)
           const Text('Create a Crypto account to enable sync.')
         else
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            initialValue: account.id,
-            decoration: const InputDecoration(labelText: 'Destination account'),
-            items: [
-              for (final a in accounts)
-                DropdownMenuItem(
-                  value: a.id,
-                  child: Text('${a.name} · ${a.currency}'),
-                ),
-            ],
-            onChanged: (v) => ref.read(_brokerTarget.notifier).choose(v),
+          LabeledField(
+            label: 'Destination account',
+            child: DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: account.id,
+              items: [
+                for (final a in accounts)
+                  DropdownMenuItem(
+                    value: a.id,
+                    child: Text('${a.name} · ${a.currency}'),
+                  ),
+              ],
+              onChanged: (v) => ref.read(_brokerTarget.notifier).choose(v),
+            ),
           ),
         const SizedBox(height: 14),
         for (final adapter
@@ -727,10 +748,12 @@ class _BrokerAdapterCard extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               for (final f in adapter.requiredFields) ...[
-                TextField(
-                  controller: ctrls[f.key],
-                  obscureText: f.isSecret,
-                  decoration: InputDecoration(labelText: f.label),
+                LabeledField(
+                  label: f.label,
+                  child: TextField(
+                    controller: ctrls[f.key],
+                    obscureText: f.isSecret,
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],

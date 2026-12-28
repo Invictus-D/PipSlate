@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../trades/domain/trade_models.dart';
 import 'application/risk_controller.dart';
 import 'domain/risk_models.dart';
@@ -142,91 +143,70 @@ class _PositionCalculatorScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (summaries.isNotEmpty) ...[
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue:
-                        summaries.any((s) => s.account.id == _selectedAccountId)
-                        ? _selectedAccountId
-                        : summaries.first.account.id,
-                    decoration: const InputDecoration(
-                      labelText: 'Account (auto-fills balance & risk %)',
-                    ),
-                    items: summaries
-                        .map(
-                          (s) => DropdownMenuItem(
-                            value: s.account.id,
-                            child: Text(
-                              '${s.account.name} (${AppFormatters.amount(s.liveEquity)})',
-                              overflow: TextOverflow.ellipsis,
+                  LabeledField(
+                    label: 'Account (auto-fills balance & risk %)',
+                    child: DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue:
+                          summaries.any(
+                            (s) => s.account.id == _selectedAccountId,
+                          )
+                          ? _selectedAccountId
+                          : summaries.first.account.id,
+                      items: summaries
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s.account.id,
+                              child: Text(
+                                '${s.account.name} (${AppFormatters.amount(s.liveEquity)})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (id) {
-                      if (id == null) return;
-                      for (final s in summaries) {
-                        if (s.account.id == id) {
-                          setState(() => _applyAccount(s));
-                          break;
+                          )
+                          .toList(),
+                      onChanged: (id) {
+                        if (id == null) return;
+                        for (final s in summaries) {
+                          if (s.account.id == id) {
+                            setState(() => _applyAccount(s));
+                            break;
+                          }
                         }
-                      }
-                    },
+                      },
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       flex: 3,
-                      child: TextField(
-                        controller: _balanceCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Account Balance',
+                      child: LabeledField(
+                        label: 'Account Balance',
+                        child: TextField(
+                          controller: _balanceCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(hintText: '0.00'),
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       flex: 2,
-                      child: TextField(
-                        controller: _riskPctCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Risk %',
-                          suffixText: '%',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _entryCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Entry Price',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: _slCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Stop Loss',
+                      child: LabeledField(
+                        label: 'Risk %',
+                        child: TextField(
+                          controller: _riskPctCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: '1.0',
+                            suffixText: '%',
+                          ),
                         ),
                       ),
                     ),
@@ -234,29 +214,65 @@ class _PositionCalculatorScreenState
                 ),
                 const SizedBox(height: 12),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: TextField(
-                        controller: _lotSizeCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Units per lot',
-                          hintText: 'Units per full lot',
+                      child: LabeledField(
+                        label: 'Entry Price',
+                        child: TextField(
+                          controller: _entryCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(hintText: '0.00'),
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: TextField(
-                        controller: _tickValueCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                      child: LabeledField(
+                        label: 'Stop Loss',
+                        child: TextField(
+                          controller: _slCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(hintText: '0.00'),
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Quote → account rate',
-                          hintText: 'Default 1',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: LabeledField(
+                        label: 'Units per lot',
+                        child: TextField(
+                          controller: _lotSizeCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Units per full lot',
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: LabeledField(
+                        label: 'Quote → account rate',
+                        child: TextField(
+                          controller: _tickValueCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Default 1',
+                          ),
                         ),
                       ),
                     ),
@@ -264,14 +280,16 @@ class _PositionCalculatorScreenState
                 ),
                 if (_lotSizeCtrl.text.trim().isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: _stepCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Broker lot step',
-                      helperText: 'Example 0.01 lots',
+                  LabeledField(
+                    label: 'Broker lot step',
+                    child: TextField(
+                      controller: _stepCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        helperText: 'Example 0.01 lots',
+                      ),
                     ),
                   ),
                 ],
