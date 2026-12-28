@@ -117,13 +117,14 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
               const SizedBox(width: 4),
               Center(
                 child: BlurPill(
+                  showBorder: false,
+                  backgroundColor: filter.extraFilterCount > 0
+                      ? c.accentSoft
+                      : null,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 6,
                   ),
-                  borderColor: filter.extraFilterCount > 0
-                      ? c.accent
-                      : c.blurBorder,
                   onTap: () => _openExtraFiltersSheet(context, ref),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

@@ -108,16 +108,19 @@ class CalendarScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
+              TextButton(
+                style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  side: BorderSide(color: c.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  backgroundColor: c.surfaceElevated,
+                  foregroundColor: c.textPrimary,
+                  shape: const StadiumBorder(),
                 ),
                 onPressed: monthNotifier.jumpToToday,
-                child: const Text('Today', style: TextStyle(fontSize: 12)),
+                child: const Text(
+                  'Today',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),
@@ -291,27 +294,24 @@ class _DayCell extends StatelessWidget {
     Color bg = c.surfaceElevated.withValues(
       alpha: day.inCurrentMonth ? 0.65 : 0.25,
     );
-    Color borderColor = isToday ? c.accent : Colors.transparent;
     if (day.hasTrades && day.netPnl != 0) {
       final base = day.netPnl > 0 ? c.profit : c.loss;
       final alpha =
-          (0.14 + day.intensity * 0.44) * (day.inCurrentMonth ? 1.0 : 0.45);
+          (0.16 + day.intensity * 0.34) * (day.inCurrentMonth ? 1.0 : 0.45);
       bg = base.withValues(alpha: alpha);
-      if (!isToday && day.inCurrentMonth) {
-        borderColor = base.withValues(alpha: 0.35);
-      }
+    } else if (isToday) {
+      bg = c.accentSoft;
     }
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: borderColor, width: isToday ? 1.5 : 0.8),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -382,7 +382,9 @@ class _WeekSummaryCell extends StatelessWidget {
     final c = context.colors;
     final hasTrades = week.weeklyTradeCount > 0;
     final bg = !hasTrades
-        ? c.surfaceElevated.withValues(alpha: 0.4)
+        ? (week.hasWeeklyReview
+              ? c.accentSoft
+              : c.surfaceElevated.withValues(alpha: 0.4))
         : (week.weeklyPnl > 0
               ? c.profitSoft
               : week.weeklyPnl < 0
@@ -391,17 +393,13 @@ class _WeekSummaryCell extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: week.hasWeeklyReview ? c.accent : c.border,
-            width: week.hasWeeklyReview ? 1.2 : 0.8,
-          ),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

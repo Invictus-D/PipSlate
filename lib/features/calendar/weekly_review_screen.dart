@@ -448,8 +448,7 @@ class _SummaryMini extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: c.surfaceElevated,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

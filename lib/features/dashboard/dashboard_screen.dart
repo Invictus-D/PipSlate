@@ -503,34 +503,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   duration: reduceMotion
                       ? Duration.zero
                       : const Duration(milliseconds: 180),
-                  child: BlurPill(
-                    sigma: blur ? 24 : 0,
-                    elevated: true,
-                    showBorder: false,
-                    backgroundColor: isDark
-                        ? (blur
-                              ? const Color(0xD928333F)
-                              : const Color(0xFF28333F))
-                        : c.accentSoft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 11,
-                    ),
-                    onTap: () => context.push('/trades/new'),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.add_rounded, size: 19, color: c.accent),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Add Trade',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.accent,
+                  child: Semantics(
+                    label: 'Add Trade',
+                    button: true,
+                    child: Tooltip(
+                      message: 'Add Trade',
+                      child: BlurPill(
+                        sigma: blur ? 24 : 0,
+                        elevated: true,
+                        showBorder: false,
+                        backgroundColor: isDark
+                            ? (blur
+                                  ? const Color(0xD928333F)
+                                  : const Color(0xFF28333F))
+                            : c.accentSoft,
+                        padding: EdgeInsets.zero,
+                        onTap: () => context.push('/trades/new'),
+                        child: SizedBox(
+                          width: 52,
+                          height: 52,
+                          child: Center(
+                            child: _CustomPlusIcon(color: c.accent, size: 22),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -541,6 +537,45 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
     );
   }
+}
+
+class _CustomPlusIcon extends StatelessWidget {
+  const _CustomPlusIcon({required this.color, required this.size});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _CustomPlusPainter(color: color),
+    );
+  }
+}
+
+class _CustomPlusPainter extends CustomPainter {
+  const _CustomPlusPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final r = size.width * 0.42;
+    canvas.drawLine(Offset(cx - r, cy), Offset(cx + r, cy), paint);
+    canvas.drawLine(Offset(cx, cy - r), Offset(cx, cy + r), paint);
+  }
+
+  @override
+  bool shouldRepaint(_CustomPlusPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _EquityChart extends StatelessWidget {

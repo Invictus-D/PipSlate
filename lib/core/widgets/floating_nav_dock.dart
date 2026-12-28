@@ -1,5 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/settings/theme_controller.dart';
 import '../theme/app_colors.dart';
 import 'blur_pill.dart';
 
@@ -144,18 +146,21 @@ class FloatingNavDock extends StatelessWidget {
   }
 }
 
-class JournalSwitch extends StatelessWidget implements PreferredSizeWidget {
+class JournalSwitch extends ConsumerWidget implements PreferredSizeWidget {
   const JournalSwitch({super.key, required this.calendar});
   final bool calendar;
   @override
   Size get preferredSize => const Size.fromHeight(54);
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final blur = ref.watch(dockBlurProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: BlurPill(
+        sigma: blur ? 24 : 0,
+        elevated: true,
         showBorder: false,
         padding: const EdgeInsets.all(3),
         child: Row(

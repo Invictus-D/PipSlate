@@ -2355,8 +2355,7 @@ class _LegRowTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: c.surfaceElevated,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
@@ -2415,9 +2414,8 @@ class _DateButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: c.surface,
+          color: c.surfaceElevated,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

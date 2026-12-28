@@ -225,13 +225,14 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                           children: [
                             Center(
                               child: BlurPill(
+                                showBorder: false,
+                                backgroundColor: filter.hasActiveFilters
+                                    ? c.accentSoft
+                                    : null,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 7,
                                 ),
-                                borderColor: filter.hasActiveFilters
-                                    ? c.accent
-                                    : c.blurBorder,
                                 onTap: () => TradeFilterSheet.open(context),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -523,15 +524,14 @@ class _QuickFilterChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? activeColor.withValues(alpha: 0.16) : c.surface,
+          color: active ? activeColor.withValues(alpha: 0.18) : c.surfaceElevated,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: active ? activeColor : c.border),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w600,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w600,
             color: active ? activeColor : c.textSecondary,
           ),
         ),
@@ -557,9 +557,8 @@ class _SummaryChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: c.surface,
+        color: c.surfaceElevated,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: c.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

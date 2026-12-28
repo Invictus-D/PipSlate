@@ -31,8 +31,7 @@ class RiskAlertBanner extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: fg.withValues(alpha: 0.45)),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
             children: [

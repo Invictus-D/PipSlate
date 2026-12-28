@@ -114,8 +114,8 @@ void main() {
         }
 
         expect(find.byType(FloatingNavDock), findsOneWidget);
-        expect(find.text('Add Trade'), findsOneWidget);
-        await click(find.text('Add Trade'));
+        expect(find.byTooltip('Add Trade'), findsOneWidget);
+        await click(find.byTooltip('Add Trade'));
         expect(find.byType(FloatingNavDock), findsNothing);
         await click(find.byTooltip('Price keypad'));
         for (final digit in ['2', '6', '4', '0', '.', '5']) {
