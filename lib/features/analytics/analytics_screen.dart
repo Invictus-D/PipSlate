@@ -188,8 +188,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   Text(
                     'Gross ${AppFormatters.amount(report.grossPnl, showSign: true)}'
                     '  •  Charges ${AppFormatters.amount(report.totalCharges)}'
-                    '  •  ${report.tradeCount} Closed'
-                    '${report.openCount > 0 ? ' (${report.openCount} Open)' : ''}',
+                    '  •  ${report.tradeCount} closed'
+                    '${report.openCount > 0 ? ' (${report.openCount} open)' : ''}',
                     style: tabularStyle(
                       TextStyle(fontSize: 12, color: c.textMuted),
                     ),
@@ -260,7 +260,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 Expanded(
                   child: _StatCard(
                     label: 'Avg Win / Loss',
-                    value: AppFormatters.amount(report.avgWin),
+                    value: AppFormatters.amount(report.avgWin, showSign: true),
                     valueColor: c.profit,
                     subtext:
                         'Avg Loss ${AppFormatters.amount(-report.avgLoss)}',
@@ -859,7 +859,11 @@ class _DailyBars extends ConsumerWidget {
     final peak = days.fold<double>(0, (v, d) => math.max(v, d.value.abs()));
     Widget bar(MapEntry<DateTime, double> day) {
       final value = day.value;
-      final height = peak == 0 ? 0.0 : 54 * value.abs() / peak;
+      final height = peak == 0
+          ? 0.0
+          : (54 * value.abs() / peak).clamp(0.0, 54.0);
+      final topMargin = value > 0 ? math.max(0.0, 54.0 - height) : 54.0;
+      final bottomMargin = value < 0 ? math.max(0.0, 54.0 - height) : 54.0;
       final label =
           '${AppFormatters.shortDate(day.key)} · ${AppFormatters.amount(value, showSign: true)}';
       return Expanded(
@@ -869,12 +873,7 @@ class _DailyBars extends ConsumerWidget {
           child: Center(
             child: Container(
               constraints: const BoxConstraints(maxWidth: 24),
-              margin: EdgeInsets.fromLTRB(
-                1,
-                value > 0 ? 54 - height : 54,
-                1,
-                value < 0 ? 54 - height : 54,
-              ),
+              margin: EdgeInsets.fromLTRB(1, topMargin, 1, bottomMargin),
               height: math.max(2.0, height),
               decoration: BoxDecoration(
                 color: value == 0 ? c.textMuted : c.pnlColor(value),
@@ -890,7 +889,27 @@ class _DailyBars extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Daily P&L', style: Theme.of(context).textTheme.titleMedium),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Daily P&L',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (days.length == 1)
+                Text(
+                  AppFormatters.amount(days.first.value, showSign: true),
+                  style: tabularStyle(
+                    TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: c.pnlColor(days.first.value),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           const SizedBox(height: 14),
           SizedBox(
             height: 112,

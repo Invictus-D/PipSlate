@@ -51,6 +51,21 @@ class AppFormatters {
         .replaceFirst(RegExp(r'\.$'), '');
   }
 
+  /// Formats [digits] using standard 3-digit comma grouping (`37347` -> `37,347`).
+  static String groupThousands(String digits) {
+    if (digits.length <= 3) return digits;
+    final buf = StringBuffer();
+    final first = digits.length % 3;
+    if (first > 0) {
+      buf.write(digits.substring(0, first));
+    }
+    for (var i = first; i < digits.length; i += 3) {
+      if (buf.isNotEmpty) buf.write(',');
+      buf.write(digits.substring(i, i + 3));
+    }
+    return buf.toString();
+  }
+
   /// Amount in the instrument's quote currency, with no implied FX conversion.
   static String amount(double value, {bool showSign = false}) {
     if (value == 0 || !value.isFinite) return '0.00';
@@ -62,8 +77,9 @@ class AppFormatters {
     }
     final fixed = absVal.toStringAsFixed(2);
     if ((double.tryParse(fixed) ?? 0) == 0) return '0.00';
+    final parts = fixed.split('.');
     final sign = value < 0 ? '-' : (showSign ? '+' : '');
-    return '$sign$fixed';
+    return '$sign${groupThousands(parts[0])}.${parts[1]}';
   }
 
   static const _months = [

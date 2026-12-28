@@ -68,8 +68,8 @@ class AppColors extends ThemeExtension<AppColors> {
   static const light = AppColors(
     background: Color(0xFFF2F4F7),
     surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFF1F5F9),
-    border: Color(0xFFE5E7EB),
+    surfaceElevated: Color(0xFFE4E9F0),
+    border: Color(0xFFDDE3EC),
     textPrimary: Color(0xFF0F172A),
     textSecondary: Color(0xFF475569),
     textMuted: Color(0xFF64748B),
@@ -81,7 +81,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x1A2563EB),
     warning: Color(0xFFD97706),
     warningSoft: Color(0x1FD97706),
-    blurFill: Color(0xB3FFFFFF),
+    blurFill: Color(0xCCFFFFFF),
     blurBorder: Color(0x00000000),
   );
 

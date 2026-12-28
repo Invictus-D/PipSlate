@@ -106,7 +106,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       final prefix = isZero
           ? ''
           : (amount < 0 ? '−' : (sign && amount > 0 ? '+' : ''));
-      return '$prefix$unit${isZero ? '0.00' : amount.abs().toStringAsFixed(2)}';
+      final formatted = isZero
+          ? '0.00'
+          : () {
+              final parts = amount.abs().toStringAsFixed(2).split('.');
+              return '${AppFormatters.groupThousands(parts[0])}.${parts[1]}';
+            }();
+      return '$prefix$unit$formatted';
     }
 
     final status = ref.watch(allTradesStreamProvider);
@@ -171,7 +177,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
                         if (status.hasError)
                           const Text('Could not load trade history')
                         else if (!ready)
@@ -208,10 +214,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         if (report.equityCurve.length > 1)
                           SizedBox(
-                            height: 180,
+                            height: 148,
                             child: _EquityChart(
                               points: report.chartPoints,
                               colors: c,
@@ -244,9 +250,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               ],
                             ),
                           ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         const GlobalAnalyticsFilterBar(),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         // Phase 6 Daily Loss Limit / Max Trades alert banner.
                         Consumer(
                           builder: (context, ref, _) {
@@ -734,12 +740,13 @@ class _EquityChart extends StatelessWidget {
         lineBarsData: [
           LineChartBarData(
             spots: spots,
-            isCurved: true,
-            curveSmoothness: 0.32,
+            isCurved: points.length > 4,
+            curveSmoothness: 0.25,
+            preventCurveOverShooting: true,
             color: lineColor,
             barWidth: 2.5,
             isStrokeCapRound: true,
-            dotData: const FlDotData(show: false),
+            dotData: FlDotData(show: points.length <= 4),
             belowBarData: BarAreaData(
               show: true,
               gradient: LinearGradient(

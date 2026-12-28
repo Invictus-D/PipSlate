@@ -1134,7 +1134,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   selected: _market,
                   onChanged: (v) => _selectMarket(v, accounts),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _symbolCtrl,
                 textCapitalization: TextCapitalization.characters,
@@ -1156,7 +1156,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                     : null,
               ),
               if (!_isEditing) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 6,
                   runSpacing: 4,
@@ -1345,7 +1345,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 ],
               ],
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 16),
               if (accounts.isNotEmpty)
                 DropdownButtonFormField<String>(
                   key: ValueKey(_accountId),
