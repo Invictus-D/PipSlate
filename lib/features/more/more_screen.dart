@@ -100,162 +100,72 @@ class MoreScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 14),
-
-          // Active Phase 3 tool: Full Analytics & Breakdowns.
           AppCard(
-            onTap: () => context.go('/analytics'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
               children: [
-                Icon(Icons.analytics_outlined, size: 20, color: c.accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Analytics & Breakdowns',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
+                _TelegramSettingsRow(
+                  icon: Icons.analytics_outlined,
+                  badgeColor: const Color(0xFF3B82F6),
+                  title: 'Analytics & Breakdowns',
+                  onTap: () => context.go('/analytics'),
                 ),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.cloud_sync_outlined,
+                  badgeColor: const Color(0xFF0EA5E9),
+                  title: 'Cloud Sync & Broker APIs',
+                  onTap: () => context.push('/cloud'),
+                ),
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.import_export_rounded,
+                  badgeColor: const Color(0xFF10B981),
+                  title: 'Import, Export & Backup',
+                  onTap: () => context.push('/data-io'),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
-
-          // Active Phase 8 tool: Auth, Cloud Sync & Broker APIs.
+          const SizedBox(height: 14),
           AppCard(
-            onTap: () => context.push('/cloud'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
               children: [
-                Icon(Icons.cloud_sync_outlined, size: 20, color: c.accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Cloud Sync & Broker APIs',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
+                _TelegramSettingsRow(
+                  icon: Icons.account_balance_wallet_outlined,
+                  badgeColor: const Color(0xFFF59E0B),
+                  title: 'Accounts & Risk Limits',
+                  onTap: () => context.push('/accounts'),
                 ),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Active Phase 7 tool: Import, Export & Local Backups.
-          AppCard(
-            onTap: () => context.push('/data-io'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(Icons.import_export_rounded, size: 20, color: c.accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Import, Export & Backup',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.calculate_outlined,
+                  badgeColor: const Color(0xFF06B6D4),
+                  title: 'Position Size Calculator',
+                  onTap: () => context.push('/calculator'),
                 ),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Active Phase 6 tools: Accounts & Risk Limits + Position Calculator.
-          AppCard(
-            onTap: () => context.push('/accounts'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.account_balance_wallet_outlined,
-                  size: 20,
-                  color: c.accent,
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.psychology_outlined,
+                  badgeColor: const Color(0xFF8B5CF6),
+                  title: 'Psychology & Mistakes',
+                  onTap: () => context.push('/psychology'),
                 ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Accounts & Risk Limits',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.menu_book_outlined,
+                  badgeColor: const Color(0xFFEF4444),
+                  title: 'Playbooks & Strategies',
+                  onTap: () => context.push('/playbooks'),
                 ),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          AppCard(
-            onTap: () => context.push('/calculator'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(Icons.calculate_outlined, size: 20, color: c.accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Position Size Calculator',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.label_outline_rounded,
+                  badgeColor: const Color(0xFFF97316),
+                  title: 'Custom Tags',
+                  onTap: () => context.push('/tags'),
                 ),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Active Phase 5 tools: Psychology & Playbooks.
-          AppCard(
-            onTap: () => context.push('/psychology'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(Icons.psychology_outlined, size: 20, color: c.accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Psychology & Mistakes',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          AppCard(
-            onTap: () => context.push('/playbooks'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(Icons.menu_book_outlined, size: 20, color: c.accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Playbooks & Strategies',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Active Phase 2 tool: Custom Tags Manager.
-          AppCard(
-            onTap: () => context.push('/tags'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Icon(Icons.label_outline_rounded, size: 20, color: c.accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Custom Tags',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
               ],
             ),
           ),
@@ -301,6 +211,56 @@ class MoreScreen extends ConsumerWidget {
             const SizedBox(height: 10),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _TelegramSettingsRow extends StatelessWidget {
+  const _TelegramSettingsRow({
+    required this.icon,
+    required this.badgeColor,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color badgeColor;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: badgeColor,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 17, color: Colors.white),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 20, color: c.textMuted),
+          ],
+        ),
       ),
     );
   }

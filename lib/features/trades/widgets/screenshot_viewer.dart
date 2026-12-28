@@ -133,15 +133,15 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                   children: [
                     Flexible(
                       child: BlurPill(
-                        sigma: blur ? 18 : 0,
+                        sigma: blur ? 24 : 0,
                         elevated: true,
+                        showBorder: false,
                         backgroundColor:
                             blur &&
                                 !MediaQuery.disableAnimationsOf(context) &&
                                 !MediaQuery.highContrastOf(context)
-                            ? const Color(0x9E141820)
-                            : const Color(0xFF191E25),
-                        borderColor: const Color(0x33FFFFFF),
+                            ? const Color(0xB8181B20)
+                            : const Color(0xFF1E2126),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
@@ -175,15 +175,15 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                     ),
                     const SizedBox(width: 10),
                     BlurPill(
-                      sigma: blur ? 18 : 0,
+                      sigma: blur ? 24 : 0,
                       elevated: true,
+                      showBorder: false,
                       backgroundColor:
                           blur &&
                               !MediaQuery.disableAnimationsOf(context) &&
                               !MediaQuery.highContrastOf(context)
-                          ? const Color(0x9E141820)
-                          : const Color(0xFF191E25),
-                      borderColor: const Color(0x33FFFFFF),
+                          ? const Color(0xB8181B20)
+                          : const Color(0xFF1E2126),
                       padding: const EdgeInsets.all(8),
                       onTap: () => Navigator.of(context).pop(),
                       child: const Icon(
@@ -213,15 +213,15 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                     if (current?.caption != null &&
                         current!.caption!.trim().isNotEmpty) ...[
                       BlurPill(
-                        sigma: blur ? 18 : 0,
+                        sigma: blur ? 24 : 0,
                         elevated: true,
+                        showBorder: false,
                         backgroundColor:
                             blur &&
                                 !MediaQuery.disableAnimationsOf(context) &&
                                 !MediaQuery.highContrastOf(context)
-                            ? const Color(0x9E141820)
-                            : const Color(0xFF191E25),
-                        borderColor: const Color(0x33FFFFFF),
+                            ? const Color(0xB8181B20)
+                            : const Color(0xFF1E2126),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 6,
@@ -241,15 +241,15 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         BlurPill(
-                          sigma: blur ? 18 : 0,
+                          sigma: blur ? 24 : 0,
                           elevated: true,
+                          showBorder: false,
                           backgroundColor:
                               blur &&
                                   !MediaQuery.disableAnimationsOf(context) &&
                                   !MediaQuery.highContrastOf(context)
-                              ? const Color(0x9E141820)
-                              : const Color(0xFF191E25),
-                          borderColor: const Color(0x33FFFFFF),
+                              ? const Color(0xB8181B20)
+                              : const Color(0xFF1E2126),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 8,
@@ -292,15 +292,15 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                         ),
                         if (attachments.isNotEmpty)
                           BlurPill(
-                            sigma: blur ? 18 : 0,
+                            sigma: blur ? 24 : 0,
                             elevated: true,
+                            showBorder: false,
                             backgroundColor:
                                 blur &&
                                     !MediaQuery.disableAnimationsOf(context) &&
                                     !MediaQuery.highContrastOf(context)
-                                ? const Color(0x9E141820)
-                                : const Color(0xFF191E25),
-                            borderColor: const Color(0x33FFFFFF),
+                                ? const Color(0xB8181B20)
+                                : const Color(0xFF1E2126),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 8,

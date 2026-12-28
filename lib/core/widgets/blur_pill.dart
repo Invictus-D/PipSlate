@@ -16,7 +16,7 @@ class BlurPill extends StatelessWidget {
     this.backgroundColor,
     this.borderColor,
     this.elevated = false,
-    this.showBorder = true,
+    this.showBorder = false,
     this.onTap,
   });
 
@@ -42,40 +42,14 @@ class BlurPill extends StatelessWidget {
         !MediaQuery.highContrastOf(context);
     final effectiveBorder = showBorder
         ? (borderColor ?? (useBlur ? c.blurBorder : c.border))
-        : null;
+        : (borderColor != null && borderColor != c.blurBorder
+              ? borderColor
+              : null);
     final baseColor =
         backgroundColor ?? (useBlur ? c.blurFill : c.surfaceElevated);
-    final gradient = useBlur && backgroundColor == null
-        ? LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: isDark
-                ? [
-                    Color.alphaBlend(
-                      Colors.white.withValues(alpha: 0.08),
-                      baseColor,
-                    ),
-                    Color.alphaBlend(
-                      Colors.black.withValues(alpha: 0.14),
-                      baseColor,
-                    ),
-                  ]
-                : [
-                    Color.alphaBlend(
-                      Colors.white.withValues(alpha: 0.55),
-                      baseColor,
-                    ),
-                    Color.alphaBlend(
-                      const Color(0xFFF1F5F9).withValues(alpha: 0.35),
-                      baseColor,
-                    ),
-                  ],
-          )
-        : null;
     final body = DecoratedBox(
       decoration: BoxDecoration(
-        color: gradient == null ? baseColor : null,
-        gradient: gradient,
+        color: baseColor,
         borderRadius: radius,
         border: effectiveBorder == null || effectiveBorder.a == 0
             ? null
@@ -107,11 +81,10 @@ class BlurPill extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: isDark
-                ? Colors.black.withValues(alpha: 0.42)
-                : const Color(0xFF0F172A).withValues(alpha: 0.10),
-            blurRadius: isDark ? 22 : 18,
-            spreadRadius: -2,
-            offset: const Offset(0, 8),
+                ? Colors.black.withValues(alpha: 0.35)
+                : const Color(0xFF0F172A).withValues(alpha: 0.09),
+            blurRadius: isDark ? 18 : 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),

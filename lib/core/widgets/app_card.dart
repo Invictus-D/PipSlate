@@ -9,7 +9,7 @@ class AppCard extends StatelessWidget {
     required this.child,
     super.key,
     this.padding = const EdgeInsets.all(16),
-    this.borderRadius = 16,
+    this.borderRadius = 20,
     this.onTap,
   });
 
@@ -25,10 +25,7 @@ class AppCard extends StatelessWidget {
 
     return Material(
       color: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: c.border, width: 1),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: radius),
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,

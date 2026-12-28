@@ -46,8 +46,9 @@ class FloatingNavDock extends StatelessWidget {
             builder: (context, box) => SizedBox(
               width: (box.maxWidth * .78).clamp(0.0, 320.0),
               child: BlurPill(
-                sigma: blur ? 18 : 0,
+                sigma: blur ? 24 : 0,
                 elevated: true,
+                showBorder: false,
                 padding: const EdgeInsets.all(4),
                 child: SizedBox(
                   height: dockHeight,
@@ -65,15 +66,11 @@ class FloatingNavDock extends StatelessWidget {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? Colors.white.withValues(alpha: 0.13)
-                                  : c.accent.withValues(alpha: 0.12),
+                                  ? const Color(
+                                      0xFF28333F,
+                                    ).withValues(alpha: 0.88)
+                                  : c.accent.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.14)
-                                    : c.accent.withValues(alpha: 0.18),
-                                width: 0.75,
-                              ),
                             ),
                           ),
                         ),
@@ -155,9 +152,11 @@ class JournalSwitch extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: BlurPill(
+        showBorder: false,
         padding: const EdgeInsets.all(3),
         child: Row(
           children: [
@@ -169,7 +168,9 @@ class JournalSwitch extends StatelessWidget implements PreferredSizeWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     shape: const StadiumBorder(),
                     backgroundColor: isCalendar == calendar
-                        ? c.accentSoft
+                        ? (isDark
+                              ? const Color(0xFF28333F).withValues(alpha: 0.88)
+                              : c.accentSoft)
                         : null,
                     foregroundColor: isCalendar == calendar
                         ? c.accent

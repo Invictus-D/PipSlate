@@ -92,7 +92,6 @@ class DashboardScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: c.surfaceElevated,
                           shape: BoxShape.circle,
-                          border: Border.all(color: c.border, width: 0.9),
                         ),
                         child: IconButton(
                           tooltip: 'Cloud account',
@@ -113,7 +112,6 @@ class DashboardScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: c.surfaceElevated,
                           shape: BoxShape.circle,
-                          border: Border.all(color: c.border, width: 0.9),
                         ),
                         child: IconButton(
                           tooltip: 'Tools & settings',

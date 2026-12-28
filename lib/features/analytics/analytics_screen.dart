@@ -404,9 +404,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               decoration: BoxDecoration(
                                 color: active ? c.accent : c.surfaceElevated,
                                 borderRadius: BorderRadius.circular(999),
-                                border: active
-                                    ? null
-                                    : Border.all(color: c.border),
                               ),
                               child: Text(
                                 tab.label,
