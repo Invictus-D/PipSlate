@@ -497,53 +497,80 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               ),
                             ),
                           ),
-                        for (final t in todayRows.take(4))
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: SizedBox(
-                              width: 68,
-                              child: Text(
-                                TimeOfDay.fromDateTime(
-                                  (t.exitAt ?? t.entryAt).toLocal(),
-                                ).format(context),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: tabularStyle(
-                                  TextStyle(fontSize: 12, color: c.textMuted),
-                                ),
-                              ),
+                        if (todayRows.isNotEmpty)
+                          AppCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 4,
                             ),
-                            title: Text(
-                              t.symbol,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: Column(
+                              children: [
+                                for (final (idx, t)
+                                    in todayRows.take(4).indexed) ...[
+                                  if (idx > 0)
+                                    Divider(height: 1, color: c.border),
+                                  InkWell(
+                                    onTap: () => context.push('/trades/${t.id}'),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  t.symbol,
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  '${t.direction == TradeDirection.long ? 'Buy' : 'Sell'} • ${t.status == TradeStatus.open ? 'Open' : TimeOfDay.fromDateTime((t.exitAt ?? t.entryAt).toLocal()).format(context)}',
+                                                  style: tabularStyle(
+                                                    TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color:
+                                                          t.direction ==
+                                                              TradeDirection
+                                                                  .long
+                                                          ? c.profit
+                                                          : c.loss,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Text(
+                                            t.status == TradeStatus.open
+                                                ? 'Open'
+                                                : money(t.netPnl),
+                                            style: tabularStyle(
+                                              TextStyle(
+                                                fontSize: 14,
+                                                color:
+                                                    t.status == TradeStatus.open
+                                                    ? c.accent
+                                                    : c.pnlColor(t.netPnl),
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                            subtitle: Text(
-                              t.direction == TradeDirection.long
-                                  ? 'Buy'
-                                  : 'Sell',
-                              style: TextStyle(
-                                color: t.direction == TradeDirection.long
-                                    ? c.profit
-                                    : c.loss,
-                              ),
-                            ),
-                            trailing: Text(
-                              t.status == TradeStatus.open
-                                  ? 'Open'
-                                  : money(t.netPnl),
-                              style: tabularStyle(
-                                TextStyle(
-                                  fontSize: 14.5,
-                                  color: t.status == TradeStatus.open
-                                      ? c.accent
-                                      : c.pnlColor(t.netPnl),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            onTap: () => context.push('/trades/${t.id}'),
                           ),
                         const Divider(height: 24),
                         ListTile(
