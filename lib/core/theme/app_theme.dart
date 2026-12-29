@@ -126,7 +126,7 @@ class AppTheme {
         color: c.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       textTheme: baseText.copyWith(
         headlineMedium: baseText.headlineMedium?.copyWith(
@@ -148,7 +148,7 @@ class AppTheme {
       ),
       dividerTheme: DividerThemeData(
         color: c.border,
-        thickness: 0.6,
+        thickness: 0.8,
         space: 1,
       ),
       dialogTheme: DialogThemeData(

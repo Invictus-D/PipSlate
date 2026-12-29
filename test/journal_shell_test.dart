@@ -151,7 +151,8 @@ void main() {
         await click(find.text('Overview'));
         await click(find.byTooltip('Tools & settings'));
         await click(find.text('Appearance'));
-        await click(find.text('Floating bar blur'));
+        await click(find.text('AMOLED dark'));
+        await click(find.text('AMOLED dark'));
         router.pop();
         await tester.pumpAndSettle();
         router.pop();

@@ -57,7 +57,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final blur = ref.watch(dockBlurProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final labelHeight = MediaQuery.textScalerOf(
       context,
@@ -816,20 +815,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         child: BlurPill(
                           sigma: 0,
                           elevated: true,
-                          showBorder: false,
+                          showBorder: true,
                           backgroundColor: isDark
-                              ? (blur
-                                    ? const Color(0xCC28333F)
-                                    : const Color(0xFF28333F))
-                              : c.accentSoft,
+                              ? const Color(0xFF171A21)
+                              : c.surface,
+                          borderColor: isDark
+                              ? c.border.withValues(alpha: 0.9)
+                              : c.border,
                           padding: EdgeInsets.zero,
                           onTap: () {
                             HapticFeedback.lightImpact();
                             context.push('/trades/new');
                           },
                           child: SizedBox(
-                            width: 52,
-                            height: 52,
+                            width: 50,
+                            height: 50,
                             child: Center(
                               child: _CustomPlusIcon(color: c.accent, size: 22),
                             ),

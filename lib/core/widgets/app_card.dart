@@ -8,8 +8,8 @@ class AppCard extends StatelessWidget {
   const AppCard({
     required this.child,
     super.key,
-    this.padding = const EdgeInsets.all(16),
-    this.borderRadius = 20,
+    this.padding = const EdgeInsets.all(14),
+    this.borderRadius = 18,
     this.onTap,
   });
 
