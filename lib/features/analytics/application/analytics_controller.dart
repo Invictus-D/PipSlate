@@ -82,9 +82,17 @@ final analyticsReportProvider = Provider<AnalyticsReport>((ref) {
   final accountId = ref.watch(reportingAccountProvider);
   final accounts =
       ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
+  final summaries = ref.watch(activeAccountSummariesProvider);
 
   var startingCapital = 0.0;
-  if (accountId == null) {
+  if (summaries.isNotEmpty) {
+    final relevant = accountId == null
+        ? summaries
+        : summaries.where((s) => s.account.id == accountId);
+    for (final s in relevant) {
+      startingCapital += s.account.startingBalance + s.netTransfers;
+    }
+  } else if (accountId == null) {
     for (final acc in accounts) {
       startingCapital += acc.startingBalance;
     }

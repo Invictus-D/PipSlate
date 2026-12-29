@@ -525,6 +525,7 @@ class _CumulativeEquityChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (points.isEmpty) return const SizedBox.shrink();
     final lineColor = points.last.cumulativePnl >= 0
         ? colors.profit
         : colors.loss;
@@ -568,12 +569,13 @@ class _CumulativeEquityChart extends StatelessWidget {
               for (final p in points)
                 FlSpot(p.index.toDouble(), p.cumulativePnl),
             ],
-            isCurved: true,
+            isCurved: points.length > 4,
+            preventCurveOverShooting: true,
             curveSmoothness: 0.3,
             color: lineColor,
             barWidth: 2.5,
             isStrokeCapRound: true,
-            dotData: const FlDotData(show: false),
+            dotData: FlDotData(show: points.length <= 4),
             belowBarData: BarAreaData(
               show: true,
               gradient: LinearGradient(

@@ -106,6 +106,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ? r'$'
           : currency == 'INR'
           ? '₹'
+          : currency == 'EUR'
+          ? '€'
+          : currency == 'GBP'
+          ? '£'
           : (currency.isEmpty ? '' : '$currency ');
       final prefix = isZero
           ? ''
@@ -638,12 +642,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         subtitle: Text(
                           '${trade.status.label} · ${AppFormatters.shortDate((trade.exitAt ?? trade.entryAt).toLocal())}',
                         ),
-                        trailing: Text(
-                          money(trade.netPnl),
-                          style: tabularStyle(
-                            TextStyle(color: c.pnlColor(trade.netPnl)),
-                          ),
-                        ),
+                        trailing: trade.status == TradeStatus.open &&
+                                trade.totalExitQty <= 0
+                            ? Text(
+                                'Open',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: c.accent,
+                                ),
+                              )
+                            : Text(
+                                money(trade.netPnl),
+                                style: tabularStyle(
+                                  TextStyle(color: c.pnlColor(trade.netPnl)),
+                                ),
+                              ),
                       ),
                   ],
                 ],

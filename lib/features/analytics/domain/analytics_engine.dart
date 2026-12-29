@@ -269,7 +269,9 @@ class AnalyticsEngine {
     List<TradeRecord> trades, {
     double startingCapital = 0,
   }) {
-    final openCount = trades.where((t) => t.status == TradeStatus.open).length;
+    final openCount = trades
+        .where((t) => t.status == TradeStatus.open && t.totalExitQty <= 0)
+        .length;
     final realized =
         trades
             .where((t) => t.status == TradeStatus.closed || t.totalExitQty > 0)
