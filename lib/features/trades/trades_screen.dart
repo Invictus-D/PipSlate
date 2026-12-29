@@ -418,8 +418,11 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                               Text(
                                 currencies.length > 1
                                     ? 'Mixed FX'
-                                    : AppFormatters.amount(
+                                    : AppFormatters.money(
                                         netTotal,
+                                        currency: currencies.length == 1
+                                            ? currencies.first
+                                            : null,
                                         showSign: true,
                                       ),
                                 style: tabularStyle(

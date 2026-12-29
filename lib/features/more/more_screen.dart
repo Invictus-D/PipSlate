@@ -286,16 +286,6 @@ class MoreScreen extends ConsumerWidget {
             child: Column(
               children: [
                 _TelegramSettingsRow(
-                  icon: Icons.analytics_outlined,
-                  badgeColor: const Color(0xFF3B82F6),
-                  title: 'Analytics & Breakdowns',
-                  onTap: () {
-                    if (context.canPop()) context.pop();
-                    context.go('/analytics');
-                  },
-                ),
-                Divider(height: 1, indent: 58, color: c.border),
-                _TelegramSettingsRow(
                   icon: Icons.cloud_sync_outlined,
                   badgeColor: const Color(0xFF0EA5E9),
                   title: 'Cloud Sync & Broker APIs',

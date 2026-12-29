@@ -11,6 +11,7 @@ import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/labeled_field.dart';
+import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../trades/application/trades_controller.dart';
 import 'application/psychology_controller.dart';
@@ -467,20 +468,29 @@ class _PlaybooksListTab extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () =>
-                        PlaybooksScreen._openPlaybookEditor(context, ref, pb),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _confirmDelete(context, ref, pb),
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 18,
-                      color: c.loss,
-                    ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Playbook options',
+                    icon: Icon(Icons.more_vert_rounded, color: c.textMuted),
+                    onSelected: (action) {
+                      if (action == 'edit') {
+                        PlaybooksScreen._openPlaybookEditor(context, ref, pb);
+                      } else if (action == 'delete') {
+                        _confirmDelete(context, ref, pb);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Edit playbook'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Delete',
+                          style: TextStyle(color: c.loss),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -630,6 +640,7 @@ class _StrategyComparisonTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final rows = ref.watch(playbookComparisonProvider);
+    final currency = ref.watch(activeCurrencyProvider);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -645,7 +656,7 @@ class _StrategyComparisonTab extends ConsumerWidget {
           )
         else
           for (final row in rows) ...[
-            _PlaybookCompareCard(row: row),
+            _PlaybookCompareCard(row: row, currency: currency),
             const SizedBox(height: 12),
           ],
       ],
@@ -654,9 +665,10 @@ class _StrategyComparisonTab extends ConsumerWidget {
 }
 
 class _PlaybookCompareCard extends StatelessWidget {
-  const _PlaybookCompareCard({required this.row});
+  const _PlaybookCompareCard({required this.row, this.currency});
 
   final PlaybookComparisonRow row;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
@@ -691,7 +703,11 @@ class _PlaybookCompareCard extends StatelessWidget {
                 ),
               ),
               Text(
-                AppFormatters.amount(row.netPnl, showSign: true),
+                AppFormatters.money(
+                  row.netPnl,
+                  currency: currency,
+                  showSign: true,
+                ),
                 style: tabularStyle(
                   TextStyle(
                     fontSize: 16,
@@ -717,7 +733,11 @@ class _PlaybookCompareCard extends StatelessWidget {
               _MetricCell(label: 'Profit Factor', value: pfText),
               _MetricCell(
                 label: 'Expectancy',
-                value: AppFormatters.amount(row.expectancy, showSign: true),
+                value: AppFormatters.money(
+                  row.expectancy,
+                  currency: currency,
+                  showSign: true,
+                ),
                 color: c.pnlColor(row.expectancy),
               ),
             ],
@@ -735,8 +755,8 @@ class _PlaybookCompareCard extends StatelessWidget {
               _MetricCell(
                 label: 'Max DD',
                 value: row.maxDrawdown > 0
-                    ? AppFormatters.amount(-row.maxDrawdown)
-                    : AppFormatters.amount(0),
+                    ? AppFormatters.money(-row.maxDrawdown, currency: currency)
+                    : AppFormatters.money(0, currency: currency),
                 color: row.maxDrawdown > 0 ? c.loss : null,
               ),
               const Expanded(child: SizedBox()),

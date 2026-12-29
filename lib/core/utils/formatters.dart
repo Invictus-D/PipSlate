@@ -71,6 +71,32 @@ class AppFormatters {
     return buf.toString();
   }
 
+  /// Currency symbol for common journal account currencies.
+  static String currencySymbol(String? currency) =>
+      switch ((currency ?? '').trim().toUpperCase()) {
+        'INR' => '₹',
+        'EUR' => '€',
+        'GBP' => '£',
+        'JPY' => '¥',
+        'USD' || '' => '\$',
+        _ => '',
+      };
+
+  /// Formats [value] with an explicit currency symbol when known.
+  static String money(
+    double value, {
+    String? currency,
+    bool showSign = false,
+  }) {
+    final symbol = currencySymbol(currency);
+    final raw = amount(value, showSign: showSign);
+    if (symbol.isEmpty) return raw;
+    if (raw.startsWith('+') || raw.startsWith('-')) {
+      return '${raw[0]}$symbol${raw.substring(1)}';
+    }
+    return '$symbol$raw';
+  }
+
   /// Amount in the instrument's quote currency, with no implied FX conversion.
   static String amount(double value, {bool showSign = false}) {
     if (value == 0 || !value.isFinite) return '0.00';

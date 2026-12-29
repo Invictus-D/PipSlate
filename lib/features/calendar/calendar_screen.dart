@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
+import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../trades/application/trades_controller.dart';
 import 'application/calendar_controller.dart';
@@ -201,7 +202,11 @@ class CalendarScreen extends ConsumerWidget {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            AppFormatters.amount(summary.netPnl, showSign: true),
+                            AppFormatters.money(
+                              summary.netPnl,
+                              currency: ref.watch(activeCurrencyProvider),
+                              showSign: true,
+                            ),
                             maxLines: 1,
                             key: ValueKey(
                               '${activeMonth.year}-${activeMonth.month}-${summary.netPnl}',

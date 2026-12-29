@@ -351,7 +351,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                         isExpanded: true,
                         initialValue: _currencies.contains(prefs.baseCurrency)
                             ? prefs.baseCurrency
-                            : 'INR',
+                            : 'USD',
                         items: _currencies
                             .map(
                               (v) => DropdownMenuItem(value: v, child: Text(v)),
@@ -375,7 +375,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                         isExpanded: true,
                         initialValue: _timezones.contains(prefs.timezone)
                             ? prefs.timezone
-                            : 'Asia/Kolkata',
+                            : 'UTC',
                         items: _timezones
                             .map(
                               (v) => DropdownMenuItem(value: v, child: Text(v)),

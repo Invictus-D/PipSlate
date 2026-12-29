@@ -132,7 +132,10 @@ class AccountsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    AppFormatters.amount(combined.totalLiveEquity),
+                    AppFormatters.money(
+                      combined.totalLiveEquity,
+                      currency: ref.watch(activeCurrencyProvider),
+                    ),
                     style: tabularStyle(
                       TextStyle(
                         fontSize: 30,
@@ -1073,7 +1076,8 @@ class _AccountCard extends StatelessWidget {
         : switch (riskStatus!.level) {
             DailyRiskLevel.breached => c.loss,
             DailyRiskLevel.warning => c.warning,
-            DailyRiskLevel.safe => c.profit,
+            DailyRiskLevel.safe =>
+              riskStatus!.hasAnyLimit ? c.profit : c.textMuted,
           };
     final badgeLabel = riskStatus == null
         ? 'ARCHIVED'

@@ -60,6 +60,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final report = ref.watch(analyticsReportProvider);
+    final currency = ref.watch(activeCurrencyProvider);
     final totalTrades = ref.watch(allTradesStreamProvider).value?.length ?? 0;
     final breakdownRows = _rowsForTab(report);
 
@@ -145,18 +146,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: report.isInDrawdown
-                              ? c.lossSoft
+                              ? c.warningSoft
                               : c.profitSoft,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           report.isInDrawdown
-                              ? 'In Drawdown'
+                              ? (report.equityCurve.isNotEmpty &&
+                                        report.equityCurve.last.drawdownPct > 0
+                                    ? '-${AppFormatters.pct(report.equityCurve.last.drawdownPct)} from peak'
+                                    : 'Off Peak')
                               : 'At Equity Peak',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: report.isInDrawdown ? c.loss : c.profit,
+                            color: report.isInDrawdown ? c.warning : c.profit,
                           ),
                         ),
                       ),
@@ -172,7 +176,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                             ? Duration.zero
                             : const Duration(milliseconds: 180),
                         child: Text(
-                          AppFormatters.amount(report.netPnl, showSign: true),
+                          AppFormatters.money(
+                            report.netPnl,
+                            currency: currency,
+                            showSign: true,
+                          ),
                           key: ValueKey(report.netPnl),
                           style: tabularStyle(
                             TextStyle(
@@ -192,8 +200,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Gross ${AppFormatters.amount(report.grossPnl, showSign: true)}'
-                    '  •  Charges ${AppFormatters.amount(report.totalCharges)}'
+                    'Gross ${AppFormatters.money(report.grossPnl, currency: currency, showSign: true)}'
+                    '  •  Charges ${AppFormatters.money(report.totalCharges, currency: currency)}'
                     '  •  ${report.tradeCount} closed'
                     '${report.openCount > 0 ? ' (${report.openCount} open)' : ''}',
                     style: tabularStyle(
@@ -234,8 +242,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 Expanded(
                   child: _StatCard(
                     label: 'Expectancy',
-                    value: AppFormatters.amount(
+                    value: AppFormatters.money(
                       report.expectancy,
+                      currency: currency,
                       showSign: true,
                     ),
                     valueColor: c.pnlColor(report.expectancy),

@@ -4,8 +4,8 @@ import '../../trades/domain/trade_models.dart';
 /// SharedPreferences and mirrored to Supabase `user_profiles` when signed in).
 class UserPreferencesModel {
   const UserPreferencesModel({
-    this.baseCurrency = 'INR',
-    this.timezone = 'Asia/Kolkata',
+    this.baseCurrency = 'USD',
+    this.timezone = 'UTC',
     this.defaultRiskPct = 1.0,
     this.defaultBrokerage = 20.0,
     this.defaultSttPct = 0.025,
@@ -61,8 +61,8 @@ class UserPreferencesModel {
         ? v.toDouble()
         : (double.tryParse(v?.toString() ?? '') ?? fallback);
     return UserPreferencesModel(
-      baseCurrency: json['base_currency']?.toString() ?? 'INR',
-      timezone: json['timezone']?.toString() ?? 'Asia/Kolkata',
+      baseCurrency: json['base_currency']?.toString() ?? 'USD',
+      timezone: json['timezone']?.toString() ?? 'UTC',
       defaultRiskPct: asD(json['default_risk_pct'], 1.0),
       defaultBrokerage: asD(json['default_brokerage'], 20.0),
       defaultSttPct: asD(json['default_stt_pct'], 0.025),
