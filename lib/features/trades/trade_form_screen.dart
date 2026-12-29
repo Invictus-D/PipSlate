@@ -1102,14 +1102,26 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: GlassActionPill(
-          label: _isEditing ? 'Update trade' : 'Save trade',
-          icon: _isEditing ? Icons.check_rounded : Icons.add_rounded,
-          busy: _isSaving,
-          useBlur: blur,
-          onPressed: _isSaving || (accounts.isEmpty && !_isEditing)
-              ? null
-              : _save,
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(shape: const StadiumBorder()),
+            onPressed: _isSaving || (accounts.isEmpty && !_isEditing)
+                ? null
+                : _save,
+            icon: _isSaving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    _isEditing ? Icons.check_rounded : Icons.add_rounded,
+                    size: 20,
+                  ),
+            label: Text(_isEditing ? 'Update trade' : 'Save trade'),
+          ),
         ),
       ),
       body: Form(
