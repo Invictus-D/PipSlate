@@ -849,6 +849,13 @@ class _DisciplineTrendChart extends StatelessWidget {
                   if (idx < 0 || idx >= points.length) {
                     return const SizedBox.shrink();
                   }
+                  final step = points.length <= 6
+                      ? 1
+                      : (points.length / 5).ceil();
+                  if (idx != points.length - 1 &&
+                      points.length - 1 - idx < step * 0.65) {
+                    return const SizedBox.shrink();
+                  }
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(

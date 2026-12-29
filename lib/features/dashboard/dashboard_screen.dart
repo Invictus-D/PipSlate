@@ -138,7 +138,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       16,
                       14,
                       16,
-                      dockInset(context) + 16,
+                      dockInset(context) + 84,
                     ),
                     sliver: SliverList.list(
                       children: [
@@ -849,13 +849,18 @@ class _KpiTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: tabularStyle(
-              TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: valueColor,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: tabularStyle(
+                TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor,
+                ),
               ),
             ),
           ),

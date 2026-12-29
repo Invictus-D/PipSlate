@@ -69,7 +69,8 @@ class _PositionCalculatorScreenState
     super.dispose();
   }
 
-  String _fmtNum(double v) => v % 1 == 0 ? v.toStringAsFixed(0) : v.toString();
+  String _fmtNum(double v) =>
+      v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   void _applyAccount(AccountBalanceSummary summary) {
     _selectedAccountId = summary.account.id;
@@ -350,9 +351,10 @@ class _PositionCalculatorScreenState
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        spacing: 10,
+                        runSpacing: 4,
                         children: [
                           Text(
                             '${AppFormatters.price(result.quantity)} qty',
@@ -364,8 +366,7 @@ class _PositionCalculatorScreenState
                               ),
                             ),
                           ),
-                          if (result.lots != null) ...[
-                            const SizedBox(width: 10),
+                          if (result.lots != null)
                             Text(
                               '(${AppFormatters.price(result.lots!)} lot${result.lots == 1 ? '' : 's'})',
                               style: tabularStyle(
@@ -376,7 +377,6 @@ class _PositionCalculatorScreenState
                                 ),
                               ),
                             ),
-                          ],
                         ],
                       ),
                       if (result.quantity <= 0)

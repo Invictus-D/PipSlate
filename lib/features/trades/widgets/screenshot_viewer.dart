@@ -240,58 +240,8 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        BlurPill(
-                          sigma: blur ? 24 : 0,
-                          elevated: true,
-                          showBorder: false,
-                          backgroundColor:
-                              blur &&
-                                  !MediaQuery.disableAnimationsOf(context) &&
-                                  !MediaQuery.highContrastOf(context)
-                              ? const Color(0xB8181B20)
-                              : const Color(0xFF1E2126),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                AppFormatters.amount(
-                                  trade.netPnl,
-                                  showSign: true,
-                                ),
-                                style: tabularStyle(
-                                  TextStyle(
-                                    color: trade.netPnl > 0
-                                        ? c.profit
-                                        : trade.netPnl < 0
-                                        ? c.loss
-                                        : Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              if (r != null) ...[
-                                const SizedBox(width: 8),
-                                Text(
-                                  AppFormatters.rMultiple(r),
-                                  style: tabularStyle(
-                                    const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        if (attachments.isNotEmpty)
-                          BlurPill(
+                        Flexible(
+                          child: BlurPill(
                             sigma: blur ? 24 : 0,
                             elevated: true,
                             showBorder: false,
@@ -302,20 +252,84 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                                 ? const Color(0xB8181B20)
                                 : const Color(0xFF1E2126),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
+                              horizontal: 14,
                               vertical: 8,
                             ),
-                            child: Text(
-                              '${current!.kind.label}  •  ${_currentIndex + 1}/${attachments.length}',
-                              style: tabularStyle(
-                                const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    AppFormatters.amount(
+                                      trade.netPnl,
+                                      showSign: true,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: tabularStyle(
+                                      TextStyle(
+                                        color: trade.netPnl > 0
+                                            ? c.profit
+                                            : trade.netPnl < 0
+                                            ? c.loss
+                                            : Colors.white,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (r != null) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    AppFormatters.rMultiple(r),
+                                    style: tabularStyle(
+                                      const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (attachments.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: BlurPill(
+                              sigma: blur ? 24 : 0,
+                              elevated: true,
+                              showBorder: false,
+                              backgroundColor:
+                                  blur &&
+                                      !MediaQuery.disableAnimationsOf(
+                                        context,
+                                      ) &&
+                                      !MediaQuery.highContrastOf(context)
+                                  ? const Color(0xB8181B20)
+                                  : const Color(0xFF1E2126),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              child: Text(
+                                '${current!.kind.label}  •  ${_currentIndex + 1}/${attachments.length}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tabularStyle(
+                                  const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
+                        ],
                       ],
                     ),
                   ],

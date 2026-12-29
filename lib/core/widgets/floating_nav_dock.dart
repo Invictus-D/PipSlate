@@ -30,10 +30,9 @@ class FloatingNavDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelHeight = MediaQuery.textScalerOf(
-      context,
-    ).scale(10.5).clamp(10.5, 19.0);
-    final dockHeight = 36 + labelHeight;
+    final labelHeight = (MediaQuery.textScalerOf(context).scale(10.5) * 1.45)
+        .clamp(15.0, 32.0);
+    final dockHeight = 34 + labelHeight;
     final clampedIndex = currentIndex.clamp(0, tabs.length - 1);
     final alignX = tabs.length > 1
         ? -1.0 + (2.0 * clampedIndex / (tabs.length - 1))

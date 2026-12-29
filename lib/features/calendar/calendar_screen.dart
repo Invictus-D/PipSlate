@@ -197,16 +197,21 @@ class CalendarScreen extends ConsumerWidget {
                         duration: reduceMotion
                             ? Duration.zero
                             : const Duration(milliseconds: 180),
-                        child: Text(
-                          AppFormatters.amount(summary.netPnl, showSign: true),
-                          key: ValueKey(
-                            '${activeMonth.year}-${activeMonth.month}-${summary.netPnl}',
-                          ),
-                          style: tabularStyle(
-                            TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: c.pnlColor(summary.netPnl),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            AppFormatters.amount(summary.netPnl, showSign: true),
+                            maxLines: 1,
+                            key: ValueKey(
+                              '${activeMonth.year}-${activeMonth.month}-${summary.netPnl}',
+                            ),
+                            style: tabularStyle(
+                              TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: c.pnlColor(summary.netPnl),
+                              ),
                             ),
                           ),
                         ),
