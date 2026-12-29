@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/trade_math.dart';
 import '../domain/trade_models.dart';
 
 /// Opens a preview sheet with a branded PipSlate trade card (no account balance
