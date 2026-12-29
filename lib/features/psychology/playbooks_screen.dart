@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
