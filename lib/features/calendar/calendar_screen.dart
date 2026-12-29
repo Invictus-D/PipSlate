@@ -10,6 +10,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
+import '../trades/application/trades_controller.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
 

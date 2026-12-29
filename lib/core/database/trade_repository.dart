@@ -830,7 +830,7 @@ class DriftTradeRepository implements TradeRepository {
       throw StateError('Tag name cannot be empty.');
     }
 
-    await _db.transaction(() async {
+    return _db.transaction(() async {
       final allTags = await _db.select(_db.tags).get();
       Tag? nameConflict;
       for (final row in allTags) {
