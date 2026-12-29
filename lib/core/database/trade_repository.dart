@@ -875,12 +875,6 @@ class DriftTradeRepository implements TradeRepository {
               deletedAt: const Value(null),
             ),
           );
-      return TagModel(
-        id: tag.id,
-        name: trimmedName,
-        colorHex: tag.colorHex,
-      );
-
       // Touch linked trades so active trade streams refresh renamed/recolored tags.
       final links = await (_db.select(
         _db.tradeTags,
@@ -891,6 +885,11 @@ class DriftTradeRepository implements TradeRepository {
           TradesCompanion(updatedAt: Value(now)),
         );
       }
+      return TagModel(
+        id: tag.id,
+        name: trimmedName,
+        colorHex: tag.colorHex,
+      );
     });
   }
 
