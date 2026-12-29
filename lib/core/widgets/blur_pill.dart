@@ -47,24 +47,58 @@ class BlurPill extends StatelessWidget {
               : null);
     final baseColor =
         backgroundColor ?? (useBlur ? c.blurFill : c.surfaceElevated);
+    final hasBorder = effectiveBorder != null && effectiveBorder.a > 0;
+
     final body = DecoratedBox(
       decoration: BoxDecoration(
         color: baseColor,
         borderRadius: radius,
-        border: effectiveBorder == null || effectiveBorder.a == 0
-            ? null
-            : Border.all(color: effectiveBorder, width: 0.9),
+        gradient: useBlur
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? [
+                        Colors.white.withValues(alpha: 0.11),
+                        Colors.white.withValues(alpha: 0.02),
+                        Colors.white.withValues(alpha: 0.06),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.42),
+                        Colors.white.withValues(alpha: 0.08),
+                        Colors.white.withValues(alpha: 0.22),
+                      ],
+                stops: const [0.0, 0.48, 1.0],
+              )
+            : null,
+        border: !useBlur && hasBorder
+            ? Border.all(color: effectiveBorder, width: 0.9)
+            : null,
       ),
       child: Padding(padding: padding, child: child),
     );
+
+    Widget glassBody = useBlur
+        ? BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: body,
+          )
+        : body;
+
+    if (useBlur && hasBorder) {
+      glassBody = CustomPaint(
+        foregroundPainter: _LiquidGlassBorderPainter(
+          radius: borderRadius,
+          baseColor: effectiveBorder,
+          isDark: isDark,
+        ),
+        child: glassBody,
+      );
+    }
+
     Widget content = ClipRRect(
       borderRadius: radius,
-      child: useBlur
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: body,
-            )
-          : body,
+      child: glassBody,
     );
     if (onTap != null) {
       content = Material(
@@ -80,10 +114,10 @@ class BlurPill extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: isDark
-                  ? Colors.black.withValues(alpha: 0.35)
-                  : const Color(0xFF0F172A).withValues(alpha: 0.09),
-              blurRadius: isDark ? 18 : 16,
-              offset: const Offset(0, 6),
+                  ? Colors.black.withValues(alpha: 0.42)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.11),
+              blurRadius: isDark ? 20 : 18,
+              offset: const Offset(0, 8),
             ),
           ],
         ),
@@ -93,6 +127,54 @@ class BlurPill extends StatelessWidget {
     if (onTap == null) return content;
     return _TapScale(child: content);
   }
+}
+
+class _LiquidGlassBorderPainter extends CustomPainter {
+  const _LiquidGlassBorderPainter({
+    required this.radius,
+    required this.baseColor,
+    required this.isDark,
+  });
+
+  final double radius;
+  final Color baseColor;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(0.5),
+      Radius.circular(radius),
+    );
+    final colors = isDark
+        ? [
+            Colors.white.withValues(alpha: 0.34),
+            baseColor.withValues(alpha: 0.10),
+            Colors.white.withValues(alpha: 0.22),
+          ]
+        : [
+            Colors.white.withValues(alpha: 0.90),
+            baseColor.withValues(alpha: 0.22),
+            Colors.white.withValues(alpha: 0.72),
+          ];
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: colors,
+        stops: const [0.0, 0.5, 1.0],
+      ).createShader(rect);
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(_LiquidGlassBorderPainter oldDelegate) =>
+      oldDelegate.radius != radius ||
+      oldDelegate.baseColor != baseColor ||
+      oldDelegate.isDark != isDark;
 }
 
 /// Passive pointer-driven micro-scale (0.95) for tactile pill press feedback.

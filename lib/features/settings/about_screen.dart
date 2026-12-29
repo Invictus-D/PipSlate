@@ -117,6 +117,8 @@ class AboutScreen extends StatelessWidget {
                   child: Image.asset(
                     'assets/images/pipslate_logo.png',
                     fit: BoxFit.contain,
+                    cacheWidth: 252,
+                    cacheHeight: 252,
                   ),
                 ),
                 const SizedBox(height: 14),

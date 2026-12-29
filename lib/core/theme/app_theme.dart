@@ -12,10 +12,14 @@ TextStyle tabularStyle(TextStyle base) {
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData dark([AppAccent accent = AppAccent.lime]) {
+  static ThemeData dark([
+    AppAccent accent = AppAccent.lime,
+    bool amoled = false,
+  ]) {
     final color = accent.colorFor(Brightness.dark);
     final soft = accent.softFor(Brightness.dark);
-    final colors = AppColors.dark.copyWith(
+    final base = amoled ? AppColors.amoledDark : AppColors.dark;
+    final colors = base.copyWith(
       accent: color,
       accentSoft: soft,
       capsuleActiveText: color,

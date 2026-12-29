@@ -49,6 +49,29 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Option 1: Crisp Dark Fintech Terminal (TradingView / TradeZella vibe).
   static const dark = AppColors(
+    background: Color(0xFF0B0D11),
+    surface: Color(0xFF141518),
+    surfaceElevated: Color(0xFF1E2126),
+    border: Color(0xFF22252A),
+    textPrimary: Color(0xFFFAFAFA),
+    textSecondary: Color(0xFFC6CBD3),
+    textMuted: Color(0xFF8E95A2),
+    profit: Color(0xFF65EFB2),
+    profitSoft: Color(0x2665EFB2),
+    loss: Color(0xFFFF8883),
+    lossSoft: Color(0x26FF8883),
+    accent: Color(0xFF299EFF),
+    accentSoft: Color(0x26299EFF),
+    warning: Color(0xFFF59E0B),
+    warningSoft: Color(0x26F59E0B),
+    blurFill: Color(0x75181C24),
+    blurBorder: Color(0x28FFFFFF),
+    capsuleActiveFill: Color(0xEB2E3B4B),
+    capsuleActiveText: Color(0xFF56B4FF),
+  );
+
+  /// Option 1b: Pure black AMOLED Dark variant for OLED screens.
+  static const amoledDark = AppColors(
     background: Color(0xFF000000),
     surface: Color(0xFF141518),
     surfaceElevated: Color(0xFF1E2126),
@@ -64,8 +87,8 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x26299EFF),
     warning: Color(0xFFF59E0B),
     warningSoft: Color(0x26F59E0B),
-    blurFill: Color(0xA3181B20),
-    blurBorder: Color(0x00000000),
+    blurFill: Color(0x75141820),
+    blurBorder: Color(0x28FFFFFF),
     capsuleActiveFill: Color(0xEB2E3B4B),
     capsuleActiveText: Color(0xFF56B4FF),
   );
@@ -87,8 +110,8 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x1A2563EB),
     warning: Color(0xFFD97706),
     warningSoft: Color(0x1FD97706),
-    blurFill: Color(0xCCFFFFFF),
-    blurBorder: Color(0x00000000),
+    blurFill: Color(0x8CFFFFFF),
+    blurBorder: Color(0x240F172A),
     capsuleActiveFill: Color(0xFFFFFFFF),
     capsuleActiveText: Color(0xFF1D4ED8),
   );

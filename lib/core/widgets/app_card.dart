@@ -23,14 +23,17 @@ class AppCard extends StatelessWidget {
     final c = context.colors;
     final radius = BorderRadius.circular(borderRadius);
 
+    final content = Padding(padding: padding, child: child);
     return Material(
       color: c.surface,
       shape: RoundedRectangleBorder(borderRadius: radius),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Padding(padding: padding, child: child),
-      ),
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: content,
+            ),
     );
   }
 }

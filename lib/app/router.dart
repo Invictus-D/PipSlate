@@ -192,24 +192,34 @@ class _AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      body: navigationShell,
-      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
-          ? null
-          : Consumer(
-              builder: (context, ref, _) => FloatingNavDock(
-                blur: ref.watch(dockBlurProvider),
-                currentIndex: const [0, 1, 1, 2][navigationShell.currentIndex],
-                onSelectTab: (tab) {
-                  final index = tab == 2 ? 3 : tab;
-                  navigationShell.goBranch(
-                    index,
-                    initialLocation: index == navigationShell.currentIndex,
-                  );
-                },
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    return PopScope(
+      canPop: navigationShell.currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (navigationShell.currentIndex != 0) {
+          navigationShell.goBranch(0);
+        }
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: navigationShell,
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+            ? null
+            : Consumer(
+                builder: (context, ref, _) => FloatingNavDock(
+                  blur: isCurrentRoute && ref.watch(dockBlurProvider),
+                  currentIndex: const [0, 1, 1, 2][navigationShell.currentIndex],
+                  onSelectTab: (tab) {
+                    final index = tab == 2 ? 3 : tab;
+                    navigationShell.goBranch(
+                      index,
+                      initialLocation: index == navigationShell.currentIndex,
+                    );
+                  },
+                ),
               ),
-            ),
+      ),
     );
   }
 }

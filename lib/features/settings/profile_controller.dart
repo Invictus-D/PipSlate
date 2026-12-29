@@ -14,29 +14,31 @@ class TraderProfile {
     this.name = 'Trader',
     this.style = 'Intraday',
     this.avatarPath,
+    this.avatarExists = false,
   });
 
   final String name;
   final String style;
   final String? avatarPath;
+  final bool avatarExists;
 
   String get displayName => name.trim().isEmpty ? 'Trader' : name.trim();
 
   bool get hasAvatarFile =>
-      avatarPath != null &&
-      avatarPath!.isNotEmpty &&
-      File(avatarPath!).existsSync();
+      avatarExists && avatarPath != null && avatarPath!.isNotEmpty;
 
   TraderProfile copyWith({
     String? name,
     String? style,
     String? avatarPath,
+    bool? avatarExists,
     bool clearAvatar = false,
   }) {
     return TraderProfile(
       name: name ?? this.name,
       style: style ?? this.style,
       avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
+      avatarExists: clearAvatar ? false : (avatarExists ?? this.avatarExists),
     );
   }
 }
@@ -70,10 +72,14 @@ class TraderProfileNotifier extends Notifier<TraderProfile> {
     final name = prefs.getString(kTraderNameKey) ?? 'Trader';
     final style = prefs.getString(kTradingStyleKey) ?? 'Intraday';
     final avatar = prefs.getString(kAvatarPathKey);
+    final exists =
+        avatar != null && avatar.isNotEmpty && await File(avatar).exists();
+    if (!ref.mounted || _changed) return;
     state = TraderProfile(
       name: name,
       style: style,
       avatarPath: avatar,
+      avatarExists: exists,
     );
   }
 
@@ -85,10 +91,17 @@ class TraderProfileNotifier extends Notifier<TraderProfile> {
   }) async {
     _changed = true;
     final previousAvatar = state.avatarPath;
+    final resolvedAvatar =
+        clearAvatar ? null : (avatarPath ?? state.avatarPath);
+    final exists =
+        resolvedAvatar != null &&
+        resolvedAvatar.isNotEmpty &&
+        await File(resolvedAvatar).exists();
     final next = state.copyWith(
       name: name?.trim().isEmpty == true ? 'Trader' : name?.trim(),
       style: style,
       avatarPath: avatarPath,
+      avatarExists: exists,
       clearAvatar: clearAvatar,
     );
     state = next;

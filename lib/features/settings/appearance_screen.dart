@@ -16,6 +16,7 @@ class AppearanceScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final accent = ref.watch(accentColorProvider);
     final dockBlur = ref.watch(dockBlurProvider);
+    final amoledDark = ref.watch(amoledDarkProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Appearance')),
@@ -47,7 +48,8 @@ class AppearanceScreen extends ConsumerWidget {
                           ),
                           Text(
                             switch (themeMode) {
-                              ThemeMode.dark => 'AMOLED dark',
+                              ThemeMode.dark =>
+                                amoledDark ? 'AMOLED dark' : 'Dark',
                               ThemeMode.light => 'Light',
                               ThemeMode.system => 'Follow device',
                             },
@@ -93,6 +95,17 @@ class AppearanceScreen extends ConsumerWidget {
                       ref.read(accentColorProvider.notifier).setAccent(next),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('AMOLED dark'),
+              subtitle: const Text('Pure black background for OLED screens'),
+              value: amoledDark,
+              onChanged: ref.read(amoledDarkProvider.notifier).setEnabled,
             ),
           ),
           const SizedBox(height: 14),

@@ -109,3 +109,35 @@ class DockBlur extends Notifier<bool> {
 }
 
 final dockBlurProvider = NotifierProvider<DockBlur, bool>(DockBlur.new);
+
+/// Toggles pure-black AMOLED dark background when dark theme is active.
+class AmoledDarkNotifier extends Notifier<bool> {
+  static const _key = 'pipslate_amoled_dark';
+  bool _changed = false;
+
+  @override
+  bool build() {
+    _restore();
+    return false;
+  }
+
+  Future<void> _restore() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (ref.mounted && !_changed) {
+      state = prefs.getBool(_key) ?? false;
+    }
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    _changed = true;
+    state = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    if (ref.mounted && state == enabled) {
+      await prefs.setBool(_key, enabled);
+    }
+  }
+}
+
+final amoledDarkProvider = NotifierProvider<AmoledDarkNotifier, bool>(
+  AmoledDarkNotifier.new,
+);

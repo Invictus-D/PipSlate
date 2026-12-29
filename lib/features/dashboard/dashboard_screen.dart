@@ -165,6 +165,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                           ? Image.file(
                                               File(profile.avatarPath!),
                                               fit: BoxFit.cover,
+                                              cacheWidth: 132,
+                                              cacheHeight: 132,
                                             )
                                           : Icon(
                                               Icons.person_rounded,
@@ -190,7 +192,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 tooltip: 'Tools & settings',
                                 onPressed: () => context.push('/more'),
                                 icon: Icon(
-                                  Icons.tune_rounded,
+                                  Icons.settings_rounded,
                                   color: c.textPrimary,
                                 ),
                               ),
@@ -675,14 +677,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       child: Tooltip(
                         message: 'Add Trade',
                         child: BlurPill(
-                          sigma: blur ? 24 : 0,
+                          sigma: blur ? 18 : 0,
                           elevated: true,
-                          showBorder: false,
+                          showBorder: blur,
+                          borderColor: blur
+                              ? (isDark
+                                    ? c.accent.withValues(alpha: 0.34)
+                                    : c.accent.withValues(alpha: 0.28))
+                              : null,
                           backgroundColor: isDark
                               ? (blur
-                                    ? const Color(0xCC28333F)
+                                    ? const Color(0x7A222B36)
                                     : const Color(0xFF28333F))
-                              : c.accentSoft,
+                              : (blur
+                                    ? c.accentSoft.withValues(alpha: 0.62)
+                                    : c.accentSoft),
                           padding: EdgeInsets.zero,
                           onTap: () {
                             HapticFeedback.lightImpact();
