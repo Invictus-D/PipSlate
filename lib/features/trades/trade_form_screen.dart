@@ -441,7 +441,13 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${_symbolCtrl.text} · ${_direction == TradeDirection.long ? "Buy" : "Sell"}',
+                          () {
+                            final sym = _symbolCtrl.text.trim();
+                            final side = _direction == TradeDirection.long
+                                ? 'Buy'
+                                : 'Sell';
+                            return sym.isEmpty ? side : '$sym · $side';
+                          }(),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),

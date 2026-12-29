@@ -22,6 +22,7 @@ class AppTheme {
     final colors = base.copyWith(
       accent: color,
       accentSoft: soft,
+      capsuleActiveFill: soft,
       capsuleActiveText: color,
     );
     return _build(

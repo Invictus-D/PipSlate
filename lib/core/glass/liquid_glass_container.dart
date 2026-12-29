@@ -36,10 +36,10 @@ class LiquidGlassBackdrop extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final topRim =
         rimTopColor ??
-        (isDark ? const Color(0x2EFFFFFF) : const Color(0xD9FFFFFF));
+        (isDark ? const Color(0x14FFFFFF) : const Color(0x99FFFFFF));
     final bottomRim =
         rimBottomColor ??
-        (isDark ? const Color(0x14FFFFFF) : const Color(0x22000000));
+        (isDark ? const Color(0x0AFFFFFF) : const Color(0x14000000));
     final sheenTop = isDark
         ? Colors.white.withValues(alpha: 0.07)
         : Colors.white.withValues(alpha: 0.32);

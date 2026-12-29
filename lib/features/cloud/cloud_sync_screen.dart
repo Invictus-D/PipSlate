@@ -28,7 +28,7 @@ class CloudSyncScreen extends ConsumerWidget {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Profile & sync'),
+          title: const Text('Cloud Sync & Broker APIs'),
           bottom: TabBar(
             labelPadding: const EdgeInsets.symmetric(horizontal: 8),
             isScrollable:

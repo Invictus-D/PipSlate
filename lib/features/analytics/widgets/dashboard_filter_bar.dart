@@ -47,8 +47,8 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
     return Column(
       children: [
         CompactCapsuleSwitcher<DashboardTimeframe>(
-          maxWidth: 300,
-          height: 38,
+          maxWidth: 228,
+          height: 36,
           useBlur: blur,
           elevated: true,
           fontSize: 12.5,
