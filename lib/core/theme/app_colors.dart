@@ -64,8 +64,8 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x26299EFF),
     warning: Color(0xFFF59E0B),
     warningSoft: Color(0x26F59E0B),
-    blurFill: Color(0x75181C24),
-    blurBorder: Color(0x28FFFFFF),
+    blurFill: Color(0xA3181B20),
+    blurBorder: Color(0x00000000),
     capsuleActiveFill: Color(0xEB2E3B4B),
     capsuleActiveText: Color(0xFF56B4FF),
   );
@@ -87,8 +87,8 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x26299EFF),
     warning: Color(0xFFF59E0B),
     warningSoft: Color(0x26F59E0B),
-    blurFill: Color(0x75141820),
-    blurBorder: Color(0x28FFFFFF),
+    blurFill: Color(0xA3181B20),
+    blurBorder: Color(0x00000000),
     capsuleActiveFill: Color(0xEB2E3B4B),
     capsuleActiveText: Color(0xFF56B4FF),
   );
@@ -110,8 +110,8 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x1A2563EB),
     warning: Color(0xFFD97706),
     warningSoft: Color(0x1FD97706),
-    blurFill: Color(0x8CFFFFFF),
-    blurBorder: Color(0x240F172A),
+    blurFill: Color(0xCCFFFFFF),
+    blurBorder: Color(0x00000000),
     capsuleActiveFill: Color(0xFFFFFFFF),
     capsuleActiveText: Color(0xFF1D4ED8),
   );

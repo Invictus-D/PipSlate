@@ -282,8 +282,8 @@ class GlobalAccountPill extends ConsumerWidget {
               'All Accounts';
 
     return BlurPill(
-      sigma: blur ? 18 : 0,
-      showBorder: blur,
+      sigma: blur ? 24 : 0,
+      showBorder: false,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       onTap: () => _openAccountSheet(context, ref, accounts, activeId),
       child: Row(

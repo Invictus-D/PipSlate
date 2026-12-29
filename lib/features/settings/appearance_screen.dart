@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,26 +17,11 @@ class AppearanceScreen extends ConsumerWidget {
     final accent = ref.watch(accentColorProvider);
     final dockBlur = ref.watch(dockBlurProvider);
     final amoledDark = ref.watch(amoledDarkProvider);
-    final topInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        title: const Text('Appearance'),
-        backgroundColor: dockBlur ? Colors.transparent : c.background,
-        flexibleSpace: dockBlur
-            ? ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: ColoredBox(
-                    color: c.background.withValues(alpha: 0.72),
-                  ),
-                ),
-              )
-            : null,
-      ),
+      appBar: AppBar(title: const Text('Appearance')),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 40),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
           AppCard(
             child: Column(

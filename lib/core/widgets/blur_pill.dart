@@ -47,58 +47,24 @@ class BlurPill extends StatelessWidget {
               : null);
     final baseColor =
         backgroundColor ?? (useBlur ? c.blurFill : c.surfaceElevated);
-    final hasBorder = effectiveBorder != null && effectiveBorder.a > 0;
-
     final body = DecoratedBox(
       decoration: BoxDecoration(
         color: baseColor,
         borderRadius: radius,
-        gradient: useBlur
-            ? LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: isDark
-                    ? [
-                        Colors.white.withValues(alpha: 0.11),
-                        Colors.white.withValues(alpha: 0.02),
-                        Colors.white.withValues(alpha: 0.06),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.42),
-                        Colors.white.withValues(alpha: 0.08),
-                        Colors.white.withValues(alpha: 0.22),
-                      ],
-                stops: const [0.0, 0.48, 1.0],
-              )
-            : null,
-        border: !useBlur && hasBorder
-            ? Border.all(color: effectiveBorder, width: 0.9)
-            : null,
+        border: effectiveBorder == null || effectiveBorder.a == 0
+            ? null
+            : Border.all(color: effectiveBorder, width: 0.9),
       ),
       child: Padding(padding: padding, child: child),
     );
-
-    Widget glassBody = useBlur
-        ? BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-            child: body,
-          )
-        : body;
-
-    if (useBlur && hasBorder) {
-      glassBody = CustomPaint(
-        foregroundPainter: _LiquidGlassBorderPainter(
-          radius: borderRadius,
-          baseColor: effectiveBorder,
-          isDark: isDark,
-        ),
-        child: glassBody,
-      );
-    }
-
     Widget content = ClipRRect(
       borderRadius: radius,
-      child: glassBody,
+      child: useBlur
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+              child: body,
+            )
+          : body,
     );
     if (onTap != null) {
       content = Material(
@@ -114,10 +80,10 @@ class BlurPill extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: isDark
-                  ? Colors.black.withValues(alpha: 0.34)
-                  : const Color(0x20000000),
-              blurRadius: isDark ? 12 : 10,
-              offset: const Offset(0, 3),
+                  ? Colors.black.withValues(alpha: 0.35)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.09),
+              blurRadius: isDark ? 18 : 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -127,51 +93,6 @@ class BlurPill extends StatelessWidget {
     if (onTap == null) return content;
     return _TapScale(child: content);
   }
-}
-
-class _LiquidGlassBorderPainter extends CustomPainter {
-  const _LiquidGlassBorderPainter({
-    required this.radius,
-    required this.baseColor,
-    required this.isDark,
-  });
-
-  final double radius;
-  final Color baseColor;
-  final bool isDark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.2),
-      Radius.circular(radius),
-    );
-    final colors = isDark
-        ? const [
-            Color(0x06FFFFFF),
-            Color(0x11FFFFFF),
-          ]
-        : const [
-            Color(0x11000000),
-            Color(0x20000000),
-          ];
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.4
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: colors,
-      ).createShader(rect);
-    canvas.drawRRect(rrect, paint);
-  }
-
-  @override
-  bool shouldRepaint(_LiquidGlassBorderPainter oldDelegate) =>
-      oldDelegate.radius != radius ||
-      oldDelegate.baseColor != baseColor ||
-      oldDelegate.isDark != isDark;
 }
 
 /// Passive pointer-driven micro-scale (0.95) for tactile pill press feedback.

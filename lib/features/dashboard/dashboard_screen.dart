@@ -150,15 +150,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 final profile = ref.watch(traderProfileProvider);
                                 return Tooltip(
                                   message: profile.displayName,
-                                  child: BlurPill(
-                                    sigma: blur ? 18 : 0,
-                                    elevated: true,
-                                    showBorder: blur,
-                                    padding: EdgeInsets.zero,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(999),
                                     onTap: () => context.push('/cloud'),
-                                    child: SizedBox(
+                                    child: Container(
                                       width: 44,
                                       height: 44,
+                                      decoration: BoxDecoration(
+                                        color: c.surfaceElevated,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
                                       child: profile.hasAvatarFile
                                           ? Image.file(
                                               File(profile.avatarPath!),
@@ -181,23 +183,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 child: Center(child: GlobalAccountPill()),
                               ),
                             ),
-                            Tooltip(
-                              message: 'Tools & settings',
-                              child: BlurPill(
-                                sigma: blur ? 18 : 0,
-                                elevated: true,
-                                showBorder: blur,
-                                padding: EdgeInsets.zero,
-                                onTap: () => context.push('/more'),
-                                child: SizedBox(
-                                  width: 44,
-                                  height: 44,
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.settings_rounded,
-                                      color: c.textPrimary,
-                                    ),
-                                  ),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: c.surfaceElevated,
+                                shape: BoxShape.circle,
+                              ),
+                              child: IconButton(
+                                tooltip: 'Tools & settings',
+                                onPressed: () => context.push('/more'),
+                                icon: Icon(
+                                  Icons.settings_rounded,
+                                  color: c.textPrimary,
                                 ),
                               ),
                             ),
@@ -681,16 +677,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       child: Tooltip(
                         message: 'Add Trade',
                         child: BlurPill(
-                          sigma: blur ? 18 : 0,
+                          sigma: blur ? 24 : 0,
                           elevated: true,
-                          showBorder: blur,
+                          showBorder: false,
                           backgroundColor: isDark
                               ? (blur
-                                    ? const Color(0x7A222B36)
+                                    ? const Color(0xCC28333F)
                                     : const Color(0xFF28333F))
-                              : (blur
-                                    ? c.accentSoft.withValues(alpha: 0.62)
-                                    : c.accentSoft),
+                              : c.accentSoft,
                           padding: EdgeInsets.zero,
                           onTap: () {
                             HapticFeedback.lightImpact();

@@ -71,9 +71,9 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
         activeBackgroundColor ??
         c.capsuleActiveFill;
     final pillContent = BlurPill(
-      sigma: useBlur ? 18 : 0,
+      sigma: 0,
       elevated: elevated,
-      showBorder: useBlur,
+      showBorder: false,
       backgroundColor:
           backgroundColor ??
           (isDark && useBlur ? c.blurFill : c.surfaceElevated),
@@ -243,10 +243,8 @@ class GlassActionPill extends StatelessWidget {
     final bg =
         backgroundColor ??
         (isDark
-            ? const Color(0xFF28333F).withValues(alpha: useBlur ? 0.48 : 0.96)
-            : (useBlur
-                  ? c.accentSoft.withValues(alpha: 0.64)
-                  : c.accentSoft));
+            ? const Color(0xFF28333F).withValues(alpha: useBlur ? 0.84 : 0.96)
+            : c.accentSoft);
     final effectiveFg = enabled ? fg : fg.withValues(alpha: 0.48);
     final effectiveBg = enabled
         ? bg
@@ -257,9 +255,9 @@ class GlassActionPill extends StatelessWidget {
       enabled: enabled,
       child: RepaintBoundary(
         child: BlurPill(
-          sigma: useBlur ? 18 : 0,
+          sigma: useBlur ? 24 : 0,
           elevated: true,
-          showBorder: useBlur,
+          showBorder: false,
           backgroundColor: effectiveBg,
           padding: EdgeInsets.zero,
           onTap: enabled
