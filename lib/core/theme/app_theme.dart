@@ -60,13 +60,15 @@ class AppTheme {
       outline: c.border,
     );
 
-    final baseText = brightness == Brightness.dark
-        ? Typography.material2021().white
-        : Typography.material2021().black;
+    final baseText = (brightness == Brightness.dark
+            ? Typography.material2021().white
+            : Typography.material2021().black)
+        .apply(fontFamily: 'DM Sans');
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: 'DM Sans',
       colorScheme: colorScheme,
       scaffoldBackgroundColor: c.background,
       canvasColor: c.background,
@@ -88,6 +90,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: 'DM Sans',
           fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
