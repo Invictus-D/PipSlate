@@ -16,6 +16,7 @@ import '../psychology/domain/psychology_models.dart';
 import 'application/trades_controller.dart';
 import 'domain/trade_models.dart';
 import 'widgets/screenshot_viewer.dart';
+import 'widgets/trade_share_card.dart';
 
 /// Phase 1 rich Trade Detail screen showing SL/TP comparison bar, itemized
 /// charges, scaling/partial exit legs, chart screenshots (with frosted blur
@@ -229,6 +230,11 @@ class TradeDetailScreen extends ConsumerWidget {
               context.push('/trades/${copy.id}/edit', extra: copy);
             },
             icon: const Icon(Icons.copy_rounded, size: 20),
+          ),
+          IconButton(
+            tooltip: 'Share Trade Card',
+            onPressed: () => showTradeShareCardSheet(context, trade),
+            icon: const Icon(Icons.share_outlined, size: 20),
           ),
           IconButton(
             tooltip: 'Edit Trade',

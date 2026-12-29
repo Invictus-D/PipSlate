@@ -17,6 +17,7 @@ import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../psychology/application/psychology_controller.dart';
 import '../psychology/domain/psychology_models.dart';
+import '../risk/application/account_defaults_controller.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
 import '../risk/widgets/risk_alert_banner.dart';
@@ -1424,6 +1425,19 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                         setState(() {
                           _accountId = v;
                           _resetRate(_symbolCtrl.text, accounts);
+                          if (!_isEditing) {
+                            final defs = ref.read(accountDefaultsProvider)[v];
+                            if (defs?.defaultLotSize != null &&
+                                _lotSizeCtrl.text.trim().isEmpty) {
+                              _lotSizeCtrl.text = _numText(defs!.defaultLotSize);
+                            }
+                            if (defs?.defaultCommission != null &&
+                                _brokerageCtrl.text.trim().isEmpty) {
+                              _brokerageCtrl.text = _numText(
+                                defs!.defaultCommission,
+                              );
+                            }
+                          }
                         });
                       }
                     },

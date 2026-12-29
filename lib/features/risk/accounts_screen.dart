@@ -12,6 +12,7 @@ import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../settings/theme_controller.dart';
 import '../trades/application/trades_controller.dart';
+import 'application/account_defaults_controller.dart';
 import 'application/risk_controller.dart';
 import 'domain/risk_models.dart';
 
@@ -1255,8 +1256,102 @@ class _AccountCard extends ConsumerWidget {
               style: tabularStyle(TextStyle(fontSize: 10, color: c.textMuted)),
             ),
           ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              ),
+              onPressed: () => _openTradeDefaultsDialog(context, ref, acc),
+              icon: const Icon(Icons.tune_rounded, size: 15),
+              label: const Text(
+                'Trade defaults',
+                style: TextStyle(fontSize: 11.5),
+              ),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  Future<void> _openTradeDefaultsDialog(
+    BuildContext context,
+    WidgetRef ref,
+    AccountModel acc,
+  ) async {
+    final current = ref.read(accountDefaultsProvider)[acc.id];
+    final lotCtrl = TextEditingController(
+      text: current?.defaultLotSize == null
+          ? ''
+          : AppFormatters.price(current!.defaultLotSize!),
+    );
+    final feeCtrl = TextEditingController(
+      text: current?.defaultCommission == null
+          ? ''
+          : AppFormatters.price(current!.defaultCommission!),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${acc.name} Defaults'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LabeledField(
+              label: 'Default units per lot (optional)',
+              child: TextField(
+                controller: lotCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(hintText: 'e.g. 100000'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            LabeledField(
+              label: 'Default commission (${acc.currency})',
+              child: TextField(
+                controller: feeCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(hintText: 'e.g. 7.00'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final lot = double.tryParse(lotCtrl.text.trim());
+    final fee = double.tryParse(feeCtrl.text.trim());
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      lotCtrl.dispose();
+      feeCtrl.dispose();
+    });
+    if (saved != true || !context.mounted) return;
+    await ref.read(accountDefaultsProvider.notifier).setDefaults(
+      acc.id,
+      AccountTradeDefaults(
+        defaultLotSize: lot != null && lot.isFinite && lot > 0 ? lot : null,
+        defaultCommission: fee != null && fee.isFinite && fee >= 0 ? fee : null,
+      ),
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Saved trade defaults for ${acc.name}')),
     );
   }
 }
