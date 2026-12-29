@@ -12,8 +12,6 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
 
-    const plannedTools = <(IconData, String, String)>[];
-
     return Scaffold(
       appBar: AppBar(title: const Text('Tools & Settings')),
       body: ListView(
@@ -48,7 +46,10 @@ class MoreScreen extends ConsumerWidget {
                   icon: Icons.analytics_outlined,
                   badgeColor: const Color(0xFF3B82F6),
                   title: 'Analytics & Breakdowns',
-                  onTap: () => context.go('/analytics'),
+                  onTap: () {
+                    if (context.canPop()) context.pop();
+                    context.go('/analytics');
+                  },
                 ),
                 Divider(height: 1, indent: 58, color: c.border),
                 _TelegramSettingsRow(
@@ -110,46 +111,6 @@ class MoreScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-
-          for (final item in plannedTools) ...[
-            AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  Icon(item.$1, size: 20, color: c.textSecondary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      item.$2,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.surfaceElevated,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      item.$3,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: c.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
         ],
       ),
     );

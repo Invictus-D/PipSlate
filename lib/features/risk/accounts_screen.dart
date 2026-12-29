@@ -444,6 +444,7 @@ class AccountsScreen extends ConsumerWidget {
                             child: OutlinedButton.icon(
                               onPressed: () => _confirmDeleteAccount(
                                 consumerCtx,
+                                sheetCtx,
                                 sheetRef,
                                 acc,
                               ),
@@ -571,26 +572,6 @@ class AccountsScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 6),
                             ],
-                          if (!acc.isArchived) ...[
-                            const SizedBox(height: 16),
-                            TextButton.icon(
-                              onPressed: () => _confirmDeleteAccount(
-                                consumerCtx,
-                                sheetCtx,
-                                sheetRef,
-                                acc,
-                              ),
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                color: c.loss,
-                                size: 18,
-                              ),
-                              label: Text(
-                                'Delete Account',
-                                style: TextStyle(color: c.loss),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -623,6 +604,7 @@ class AccountsScreen extends ConsumerWidget {
 
   static Future<void> _confirmDeleteAccount(
     BuildContext context,
+    BuildContext sheetCtx,
     WidgetRef ref,
     AccountModel acc,
   ) async {
@@ -632,7 +614,7 @@ class AccountsScreen extends ConsumerWidget {
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Delete Account?'),
         content: Text(
-          'Delete "${acc.name}"? Your last active account cannot be deleted.',
+          'Delete "${acc.name}" and its trades/transactions? Your last active account cannot be deleted.',
         ),
         actions: [
           TextButton(
@@ -640,60 +622,32 @@ class AccountsScreen extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: c.loss,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(dialogCtx).brightness == Brightness.dark
+                  ? Colors.black
+                  : Colors.white,
             ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
             child: const Text('Delete'),
           ),
         ],
       ),
     );
     if (confirmed != true || !context.mounted) return;
-
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     try {
       await ref.read(accountActionsProvider).deleteAccount(acc.id);
-      if (navigator.canPop()) navigator.pop();
+      if (ref.read(activeAccountIdProvider) == acc.id) {
+        ref.read(activeAccountIdProvider.notifier).select(null);
+      }
+      if (ref.read(dashboardFilterProvider).accountId == acc.id) {
+        ref.read(dashboardFilterProvider.notifier).setAccount(null);
+      }
+      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
       messenger.showSnackBar(
         SnackBar(content: Text('Deleted "${acc.name}"')),
       );
-    } on StateError catch (err) {
-      messenger.showSnackBar(SnackBar(content: Text(err.message)));
-    }
-  }
-
-  static Future<void> _confirmDeleteAccount(
-    BuildContext context,
-    BuildContext sheetCtx,
-    WidgetRef ref,
-    AccountModel acc,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Account?'),
-        content: Text('Soft-delete "${acc.name}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: context.colors.loss),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(accountActionsProvider).deleteAccount(acc.id);
-      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
     } on StateError catch (err) {
       if (context.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(err.message)));

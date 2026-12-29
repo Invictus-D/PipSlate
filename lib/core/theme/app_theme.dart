@@ -54,7 +54,7 @@ class AppTheme {
       secondary: c.profit,
       onSecondary: brightness == Brightness.dark ? Colors.black : Colors.white,
       error: c.loss,
-      onError: Colors.white,
+      onError: brightness == Brightness.dark ? Colors.black : Colors.white,
       surface: c.surface,
       onSurface: c.textPrimary,
       outline: c.border,

@@ -7,7 +7,7 @@ enum AppAccent {
     key: 'lime',
     label: 'PipSlate Lime',
     dark: Color(0xFFC4FA04),
-    light: Color(0xFF5E8F00),
+    light: Color(0xFF3F6200),
     onDark: Color(0xFF0A0F00),
   ),
   emerald(
@@ -22,7 +22,7 @@ enum AppAccent {
     label: 'Electric Blue',
     dark: Color(0xFF299EFF),
     light: Color(0xFF2563EB),
-    onDark: Colors.white,
+    onDark: Color(0xFF001324),
   ),
   violet(
     key: 'violet',

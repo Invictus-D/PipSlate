@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -28,6 +29,11 @@ class SetupWizardScreen extends ConsumerStatefulWidget {
 
 class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
   static const _styles = ['Scalper', 'Intraday', 'Swing', 'Positional'];
+  static const _marketTypes = <String, String>{
+    'cfd': 'CFD',
+    'forex': 'Forex',
+    'crypto': 'Crypto',
+  };
   static const _defaultBrokers = [
     'Binance',
     'Exness',
@@ -60,6 +66,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
 
   String? _avatarPath;
   String _style = 'Intraday';
+  String _marketType = 'cfd';
   String _currency = 'USD';
   double _capital = 10000;
   double _dailyLossPct = 2.0;
@@ -207,9 +214,9 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
           id: const Uuid().v4(),
           name: accountName,
           broker: _selectedBrokers.isEmpty ? null : _selectedBrokers.first,
-          marketType: _style,
+          marketType: _marketType,
           currency: _currency,
-          startingBalance: _capital,
+          startingBalance: _capital < 0 ? 0 : _capital,
           dailyLossLimit: dailyLossAmount,
           dailyLossLimitPct: _dailyLossPct,
           maxTradesPerDay: maxTrades,
@@ -219,12 +226,17 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
         );
         await ref.read(accountRepositoryProvider).saveAccount(account);
       }
-    } catch (_) {
-      // Never trap the user inside onboarding if DB save fails.
+      if (!mounted) return;
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/home');
+      }
+    } catch (e) {
+      if (mounted) _showSnack('Could not save setup: $e');
     } finally {
       if (mounted) {
         setState(() => _saving = false);
-        context.go('/home');
       }
     }
   }
@@ -242,7 +254,14 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
     final accent = ref.watch(accentColorProvider);
     final onAccent = accent.onColorFor(brightness);
 
-    return Scaffold(
+    return PopScope(
+      canPop: _step == 1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _step > 1) {
+          setState(() => _step--);
+        }
+      },
+      child: Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
         child: Column(
@@ -386,6 +405,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -656,6 +676,26 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                   hintText: 'e.g. Main Account',
                 ),
               ),
+              const SizedBox(height: 14),
+              Text(
+                'Primary Market',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: c.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              CompactCapsuleSwitcher<String>(
+                height: 40,
+                useBlur: ref.watch(dockBlurProvider),
+                segments: [
+                  for (final entry in _marketTypes.entries)
+                    CapsuleSegment(value: entry.key, label: entry.value),
+                ],
+                selected: _marketType,
+                onChanged: (m) => setState(() => _marketType = m),
+              ),
             ],
           ),
         ),
@@ -709,9 +749,23 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                         const SizedBox(height: 8),
                         TextField(
                           controller: _capitalCtrl,
-                          keyboardType: TextInputType.number,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.,]'),
+                            ),
+                          ],
                           onChanged: (v) {
-                            setState(() => _capital = double.tryParse(v) ?? 0);
+                            final clean = v.replaceAll(',', '');
+                            final parsed = double.tryParse(clean);
+                            setState(
+                              () => _capital =
+                                  (parsed != null && parsed.isFinite && parsed >= 0)
+                                      ? parsed
+                                      : 0,
+                            );
                           },
                         ),
                       ],
@@ -790,53 +844,67 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'LIVE DAILY LOSS LIMIT',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.textMuted,
-                      letterSpacing: 0.5,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'LIVE DAILY LOSS LIMIT',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.textMuted,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatMoney(dailyLoss),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: c.loss,
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _formatMoney(dailyLoss),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: c.loss,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'RISK / TRADE',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.textMuted,
-                      letterSpacing: 0.5,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'RISK / TRADE',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.textMuted,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatMoney(tradeRisk),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: c.accent,
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        _formatMoney(tradeRisk),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: c.accent,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -1010,22 +1078,29 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
 
         AppCard(
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Selected defaults',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: c.textMuted,
+              Expanded(
+                child: Text(
+                  'Selected defaults',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: c.textMuted,
+                  ),
                 ),
               ),
-              Text(
-                '${_selectedBrokers.length} broker${_selectedBrokers.length == 1 ? '' : 's'} • ${_selectedTags.length} tag${_selectedTags.length == 1 ? '' : 's'}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: c.accent,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '${_selectedBrokers.length} broker${_selectedBrokers.length == 1 ? '' : 's'} • ${_selectedTags.length} tag${_selectedTags.length == 1 ? '' : 's'}',
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: c.accent,
+                  ),
                 ),
               ),
             ],
@@ -1280,13 +1355,17 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
               ),
             ),
             if (onRemove != null) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: 2),
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: onRemove,
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 14,
-                  color: selected ? c.accent : c.textMuted,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: selected ? c.accent : c.textMuted,
+                  ),
                 ),
               ),
             ],

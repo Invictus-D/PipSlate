@@ -24,8 +24,7 @@ class TagsActions {
     required String colorHex,
   }) async {
     final tag = TagModel(id: _uuid.v4(), name: name.trim(), colorHex: colorHex);
-    await _repo.saveTag(tag);
-    return tag;
+    return _repo.saveTag(tag);
   }
 
   Future<void> update(TagModel tag) {

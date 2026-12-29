@@ -11,6 +11,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
+import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../settings/theme_controller.dart';
 import 'application/trades_controller.dart';
@@ -32,6 +33,7 @@ class TradesScreen extends ConsumerStatefulWidget {
 
 class _TradesScreenState extends ConsumerState<TradesScreen> {
   late final TextEditingController _searchCtrl;
+  final Set<String> _pendingDeleteIds = {};
   Timer? _searchTimer;
   void _search(String value) {
     _searchTimer?.cancel();
@@ -60,16 +62,29 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
   }
 
   Future<void> _deleteWithUndo(TradeRecord trade) async {
+    setState(() => _pendingDeleteIds.add(trade.id));
     final actions = ref.read(tradesActionsProvider);
     final messenger = ScaffoldMessenger.of(context);
-    await actions.delete(trade.id);
+    try {
+      await actions.delete(trade.id);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _pendingDeleteIds.remove(trade.id));
+      }
+      return;
+    }
     if (!mounted) return;
     messenger.showSnackBar(
       SnackBar(
         content: Text('${trade.symbol} deleted'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => actions.restore(trade.id),
+          onPressed: () {
+            if (mounted) {
+              setState(() => _pendingDeleteIds.remove(trade.id));
+            }
+            actions.restore(trade.id);
+          },
         ),
       ),
     );
@@ -79,6 +94,8 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     _searchTimer?.cancel();
     _searchCtrl.clear();
     ref.read(tradeFilterProvider.notifier).reset();
+    ref.read(activeAccountIdProvider.notifier).select(null);
+    ref.read(dashboardFilterProvider.notifier).setAccount(null);
   }
 
   @override
@@ -95,7 +112,12 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     final hasAnyTrades = tradesAsync.value?.isNotEmpty ?? false;
     final filter = ref.watch(tradeFilterProvider);
     final notifier = ref.read(tradeFilterProvider.notifier);
-    final filteredTrades = ref.watch(filteredTradesProvider);
+    final rawFiltered = ref.watch(filteredTradesProvider);
+    final filteredTrades = _pendingDeleteIds.isEmpty
+        ? rawFiltered
+        : rawFiltered
+              .where((t) => !_pendingDeleteIds.contains(t.id))
+              .toList();
 
     return Scaffold(
       appBar: AppBar(

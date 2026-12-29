@@ -19,6 +19,7 @@ class AccentSwatchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final brightness = Theme.of(context).brightness;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,42 +49,62 @@ class AccentSwatchRow extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 12,
-          runSpacing: 10,
+          spacing: 4,
+          runSpacing: 4,
           children: AppAccent.values.map((preset) {
             final isActive = preset == selected;
             final swatchColor = preset.colorFor(brightness);
-            return GestureDetector(
-              onTap: () => onChanged(preset),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: isActive ? 36 : 32,
-                height: isActive ? 36 : 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: swatchColor,
-                  border: Border.all(
-                    color: isActive ? c.textPrimary : Colors.transparent,
-                    width: isActive ? 2.5 : 0,
-                  ),
-                  boxShadow: isActive
-                      ? [
-                          BoxShadow(
-                            color: swatchColor.withValues(alpha: 0.35),
-                            blurRadius: 12,
+            return Semantics(
+              button: true,
+              selected: isActive,
+              label: preset.label,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: () => onChanged(preset),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: AnimatedScale(
+                      scale: isActive ? 1.12 : 1.0,
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: swatchColor,
+                          border: Border.all(
+                            color: isActive
+                                ? c.textPrimary
+                                : Colors.transparent,
+                            width: isActive ? 2.5 : 0,
                           ),
-                        ]
-                      : null,
+                          boxShadow: isActive
+                              ? [
+                                  BoxShadow(
+                                    color: swatchColor.withValues(alpha: 0.35),
+                                    blurRadius: 12,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: isActive
+                            ? Icon(
+                                Icons.check_rounded,
+                                size: 16,
+                                color: preset.onColorFor(brightness),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
                 ),
-                child: isActive
-                    ? Icon(
-                        Icons.check_rounded,
-                        size: 16,
-                        color: preset.onColorFor(brightness),
-                      )
-                    : null,
               ),
             );
           }).toList(),
