@@ -110,7 +110,7 @@ class _SplashScreenState extends State<SplashScreen>
                   center: const Alignment(0, -0.14),
                   radius: 0.72,
                   colors: [
-                    c.accent.withValues(alpha: isLight ? 0.16 : 0.24),
+                    c.accent.withValues(alpha: isLight ? 0.10 : 0.12),
                     Colors.transparent,
                   ],
                 ),
@@ -166,7 +166,7 @@ class _SplashScreenState extends State<SplashScreen>
                               : EdgeInsets.zero,
                           decoration: isLight
                               ? BoxDecoration(
-                                  color: const Color(0xFF0B0F14),
+                                  color: Colors.black,
                                   borderRadius: BorderRadius.circular(32),
                                   boxShadow: [
                                     BoxShadow(
