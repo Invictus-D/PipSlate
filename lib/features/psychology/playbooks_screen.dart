@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
@@ -14,6 +15,7 @@ import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../trades/application/trades_controller.dart';
+import '../trades/domain/trade_models.dart';
 import 'application/psychology_controller.dart';
 import 'domain/psychology_models.dart';
 
@@ -415,6 +417,172 @@ class PlaybooksScreen extends ConsumerWidget {
   }
 }
 
+class _PlaybookLinkedTradesSheet extends ConsumerWidget {
+  const _PlaybookLinkedTradesSheet({
+    required this.playbookId,
+    required this.title,
+    required this.accent,
+  });
+
+  final String playbookId;
+  final String title;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final allTrades =
+        ref.watch(allTradesStreamProvider).value ?? const <TradeRecord>[];
+    final currency = ref.watch(activeCurrencyProvider);
+    final linked =
+        allTrades.where((t) => t.playbookId == playbookId).toList()
+          ..sort((a, b) => b.entryAt.compareTo(a.entryAt));
+    final closed = linked.where((t) => t.status == TradeStatus.closed).toList();
+    final netPnl = closed.fold<double>(0, (s, t) => s + t.netPnl);
+    final wins = closed.where((t) => t.netPnl > 0).length;
+    final winRate = closed.isEmpty ? 0.0 : (wins / closed.length) * 100.0;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.65,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      builder: (_, scrollCtrl) => SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    AppFormatters.money(
+                      netPnl,
+                      currency: currency,
+                      showSign: true,
+                    ),
+                    style: tabularStyle(
+                      TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: c.pnlColor(netPnl),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Row(
+                children: [
+                  Text(
+                    '${linked.length} trade${linked.length == 1 ? '' : 's'}'
+                    '  •  ${closed.length} closed'
+                    '  •  Win ${AppFormatters.pct(winRate, decimals: 0)}',
+                    style: TextStyle(fontSize: 12, color: c.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: linked.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'No trades linked to this playbook yet.',
+                          style: TextStyle(color: c.textMuted),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: linked.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (ctx, i) {
+                        final t = linked[i];
+                        return AppCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            ctx.push('/trades/${t.id}');
+                          },
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      t.symbol,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${AppFormatters.shortDate(t.entryAt)} • ${t.direction == TradeDirection.long ? 'Long' : 'Short'}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: c.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                t.status == TradeStatus.open &&
+                                        t.totalExitQty <= 0
+                                    ? 'Open'
+                                    : AppFormatters.money(
+                                        t.netPnl,
+                                        currency: currency,
+                                        showSign: true,
+                                      ),
+                                style: tabularStyle(
+                                  TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: t.status == TradeStatus.open &&
+                                            t.totalExitQty <= 0
+                                        ? c.accent
+                                        : c.pnlColor(t.netPnl),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PlaybooksListTab extends ConsumerWidget {
   const _PlaybooksListTab();
 
@@ -445,6 +613,7 @@ class _PlaybooksListTab extends ConsumerWidget {
         final pb = playbooks[idx];
         final accent = parseHexColor(pb.colorHex);
         return AppCard(
+          onTap: () => _openLinkedTradesSheet(context, ref, pb),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -602,6 +771,36 @@ class _PlaybooksListTab extends ConsumerWidget {
     );
   }
 
+  static void _openLinkedTradesSheet(
+    BuildContext context,
+    WidgetRef ref,
+    PlaybookModel pb,
+  ) {
+    _openLinkedTradesSheetById(
+      context,
+      pb.id,
+      pb.name,
+      parseHexColor(pb.colorHex),
+    );
+  }
+
+  static void _openLinkedTradesSheetById(
+    BuildContext context,
+    String playbookId,
+    String title,
+    Color accent,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _PlaybookLinkedTradesSheet(
+        playbookId: playbookId,
+        title: title,
+        accent: accent,
+      ),
+    );
+  }
+
   Future<void> _confirmDelete(
     BuildContext context,
     WidgetRef ref,
@@ -679,6 +878,12 @@ class _PlaybookCompareCard extends StatelessWidget {
         : row.profitFactor.toStringAsFixed(2);
 
     return AppCard(
+      onTap: () => _PlaybooksListTab._openLinkedTradesSheetById(
+        context,
+        row.playbookId,
+        row.name,
+        accent,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
