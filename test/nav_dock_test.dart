@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trading_journal/core/theme/app_theme.dart';
+import 'package:trading_journal/core/widgets/blur_pill.dart';
 import 'package:trading_journal/core/widgets/floating_nav_dock.dart';
 
 void main() {
@@ -52,14 +53,14 @@ void main() {
         final dock = tester.getRect(find.byType(FloatingNavDock));
         expect(dock.bottom, size.height);
         expect(
-          tester.getSize(find.byType(BackdropFilter)).width,
+          tester.getSize(find.byType(BlurPill)).width,
           closeTo((size.width * .78).clamp(0, 320).toDouble(), .01),
         );
         expect(dock.height, lessThanOrEqualTo(120));
         expect(body.bottom, dock.top);
         expect(find.byIcon(Icons.add_rounded), findsNothing);
         expect(find.byIcon(Icons.home_rounded), findsOneWidget);
-        expect(find.byType(BackdropFilter), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
         await tester.tap(find.text('Dashboard'));
         for (final label in ['Overview', 'Journal', 'Insights']) {
           await tester.tap(find.text(label));
