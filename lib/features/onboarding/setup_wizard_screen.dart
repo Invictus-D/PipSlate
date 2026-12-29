@@ -16,6 +16,7 @@ import '../../core/widgets/compact_capsule_switcher.dart';
 import '../data_io/data_io_screen.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
+import '../settings/profile_controller.dart';
 import '../settings/theme_controller.dart';
 import '../settings/widgets/accent_swatch_row.dart';
 import '../splash/splash_screen.dart';
@@ -123,7 +124,9 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
         imageQuality: 85,
       );
       if (picked != null && mounted) {
-        setState(() => _avatarPath = picked.path);
+        final permanentPath = await persistAvatarFile(picked.path);
+        if (!mounted) return;
+        setState(() => _avatarPath = permanentPath);
         _showSnack('Profile photo updated');
       }
     } catch (_) {
@@ -184,14 +187,13 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(kSetupCompleteKey, true);
       if (!skipWithDefaults) {
-        await prefs.setString(
-          'pipslate_trader_name',
-          _nameCtrl.text.trim().isEmpty ? 'Trader' : _nameCtrl.text.trim(),
-        );
-        await prefs.setString('pipslate_trading_style', _style);
-        if (_avatarPath != null) {
-          await prefs.setString('pipslate_avatar_path', _avatarPath!);
-        }
+        await ref.read(traderProfileProvider.notifier).save(
+              name: _nameCtrl.text.trim().isEmpty
+                  ? 'Trader'
+                  : _nameCtrl.text.trim(),
+              style: _style,
+              avatarPath: _avatarPath,
+            );
         await prefs.setStringList(
           'pipslate_selected_brokers',
           _selectedBrokers.toList(),

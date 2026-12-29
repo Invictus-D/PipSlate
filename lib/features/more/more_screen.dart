@@ -1,22 +1,263 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
+import '../settings/profile_controller.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
+  static const _styles = ['Scalper', 'Intraday', 'Swing', 'Positional'];
+
+  Future<void> _openEditProfileSheet(
+    BuildContext context,
+    WidgetRef ref,
+    TraderProfile profile,
+  ) async {
+    final nameCtrl = TextEditingController(text: profile.displayName);
+    var style = profile.style;
+    var avatarPath = profile.avatarPath;
+    var clearAvatar = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final c = ctx.colors;
+            final hasPhoto =
+                !clearAvatar &&
+                avatarPath != null &&
+                avatarPath!.isNotEmpty &&
+                File(avatarPath!).existsSync();
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  8,
+                  20,
+                  20 + MediaQuery.viewInsetsOf(ctx).bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Edit Profile',
+                      style: Theme.of(ctx).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () async {
+                            try {
+                              final picker = ImagePicker();
+                              final picked = await picker.pickImage(
+                                source: ImageSource.gallery,
+                                maxWidth: 512,
+                                maxHeight: 512,
+                                imageQuality: 85,
+                              );
+                              if (picked == null) return;
+                              final saved = await persistAvatarFile(picked.path);
+                              if (!ctx.mounted) return;
+                              setSheetState(() {
+                                avatarPath = saved;
+                                clearAvatar = false;
+                              });
+                            } catch (_) {}
+                          },
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: c.surfaceElevated,
+                                  shape: BoxShape.circle,
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: hasPhoto
+                                    ? Image.file(
+                                        File(avatarPath!),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : Icon(
+                                        Icons.person_rounded,
+                                        size: 30,
+                                        color: c.textMuted,
+                                      ),
+                              ),
+                              Positioned(
+                                right: -2,
+                                bottom: -2,
+                                child: Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: c.accent,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: c.surface,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.edit_rounded,
+                                    size: 13,
+                                    color: Theme.of(ctx).colorScheme.onPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: TextField(
+                            controller: nameCtrl,
+                            decoration: const InputDecoration(
+                              hintText: 'Your name',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (hasPhoto) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () => setSheetState(() {
+                            clearAvatar = true;
+                            avatarPath = null;
+                          }),
+                          child: Text(
+                            'Remove photo',
+                            style: TextStyle(color: c.loss, fontSize: 12.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Text(
+                      'Trading Style',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: c.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _styles.map((s) {
+                        final selected = style == s;
+                        return ChoiceChip(
+                          label: Text(s),
+                          selected: selected,
+                          onSelected: (_) => setSheetState(() => style = s),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () async {
+                          await ref.read(traderProfileProvider.notifier).save(
+                                name: nameCtrl.text,
+                                style: style,
+                                avatarPath: avatarPath,
+                                clearAvatar: clearAvatar,
+                              );
+                          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                        },
+                        child: const Text('Save Profile'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    nameCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final profile = ref.watch(traderProfileProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tools & Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
+          // Profile Card (synced with Setup Wizard & Dashboard header)
+          AppCard(
+            onTap: () => _openEditProfileSheet(context, ref, profile),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: c.surfaceElevated,
+                    shape: BoxShape.circle,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: profile.hasAvatarFile
+                      ? Image.file(
+                          File(profile.avatarPath!),
+                          fit: BoxFit.cover,
+                        )
+                      : Icon(
+                          Icons.person_rounded,
+                          size: 26,
+                          color: c.textMuted,
+                        ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profile.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${profile.style} Trader • Tap to edit',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.edit_outlined, size: 19, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
           AppCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -110,7 +351,16 @@ class MoreScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: _TelegramSettingsRow(
+              icon: Icons.info_outline_rounded,
+              badgeColor: const Color(0xFF64748B),
+              title: 'About, Privacy & Licenses',
+              onTap: () => context.push('/about'),
+            ),
+          ),
         ],
       ),
     );

@@ -18,6 +18,7 @@ import '../features/psychology/psychology_screen.dart';
 import '../features/risk/accounts_screen.dart';
 import '../features/risk/domain/risk_models.dart';
 import '../features/risk/position_calculator_screen.dart';
+import '../features/settings/about_screen.dart';
 import '../features/settings/appearance_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/tags/tags_screen.dart';
@@ -82,6 +83,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/appearance',
         builder: (context, state) => const AppearanceScreen(),
+      ),
+      GoRoute(
+        path: '/about',
+        builder: (context, state) => const AboutScreen(),
       ),
       GoRoute(
         path: '/calendar/day/:dateKey',

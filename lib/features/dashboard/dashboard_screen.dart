@@ -1,6 +1,8 @@
 import '../../core/widgets/floating_nav_dock.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +20,7 @@ import '../risk/application/risk_controller.dart';
 import '../risk/widgets/risk_alert_banner.dart';
 import '../calendar/application/calendar_controller.dart';
 import '../calendar/domain/calendar_models.dart';
+import '../settings/profile_controller.dart';
 import '../settings/theme_controller.dart';
 import '../trades/application/trades_controller.dart';
 import '../trades/domain/trade_models.dart';
@@ -142,19 +145,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: c.surfaceElevated,
-                                shape: BoxShape.circle,
-                              ),
-                              child: IconButton(
-                                tooltip: 'Cloud account',
-                                onPressed: () => context.push('/cloud'),
-                                icon: Icon(
-                                  Icons.person_rounded,
-                                  color: c.textPrimary,
-                                ),
-                              ),
+                            Builder(
+                              builder: (context) {
+                                final profile = ref.watch(traderProfileProvider);
+                                return Tooltip(
+                                  message: profile.displayName,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: () => context.push('/cloud'),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: c.surfaceElevated,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: profile.hasAvatarFile
+                                          ? Image.file(
+                                              File(profile.avatarPath!),
+                                              fit: BoxFit.cover,
+                                            )
+                                          : Icon(
+                                              Icons.person_rounded,
+                                              color: c.textPrimary,
+                                            ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                             const Expanded(
                               child: Padding(
