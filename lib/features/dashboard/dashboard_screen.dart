@@ -21,6 +21,7 @@ import '../risk/widgets/risk_alert_banner.dart';
 import '../calendar/application/calendar_controller.dart';
 import '../calendar/domain/calendar_models.dart';
 import '../settings/profile_controller.dart';
+import '../settings/reminders_controller.dart';
 import '../settings/theme_controller.dart';
 import '../trades/application/trades_controller.dart';
 import '../trades/domain/trade_models.dart';
@@ -383,6 +384,65 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               child: RiskAlertBanner(
                                 status: status,
                                 onTap: () => context.push('/accounts'),
+                              ),
+                            );
+                          },
+                        ),
+                        Builder(
+                          builder: (context) {
+                            final reminders = ref.watch(remindersProvider);
+                            final current = DateTime.now();
+                            final afterDailyTime =
+                                current.hour > reminders.dailyHour ||
+                                (current.hour == reminders.dailyHour &&
+                                    current.minute >= reminders.dailyMinute);
+                            final dailyDue =
+                                reminders.dailyEnabled &&
+                                afterDailyTime &&
+                                todayRows.isEmpty;
+                            final weeklyDue =
+                                reminders.weeklyEnabled &&
+                                current.weekday == reminders.weeklyWeekday;
+                            if (!dailyDue && !weeklyDue) {
+                              return const SizedBox.shrink();
+                            }
+                            final label = dailyDue
+                                ? 'No trade logged today — tap to log'
+                                : 'Weekly review due today — tap to open Calendar';
+                            final route = dailyDue ? '/trades/new' : '/calendar';
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: AppCard(
+                                onTap: () => context.push(route),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.notifications_active_outlined,
+                                      size: 18,
+                                      color: c.accent,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        label,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 18,
+                                      color: c.textMuted,
+                                    ),
+                                  ],
+                                ),
                               ),
                             );
                           },

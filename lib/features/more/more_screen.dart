@@ -8,11 +8,107 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
 import '../settings/profile_controller.dart';
+import '../settings/reminders_controller.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
   static const _styles = ['Scalper', 'Intraday', 'Swing', 'Positional'];
+
+  Future<void> _openRemindersSheet(BuildContext context, WidgetRef ref) async {
+    const weekdays = {
+      DateTime.friday: 'Fri',
+      DateTime.saturday: 'Sat',
+      DateTime.sunday: 'Sun',
+    };
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => Consumer(
+        builder: (ctx, sheetRef, _) {
+          final settings = sheetRef.watch(remindersProvider);
+          final notifier = sheetRef.read(remindersProvider.notifier);
+          final formattedTime = TimeOfDay(
+            hour: settings.dailyHour,
+            minute: settings.dailyMinute,
+          ).format(ctx);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Journal Reminders',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Shows gentle in-app reminders on Overview when due (100% offline).',
+                    style: TextStyle(fontSize: 12, color: ctx.colors.textMuted),
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Daily trade log reminder'),
+                    subtitle: Text('After $formattedTime if no trade logged today'),
+                    value: settings.dailyEnabled,
+                    onChanged: (v) =>
+                        notifier.update(settings.copyWith(dailyEnabled: v)),
+                  ),
+                  if (settings.dailyEnabled)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay(
+                              hour: settings.dailyHour,
+                              minute: settings.dailyMinute,
+                            ),
+                          );
+                          if (picked == null) return;
+                          await notifier.update(
+                            settings.copyWith(
+                              dailyHour: picked.hour,
+                              dailyMinute: picked.minute,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.schedule_rounded, size: 16),
+                        label: Text('Time: $formattedTime'),
+                      ),
+                    ),
+                  const Divider(height: 20),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Weekly review reminder'),
+                    value: settings.weeklyEnabled,
+                    onChanged: (v) =>
+                        notifier.update(settings.copyWith(weeklyEnabled: v)),
+                  ),
+                  if (settings.weeklyEnabled)
+                    Wrap(
+                      spacing: 8,
+                      children: weekdays.entries.map((entry) {
+                        return ChoiceChip(
+                          label: Text(entry.value),
+                          selected: settings.weeklyWeekday == entry.key,
+                          onSelected: (_) => notifier.update(
+                            settings.copyWith(weeklyWeekday: entry.key),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   Future<void> _openEditProfileSheet(
     BuildContext context,
@@ -276,6 +372,13 @@ class MoreScreen extends ConsumerWidget {
                   badgeColor: const Color(0xFF14B8A6),
                   title: 'Setup Wizard',
                   onTap: () => context.push('/setup'),
+                ),
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.notifications_outlined,
+                  badgeColor: const Color(0xFFF59E0B),
+                  title: 'Reminders',
+                  onTap: () => _openRemindersSheet(context, ref),
                 ),
               ],
             ),
