@@ -215,31 +215,70 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             builder: (context) {
                               final reduceMotion =
                                   MediaQuery.disableAnimationsOf(context);
-                              final balText = money(balance, sign: false);
-                              final pnlText = '${money(pnl)} today';
+                              final hideBalances = ref.watch(
+                                hideBalancesProvider,
+                              );
+                              final mixed =
+                                  ref.watch(hasMixedCurrenciesProvider) &&
+                                  ref.watch(
+                                        dashboardFilterProvider.select(
+                                          (f) => f.accountId,
+                                        ),
+                                      ) ==
+                                      null;
+                              final balText = hideBalances
+                                  ? '••••••'
+                                  : money(balance, sign: false);
+                              final pnlText = hideBalances
+                                  ? '•••• today'
+                                  : '${money(pnl)} today';
                               return Column(
                                 children: [
-                                  Center(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: AnimatedSwitcher(
-                                        duration: reduceMotion
-                                            ? Duration.zero
-                                            : const Duration(milliseconds: 180),
-                                        child: Text(
-                                          balText,
-                                          key: ValueKey(balText),
-                                          style: tabularStyle(
-                                            TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 42,
-                                              letterSpacing: -1.4,
-                                              color: c.textPrimary,
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Flexible(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: AnimatedSwitcher(
+                                            duration: reduceMotion
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 180,
+                                                  ),
+                                            child: Text(
+                                              balText,
+                                              key: ValueKey(balText),
+                                              style: tabularStyle(
+                                                TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 42,
+                                                  letterSpacing: -1.4,
+                                                  color: c.textPrimary,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 6),
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        tooltip: hideBalances
+                                            ? 'Show balances'
+                                            : 'Hide balances',
+                                        onPressed: () => ref
+                                            .read(hideBalancesProvider.notifier)
+                                            .toggle(),
+                                        icon: Icon(
+                                          hideBalances
+                                              ? Icons.visibility_off_outlined
+                                              : Icons.visibility_outlined,
+                                          size: 20,
+                                          color: c.textMuted,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   Center(
                                     child: AnimatedSwitcher(
@@ -253,12 +292,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                           TextStyle(
                                             fontWeight: FontWeight.w600,
                                             fontSize: 18,
-                                            color: c.pnlColor(pnl),
+                                            color: hideBalances
+                                                ? c.textMuted
+                                                : c.pnlColor(pnl),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
+                                  if (mixed) ...[
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: c.warningSoft,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Mixed currencies — showing $currency only',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.warning,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               );
                             },

@@ -82,6 +82,38 @@ final accentColorProvider = NotifierProvider<AccentColorNotifier, AppAccent>(
   AccentColorNotifier.new,
 );
 
+/// Privacy toggle to mask equity and P&L amounts on Overview & Accounts.
+class HideBalancesNotifier extends Notifier<bool> {
+  static const _key = 'pipslate_hide_balances';
+  bool _changed = false;
+
+  @override
+  bool build() {
+    _hydrate();
+    return false;
+  }
+
+  Future<void> _hydrate() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted || _changed) return;
+    state = prefs.getBool(_key) ?? false;
+  }
+
+  Future<void> toggle() => setHidden(!state);
+
+  Future<void> setHidden(bool hidden) async {
+    _changed = true;
+    state = hidden;
+    final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted || state != hidden) return;
+    await prefs.setBool(_key, hidden);
+  }
+}
+
+final hideBalancesProvider = NotifierProvider<HideBalancesNotifier, bool>(
+  HideBalancesNotifier.new,
+);
+
 class DockBlur extends Notifier<bool> {
   static const _key = 'journal_dock_blur';
   bool changed = false;

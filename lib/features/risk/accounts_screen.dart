@@ -10,6 +10,7 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
+import '../settings/theme_controller.dart';
 import '../trades/application/trades_controller.dart';
 import 'application/risk_controller.dart';
 import 'domain/risk_models.dart';
@@ -109,7 +110,28 @@ class AccountsScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        tooltip: ref.watch(hideBalancesProvider)
+                            ? 'Show balances'
+                            : 'Hide balances',
+                        onPressed: () =>
+                            ref.read(hideBalancesProvider.notifier).toggle(),
+                        icon: Icon(
+                          ref.watch(hideBalancesProvider)
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 18,
+                          color: c.textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -132,10 +154,12 @@ class AccountsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    AppFormatters.money(
-                      combined.totalLiveEquity,
-                      currency: ref.watch(activeCurrencyProvider),
-                    ),
+                    ref.watch(hideBalancesProvider)
+                        ? '••••••'
+                        : AppFormatters.money(
+                            combined.totalLiveEquity,
+                            currency: ref.watch(activeCurrencyProvider),
+                          ),
                     style: tabularStyle(
                       TextStyle(
                         fontSize: 30,
@@ -144,6 +168,39 @@ class AccountsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (ref.watch(hasMixedCurrenciesProvider)) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.warningSoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 15,
+                            color: c.warning,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Mixed currencies across accounts — view individual cards below.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: c.warning,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -1054,7 +1111,7 @@ class AccountsScreen extends ConsumerWidget {
   }
 }
 
-class _AccountCard extends StatelessWidget {
+class _AccountCard extends ConsumerWidget {
   const _AccountCard({
     required this.summary,
     required this.riskStatus,
@@ -1068,7 +1125,7 @@ class _AccountCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final acc = summary.account;
     final badgeColor = riskStatus == null
@@ -1151,12 +1208,25 @@ class _AccountCard extends StatelessWidget {
             children: [
               _MiniMetric(
                 label: 'Live Equity',
-                value: AppFormatters.amount(summary.liveEquity),
+                value: ref.watch(hideBalancesProvider)
+                    ? '••••'
+                    : AppFormatters.money(
+                        summary.liveEquity,
+                        currency: acc.currency,
+                      ),
               ),
               _MiniMetric(
                 label: 'Today P&L',
-                value: AppFormatters.amount(summary.todayPnl, showSign: true),
-                color: c.pnlColor(summary.todayPnl),
+                value: ref.watch(hideBalancesProvider)
+                    ? '••••'
+                    : AppFormatters.money(
+                        summary.todayPnl,
+                        currency: acc.currency,
+                        showSign: true,
+                      ),
+                color: ref.watch(hideBalancesProvider)
+                    ? c.textMuted
+                    : c.pnlColor(summary.todayPnl),
               ),
               _MiniMetric(
                 label: 'Today Trades',
