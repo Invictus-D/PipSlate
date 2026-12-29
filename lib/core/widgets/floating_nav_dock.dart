@@ -71,8 +71,8 @@ class FloatingNavDock extends StatelessWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: isDark
-                                    ? c.capsuleActiveFill
-                                    : c.accent.withValues(alpha: 0.12),
+                                    ? Colors.white.withValues(alpha: 0.13)
+                                    : c.accent.withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                             ),
