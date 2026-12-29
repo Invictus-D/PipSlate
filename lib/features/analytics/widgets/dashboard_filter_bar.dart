@@ -325,7 +325,7 @@ class _ExtraFiltersContent extends ConsumerWidget {
     final setups = ref.watch(availableSetupsProvider);
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -333,11 +333,13 @@ class _ExtraFiltersContent extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Text(
-                  'Dashboard Filters',
-                  style: Theme.of(context).textTheme.titleLarge,
+                Expanded(
+                  child: Text(
+                    'Dashboard Filters',
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
-                const Spacer(),
                 TextButton(
                   onPressed: filter.extraFilterCount > 0
                       ? notifier.resetExtras

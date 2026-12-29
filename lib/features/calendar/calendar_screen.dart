@@ -46,7 +46,7 @@ class CalendarScreen extends ConsumerWidget {
     final activeMonth = ref.watch(calendarMonthProvider);
     final monthNotifier = ref.read(calendarMonthProvider.notifier);
     final summary = ref.watch(monthCalendarSummaryProvider);
-    final todayKey = CalendarEngine.dateKey(DateTime.now());
+    final todayKey = CalendarEngine.dateKey(ref.watch(journalDayProvider));
     final monthKey = ValueKey('${activeMonth.year}-${activeMonth.month}');
 
     return Scaffold(
@@ -380,44 +380,49 @@ class _DayCell extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        height: 52,
+        constraints: const BoxConstraints(minHeight: 52),
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '${day.date.day}',
-                  style: tabularStyle(
-                    TextStyle(
-                      fontSize: 10,
-                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
-                      color: day.inCurrentMonth
-                          ? (isToday ? c.accent : c.textSecondary)
-                          : c.textMuted.withValues(alpha: 0.45),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${day.date.day}',
+                    style: tabularStyle(
+                      TextStyle(
+                        fontSize: 10,
+                        fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                        color: day.inCurrentMonth
+                            ? (isToday ? c.accent : c.textSecondary)
+                            : c.textMuted.withValues(alpha: 0.45),
+                      ),
                     ),
                   ),
-                ),
-                if (day.hasReview) ...[
-                  const SizedBox(width: 2),
-                  Container(
-                    width: 4,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      shape: BoxShape.circle,
+                  if (day.hasReview) ...[
+                    const SizedBox(width: 2),
+                    Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: c.accent,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-            const Spacer(),
+            const SizedBox(height: 6),
             if (day.hasTrades) ...[
               FittedBox(
                 fit: BoxFit.scaleDown,

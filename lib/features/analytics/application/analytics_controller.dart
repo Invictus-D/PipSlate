@@ -74,10 +74,7 @@ final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
     (t) => id == null ? ids.contains(t.accountId) : t.accountId == id,
   );
   final normalized = filter.copyWith(accountId: id, clearAccountId: id == null);
-  final rows = filter.timeframe == DashboardTimeframe.all
-      ? scoped
-      : scoped.expand((t) => t.byExitDay);
-  return AnalyticsEngine.filterTrades(rows.toList(), normalized);
+  return AnalyticsEngine.filterTrades(scoped.toList(), normalized);
 });
 
 final analyticsReportProvider = Provider<AnalyticsReport>((ref) {

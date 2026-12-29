@@ -163,9 +163,9 @@ class TradeFilterEngine {
         final net = t.netPnl;
         switch (filter.outcome) {
           case TradeOutcomeFilter.win:
-            if (net <= 0) return false;
+            if (net <= 1e-6) return false;
           case TradeOutcomeFilter.loss:
-            if (net >= 0) return false;
+            if (net >= -1e-6) return false;
           case TradeOutcomeFilter.breakeven:
             if (net.abs() > 1e-6) return false;
           case TradeOutcomeFilter.all:

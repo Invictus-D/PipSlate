@@ -221,7 +221,7 @@ class AnalyticsEngine {
     DashboardFilterState filter, {
     DateTime? now,
   }) {
-    final clock = now ?? DateTime.now();
+    final clock = (now ?? DateTime.now()).toLocal();
     final startOfToday = DateTime(clock.year, clock.month, clock.day);
 
     DateTime? minDate;
@@ -231,9 +231,9 @@ class AnalyticsEngine {
       case DashboardTimeframe.year:
         minDate = DateTime(clock.year - 1, clock.month, clock.day + 1);
       case DashboardTimeframe.d7:
-        minDate = startOfToday.subtract(const Duration(days: 6));
+        minDate = DateTime(clock.year, clock.month, clock.day - 6);
       case DashboardTimeframe.d30:
-        minDate = startOfToday.subtract(const Duration(days: 29));
+        minDate = DateTime(clock.year, clock.month, clock.day - 29);
       case DashboardTimeframe.mtd:
         minDate = DateTime(clock.year, clock.month, 1);
       case DashboardTimeframe.ytd:
