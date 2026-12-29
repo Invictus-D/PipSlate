@@ -1,6 +1,6 @@
-import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
+import '../glass/liquid_glass_container.dart';
 import '../theme/app_colors.dart';
 
 /// Performance-conscious frosted glass pill used selectively (max 2-4 active
@@ -57,15 +57,15 @@ class BlurPill extends StatelessWidget {
       ),
       child: Padding(padding: padding, child: child),
     );
-    Widget content = ClipRRect(
-      borderRadius: radius,
-      child: useBlur
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: body,
-            )
-          : body,
-    );
+    Widget content = useBlur
+        ? LiquidGlassBackdrop(
+            borderRadius: radius,
+            blurSigma: sigma,
+            tintColor: baseColor,
+            outlineColor: effectiveBorder ?? Colors.transparent,
+            child: Padding(padding: padding, child: child),
+          )
+        : ClipRRect(borderRadius: radius, child: body);
     if (onTap != null) {
       content = Material(
         color: Colors.transparent,

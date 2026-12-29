@@ -46,3 +46,5 @@ flutter:
     - family: DM Sans
       fonts:
         - asset: assets/fonts/DMSans.ttf
+  shaders:
+    - shaders/liquid_glass.frag
