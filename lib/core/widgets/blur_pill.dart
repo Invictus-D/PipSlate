@@ -114,10 +114,10 @@ class BlurPill extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: isDark
-                  ? Colors.black.withValues(alpha: 0.42)
-                  : const Color(0xFF0F172A).withValues(alpha: 0.11),
-              blurRadius: isDark ? 20 : 18,
-              offset: const Offset(0, 8),
+                  ? Colors.black.withValues(alpha: 0.34)
+                  : const Color(0x20000000),
+              blurRadius: isDark ? 12 : 10,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -144,28 +144,25 @@ class _LiquidGlassBorderPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.5),
+      rect.deflate(0.2),
       Radius.circular(radius),
     );
     final colors = isDark
-        ? [
-            Colors.white.withValues(alpha: 0.34),
-            baseColor.withValues(alpha: 0.10),
-            Colors.white.withValues(alpha: 0.22),
+        ? const [
+            Color(0x06FFFFFF),
+            Color(0x11FFFFFF),
           ]
-        : [
-            Colors.white.withValues(alpha: 0.90),
-            baseColor.withValues(alpha: 0.22),
-            Colors.white.withValues(alpha: 0.72),
+        : const [
+            Color(0x11000000),
+            Color(0x20000000),
           ];
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
+      ..strokeWidth = 0.4
       ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
         colors: colors,
-        stops: const [0.0, 0.5, 1.0],
       ).createShader(rect);
     canvas.drawRRect(rrect, paint);
   }

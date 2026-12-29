@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
 import '../settings/profile_controller.dart';
+import '../settings/theme_controller.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -200,11 +202,27 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final profile = ref.watch(traderProfileProvider);
+    final dockBlur = ref.watch(dockBlurProvider);
+    final topInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tools & Settings')),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        title: const Text('Tools & Settings'),
+        backgroundColor: dockBlur ? Colors.transparent : c.background,
+        flexibleSpace: dockBlur
+            ? ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: ColoredBox(
+                    color: c.background.withValues(alpha: 0.72),
+                  ),
+                ),
+              )
+            : null,
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 40),
         children: [
           // Profile Card (synced with Setup Wizard & Dashboard header)
           AppCard(

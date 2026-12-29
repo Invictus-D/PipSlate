@@ -71,9 +71,9 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
         activeBackgroundColor ??
         c.capsuleActiveFill;
     final pillContent = BlurPill(
-      sigma: 0,
+      sigma: useBlur ? 18 : 0,
       elevated: elevated,
-      showBorder: false,
+      showBorder: useBlur,
       backgroundColor:
           backgroundColor ??
           (isDark && useBlur ? c.blurFill : c.surfaceElevated),

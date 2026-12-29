@@ -150,17 +150,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 final profile = ref.watch(traderProfileProvider);
                                 return Tooltip(
                                   message: profile.displayName,
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(999),
+                                  child: BlurPill(
+                                    sigma: blur ? 18 : 0,
+                                    elevated: true,
+                                    showBorder: blur,
+                                    padding: EdgeInsets.zero,
                                     onTap: () => context.push('/cloud'),
-                                    child: Container(
+                                    child: SizedBox(
                                       width: 44,
                                       height: 44,
-                                      decoration: BoxDecoration(
-                                        color: c.surfaceElevated,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      clipBehavior: Clip.antiAlias,
                                       child: profile.hasAvatarFile
                                           ? Image.file(
                                               File(profile.avatarPath!),
@@ -183,17 +181,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 child: Center(child: GlobalAccountPill()),
                               ),
                             ),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: c.surfaceElevated,
-                                shape: BoxShape.circle,
-                              ),
-                              child: IconButton(
-                                tooltip: 'Tools & settings',
-                                onPressed: () => context.push('/more'),
-                                icon: Icon(
-                                  Icons.settings_rounded,
-                                  color: c.textPrimary,
+                            Tooltip(
+                              message: 'Tools & settings',
+                              child: BlurPill(
+                                sigma: blur ? 18 : 0,
+                                elevated: true,
+                                showBorder: blur,
+                                padding: EdgeInsets.zero,
+                                onTap: () => context.push('/more'),
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.settings_rounded,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -680,11 +684,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           sigma: blur ? 18 : 0,
                           elevated: true,
                           showBorder: blur,
-                          borderColor: blur
-                              ? (isDark
-                                    ? c.accent.withValues(alpha: 0.34)
-                                    : c.accent.withValues(alpha: 0.28))
-                              : null,
                           backgroundColor: isDark
                               ? (blur
                                     ? const Color(0x7A222B36)
