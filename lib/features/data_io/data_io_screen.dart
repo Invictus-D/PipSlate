@@ -206,7 +206,8 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final accounts =
-        ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
+        ref.watch(allAccountsIncludingArchivedProvider).value ??
+        const <AccountModel>[];
     final effectiveAccountId = accounts.any((a) => a.id == _targetAccountId)
         ? _targetAccountId
         : (accounts.isNotEmpty ? accounts.first.id : null);
@@ -570,7 +571,8 @@ class _ExportTabState extends ConsumerState<_ExportTab> {
         ref.watch(allTradesStreamProvider).value ?? const <TradeRecord>[];
     final filteredTrades = ref.watch(filteredTradesProvider);
     final accounts =
-        ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
+        ref.watch(allAccountsIncludingArchivedProvider).value ??
+        const <AccountModel>[];
     final accountNames = {
       for (final a in accounts) a.id: '${a.name} · ${a.currency}',
     };

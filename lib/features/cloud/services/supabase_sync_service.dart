@@ -136,15 +136,6 @@ class SupabaseSyncService {
       }
       if (page.length < 500) break;
     }
-    await _db
-        .into(_db.settings)
-        .insertOnConflictUpdate(
-          SettingsCompanion.insert(
-            key: 'cloud_owner_v2',
-            value: userId,
-            updatedAt: DateTime.now().toUtc(),
-          ),
-        );
     final remotePrefs = await fetchUserPreferences();
     if (remotePrefs == null ||
         jsonEncode(remotePrefs.toJson()) != jsonEncode(prefs.toJson())) {
@@ -230,16 +221,16 @@ class SupabaseSyncService {
         continue;
       }
       for (final image in _images(entry.key, entry.value)) {
-        final path = image['filePath'] as String;
+        if (image['deletedAt'] != null) continue;
+        final path = (image['filePath'] as String?) ?? '';
+        if (path.isEmpty) continue;
         final file = File(path);
         if (!await file.exists()) {
-          throw StateError(
-            'Missing local screenshot. Restore it or remove its link before syncing.',
-          );
+          continue;
         }
         final actual = await file.resolveSymbolicLinks();
         if (!p.isWithin(await root.resolveSymbolicLinks(), actual)) {
-          throw StateError('Invalid screenshot path.');
+          continue;
         }
         final name = p.basename(actual);
         final key = 'cloud_image_v2/$userId/$name';
@@ -323,6 +314,15 @@ class SupabaseSyncService {
         onConflict: 'user_id,record_key',
       );
     }
+    await _db
+        .into(_db.settings)
+        .insertOnConflictUpdate(
+          SettingsCompanion.insert(
+            key: 'cloud_owner_v2',
+            value: userId,
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
     return SyncResultSummary(
       uploadedRecords: outgoing.length,
       downloadedRecords: incoming.length,
@@ -382,8 +382,21 @@ class SupabaseSyncService {
     final client = _requireClient();
     final userId = currentUser?.id;
     if (userId != null) {
+      try {
+        final bucket = client.storage.from('screenshots');
+        final files = await bucket.list(path: userId);
+        if (files.isNotEmpty) {
+          await bucket.remove(files.map((f) => '$userId/${f.name}').toList());
+        }
+      } catch (_) {}
       await client.from('journal_records').delete().eq('user_id', userId);
       await client.from('trades').delete().eq('user_id', userId);
+      try {
+        await client.from('account_transactions').delete().eq('user_id', userId);
+      } catch (_) {}
+      try {
+        await client.from('playbooks').delete().eq('user_id', userId);
+      } catch (_) {}
       await client.from('accounts').delete().eq('user_id', userId);
       await client.from('user_profiles').delete().eq('id', userId);
     }
