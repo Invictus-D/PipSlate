@@ -21,12 +21,18 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(borderRadius);
 
     final content = Padding(padding: padding, child: child);
     return Material(
       color: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: radius),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: isDark
+            ? BorderSide.none
+            : BorderSide(color: c.border.withValues(alpha: 0.7), width: 0.7),
+      ),
       child: onTap == null
           ? content
           : InkWell(

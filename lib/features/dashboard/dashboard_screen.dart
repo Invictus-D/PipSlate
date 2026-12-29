@@ -814,7 +814,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       child: Tooltip(
                         message: 'Add Trade',
                         child: BlurPill(
-                          sigma: blur ? 24 : 0,
+                          sigma: 0,
                           elevated: true,
                           showBorder: false,
                           backgroundColor: isDark

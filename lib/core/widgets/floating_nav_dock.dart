@@ -50,9 +50,13 @@ class FloatingNavDock extends StatelessWidget {
               width: (box.maxWidth * .78).clamp(0.0, 320.0),
               child: RepaintBoundary(
                 child: BlurPill(
-                  sigma: blur ? 14 : 0,
+                  sigma: 0,
                   elevated: true,
-                  showBorder: false,
+                  showBorder: true,
+                  backgroundColor: isDark ? const Color(0xFF171A21) : c.surface,
+                  borderColor: isDark
+                      ? c.border.withValues(alpha: 0.9)
+                      : c.border,
                   padding: const EdgeInsets.all(4),
                   child: SizedBox(
                     height: dockHeight,
@@ -69,9 +73,7 @@ class FloatingNavDock extends StatelessWidget {
                             heightFactor: 1,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.13)
-                                    : c.accent.withValues(alpha: 0.14),
+                                color: c.accentSoft,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                             ),

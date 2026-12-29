@@ -133,7 +133,7 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                   children: [
                     Flexible(
                       child: BlurPill(
-                        sigma: blur ? 24 : 0,
+                        sigma: 0,
                         elevated: true,
                         showBorder: false,
                         backgroundColor:
@@ -175,7 +175,7 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                     ),
                     const SizedBox(width: 10),
                     BlurPill(
-                      sigma: blur ? 24 : 0,
+                      sigma: 0,
                       elevated: true,
                       showBorder: false,
                       backgroundColor:
@@ -213,7 +213,7 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                     if (current?.caption != null &&
                         current!.caption!.trim().isNotEmpty) ...[
                       BlurPill(
-                        sigma: blur ? 24 : 0,
+                        sigma: 0,
                         elevated: true,
                         showBorder: false,
                         backgroundColor:
@@ -242,7 +242,7 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                       children: [
                         Flexible(
                           child: BlurPill(
-                            sigma: blur ? 24 : 0,
+                            sigma: 0,
                             elevated: true,
                             showBorder: false,
                             backgroundColor:
@@ -300,7 +300,7 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
                           const SizedBox(width: 8),
                           Flexible(
                             child: BlurPill(
-                              sigma: blur ? 24 : 0,
+                              sigma: 0,
                               elevated: true,
                               showBorder: false,
                               backgroundColor:

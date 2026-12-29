@@ -272,7 +272,6 @@ class GlobalAccountPill extends ConsumerWidget {
               .toList()
         : (ref.watch(bootstrapProvider).value ?? const <AccountItem>[]);
     final activeId = ref.watch(reportingAccountProvider);
-    final blur = ref.watch(dockBlurProvider);
     final activeName = activeId == null
         ? 'All Accounts'
         : accounts
@@ -282,7 +281,7 @@ class GlobalAccountPill extends ConsumerWidget {
               'All Accounts';
 
     return BlurPill(
-      sigma: blur ? 24 : 0,
+      sigma: 0,
       showBorder: false,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       onTap: () => _openAccountSheet(context, ref, accounts, activeId),
