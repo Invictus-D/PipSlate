@@ -48,7 +48,7 @@ class BlurPill extends StatelessWidget {
     final baseColor =
         backgroundColor ??
         (useBlur
-            ? (isDark ? const Color(0x4A181B22) : const Color(0xA6FFFFFF))
+            ? (isDark ? const Color(0x38181B22) : const Color(0x8CFFFFFF))
             : c.surfaceElevated);
     final body = DecoratedBox(
       decoration: BoxDecoration(

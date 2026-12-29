@@ -50,7 +50,7 @@ class FloatingNavDock extends StatelessWidget {
               width: (box.maxWidth * .78).clamp(0.0, 320.0),
               child: RepaintBoundary(
                 child: BlurPill(
-                  sigma: blur ? 24 : 0,
+                  sigma: blur ? 14 : 0,
                   elevated: true,
                   showBorder: false,
                   padding: const EdgeInsets.all(4),

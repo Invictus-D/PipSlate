@@ -185,13 +185,33 @@ class _EditTradeLoader extends ConsumerWidget {
   }
 }
 
-class _AppShell extends StatelessWidget {
+class _AppShell extends StatefulWidget {
   const _AppShell({required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
+  State<_AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<_AppShell> {
+  bool _hasContentUnderDock = false;
+
+  void _updateFromMetrics(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical || metrics.viewportDimension < 200) {
+      return;
+    }
+    final next =
+        metrics.maxScrollExtent > 8 &&
+        metrics.pixels < metrics.maxScrollExtent - 18;
+    if (next != _hasContentUnderDock && mounted) {
+      setState(() => _hasContentUnderDock = next);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final navigationShell = widget.navigationShell;
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
     return PopScope(
       canPop: navigationShell.currentIndex == 0,
@@ -203,14 +223,32 @@ class _AppShell extends StatelessWidget {
       },
       child: Scaffold(
         extendBody: true,
-        body: navigationShell,
+        body: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (notification) {
+            _updateFromMetrics(notification.metrics);
+            return false;
+          },
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              _updateFromMetrics(notification.metrics);
+              return false;
+            },
+            child: navigationShell,
+          ),
+        ),
         bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
             ? null
             : Consumer(
                 builder: (context, ref, _) => FloatingNavDock(
-                  blur: isCurrentRoute && ref.watch(dockBlurProvider),
+                  blur:
+                      isCurrentRoute &&
+                      _hasContentUnderDock &&
+                      ref.watch(dockBlurProvider),
                   currentIndex: const [0, 1, 1, 2][navigationShell.currentIndex],
                   onSelectTab: (tab) {
+                    if (_hasContentUnderDock) {
+                      setState(() => _hasContentUnderDock = false);
+                    }
                     final index = tab == 2 ? 3 : tab;
                     navigationShell.goBranch(
                       index,
