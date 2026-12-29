@@ -177,14 +177,28 @@ class DriftPsychologyRepository implements PsychologyRepository {
 
   @override
   Future<void> saveChecklistTemplate(ChecklistTemplateModel template) async {
+    final trimmed = template.name.trim();
+    if (trimmed.isEmpty) {
+      throw StateError('Checklist template name cannot be empty.');
+    }
     final now = DateTime.now().toUtc();
     await _db.transaction(() async {
+      if (template.isDefault) {
+        await (_db.update(
+          _db.checklistTemplates,
+        )..where((t) => t.id.isNotValue(template.id))).write(
+          ChecklistTemplatesCompanion(
+            isDefault: const Value(false),
+            updatedAt: Value(now),
+          ),
+        );
+      }
       await _db
           .into(_db.checklistTemplates)
           .insertOnConflictUpdate(
             ChecklistTemplatesCompanion.insert(
               id: template.id,
-              name: template.name.trim(),
+              name: trimmed,
               playbookId: Value(template.playbookId),
               isDefault: Value(template.isDefault),
               createdAt: now,
@@ -276,6 +290,10 @@ class DriftPsychologyRepository implements PsychologyRepository {
 
   @override
   Future<void> savePlaybook(PlaybookModel playbook) async {
+    final trimmedName = playbook.name.trim();
+    if (trimmedName.isEmpty) {
+      throw ArgumentError('Playbook name cannot be empty.');
+    }
     final now = DateTime.now().toUtc();
     await _db.transaction(() async {
       await _db
@@ -283,7 +301,7 @@ class DriftPsychologyRepository implements PsychologyRepository {
           .insertOnConflictUpdate(
             PlaybooksCompanion.insert(
               id: playbook.id,
-              name: playbook.name.trim(),
+              name: trimmedName,
               description: Value(playbook.description),
               entryRules: Value(playbook.entryRules),
               exitRules: Value(playbook.exitRules),

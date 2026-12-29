@@ -20,6 +20,7 @@ import '../settings/profile_controller.dart';
 import '../settings/theme_controller.dart';
 import '../settings/widgets/accent_swatch_row.dart';
 import '../splash/splash_screen.dart';
+import '../trades/application/trades_controller.dart';
 
 class SetupWizardScreen extends ConsumerStatefulWidget {
   const SetupWizardScreen({super.key});
@@ -203,7 +204,18 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
           _selectedTags.toList(),
         );
 
-        // Create the trader's real account in Drift DB so the main app uses it immediately.
+        // Ensure initial seeding completes before creating/updating account
+        // so bootstrap never races and adds extra accounts afterward.
+        await ref.read(bootstrapProvider.future);
+        final existingAccounts = await ref
+            .read(accountRepositoryProvider)
+            .watchAccounts()
+            .first;
+        final existingPrimary = existingAccounts.isEmpty
+            ? null
+            : existingAccounts.first;
+
+        // Create or update the trader's primary account in Drift DB.
         final now = DateTime.now().toUtc();
         final accountName = _accountCtrl.text.trim().isEmpty
             ? 'Main Trading Account'
@@ -213,7 +225,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
             : (_dailyLossPct / _tradeRiskPct).floor().clamp(1, 99);
         final dailyLossAmount = (_capital * _dailyLossPct) / 100.0;
         final account = AccountModel(
-          id: const Uuid().v4(),
+          id: existingPrimary?.id ?? const Uuid().v4(),
           name: accountName,
           broker: _selectedBrokers.isEmpty ? null : _selectedBrokers.first,
           marketType: _marketType,
@@ -223,7 +235,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
           dailyLossLimitPct: _dailyLossPct,
           maxTradesPerDay: maxTrades,
           defaultRiskPct: _tradeRiskPct,
-          createdAt: now,
+          createdAt: existingPrimary?.createdAt ?? now,
           updatedAt: now,
         );
         await ref.read(accountRepositoryProvider).saveAccount(account);

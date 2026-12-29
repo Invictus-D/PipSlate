@@ -59,6 +59,23 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant DailyReviewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dateKey != widget.dateKey) {
+      _hydrated = false;
+      _existingId = null;
+      _existingCreatedAt = null;
+      _marketCondition = null;
+      _mood = null;
+      _disciplineScore = 80;
+      _wentWellCtrl.clear();
+      _mistakesCtrl.clear();
+      _lessonsCtrl.clear();
+      _nextFocusCtrl.clear();
+    }
+  }
+
   void _hydrateOnce(List<DailyReviewModel> reviews) {
     if (_hydrated) return;
     final found = findReviewByKey(reviews, ReviewType.daily, widget.dateKey);
@@ -77,6 +94,12 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
   }
 
   Future<void> _save() async {
+    if (!_hydrated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Still loading review, please wait...')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final now = DateTime.now();
@@ -101,6 +124,11 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Daily review saved')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not save review: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

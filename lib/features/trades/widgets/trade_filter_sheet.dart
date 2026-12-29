@@ -53,15 +53,26 @@ class _SheetContent extends ConsumerWidget {
     TradeFilterState filter,
   ) async {
     final now = DateTime.now();
+    final firstDate = DateTime(2015);
+    final lastDate = DateTime(now.year + 2);
+    DateTime clampDate(DateTime d) {
+      if (d.isBefore(firstDate)) return firstDate;
+      if (d.isAfter(lastDate)) return lastDate;
+      return d;
+    }
+
     final picked = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(2015),
-      lastDate: DateTime(now.year + 2),
+      firstDate: firstDate,
+      lastDate: lastDate,
       initialDateRange: (filter.startDate != null && filter.endDate != null)
-          ? DateTimeRange(start: filter.startDate!, end: filter.endDate!)
+          ? DateTimeRange(
+              start: clampDate(filter.startDate!),
+              end: clampDate(filter.endDate!),
+            )
           : null,
     );
-    if (picked == null) return;
+    if (picked == null || !context.mounted) return;
     ref
         .read(tradeFilterProvider.notifier)
         .setDateRange(picked.start, picked.end);

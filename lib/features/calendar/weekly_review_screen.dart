@@ -60,6 +60,23 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant WeeklyReviewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.weekStartKey != widget.weekStartKey) {
+      _hydrated = false;
+      _existingId = null;
+      _existingCreatedAt = null;
+      _marketCondition = null;
+      _mood = null;
+      _disciplineScore = 80;
+      _wentWellCtrl.clear();
+      _mistakesCtrl.clear();
+      _lessonsCtrl.clear();
+      _nextFocusCtrl.clear();
+    }
+  }
+
   void _hydrateOnce(List<DailyReviewModel> reviews) {
     if (_hydrated) return;
     final found = findReviewByKey(
@@ -82,6 +99,12 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
   }
 
   Future<void> _save() async {
+    if (!_hydrated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Still loading review, please wait...')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final now = DateTime.now();
@@ -106,6 +129,11 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Weekly review saved')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not save review: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -128,7 +156,11 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
     }
 
     final prevWeekKey = CalendarEngine.dateKey(
-      summary.weekStart.subtract(const Duration(days: 7)),
+      DateTime(
+        summary.weekStart.year,
+        summary.weekStart.month,
+        summary.weekStart.day - 7,
+      ),
     );
     final prevReview = findReviewByKey(reviews, ReviewType.weekly, prevWeekKey);
     final carryForwardItems =
@@ -279,18 +311,24 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                 ),
                 Builder(
                   builder: (_) {
+                    final uniqueTrades = <String, TradeRecord>{
+                      for (final t in summary.trades) t.id: t,
+                    }.values.toList();
                     final mistakeRows = PsychologyEngine.analyzeMistakeCosts(
-                      summary.trades,
+                      uniqueTrades,
                     );
                     if (mistakeRows.isEmpty) return const SizedBox.shrink();
                     final top = mistakeRows.first;
+                    final costText = top.totalCost <= 0
+                        ? AppFormatters.amount(0)
+                        : '-${AppFormatters.amount(top.totalCost)}';
                     return Padding(
                       padding: const EdgeInsets.only(top: 10),
                       child: _SummaryMini(
                         label: 'Costliest Mistake',
                         value: '${top.name} (${top.tradeCount})',
-                        sub: '-${AppFormatters.amount(top.totalCost)}',
-                        subColor: c.loss,
+                        sub: costText,
+                        subColor: top.totalCost > 0 ? c.loss : c.textMuted,
                       ),
                     );
                   },

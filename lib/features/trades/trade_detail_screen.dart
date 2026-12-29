@@ -62,7 +62,11 @@ class TradeDetailScreen extends ConsumerWidget {
         ),
       ),
     );
-    context.pop();
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/trades');
+    }
   }
 
   Future<void> _openAddExitLegDialog(
@@ -83,51 +87,53 @@ class TradeDetailScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Add Partial / Final Exit'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LabeledField(
-              label: 'Exit Price',
-              child: TextField(
-                controller: priceCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LabeledField(
+                label: 'Exit Price',
+                child: TextField(
+                  controller: priceCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(hintText: '0.00'),
                 ),
-                decoration: const InputDecoration(hintText: '0.00'),
               ),
-            ),
-            const SizedBox(height: 10),
-            LabeledField(
-              label:
-                  'Quantity (Open: ${AppFormatters.price(trade.remainingQty)})',
-              child: TextField(
-                controller: qtyCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              const SizedBox(height: 10),
+              LabeledField(
+                label:
+                    'Quantity (Open: ${AppFormatters.price(trade.remainingQty)})',
+                child: TextField(
+                  controller: qtyCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(hintText: '0'),
                 ),
-                decoration: const InputDecoration(hintText: '0'),
               ),
-            ),
-            const SizedBox(height: 10),
-            LabeledField(
-              label: 'Charges (optional)',
-              child: TextField(
-                controller: feeCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              const SizedBox(height: 10),
+              LabeledField(
+                label: 'Charges (optional)',
+                child: TextField(
+                  controller: feeCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(hintText: '0.00'),
                 ),
-                decoration: const InputDecoration(hintText: '0.00'),
               ),
-            ),
-            const SizedBox(height: 10),
-            LabeledField(
-              label: 'Note (optional)',
-              child: TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(hintText: 'e.g. TP1 hit'),
+              const SizedBox(height: 10),
+              LabeledField(
+                label: 'Note (optional)',
+                child: TextField(
+                  controller: noteCtrl,
+                  decoration: const InputDecoration(hintText: 'e.g. TP1 hit'),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -512,6 +518,20 @@ class TradeDetailScreen extends ConsumerWidget {
                   _AmountRow(
                     label: 'GST',
                     value: AppFormatters.amount(-trade.gst),
+                  ),
+                if (trade.executions.fold<double>(
+                      0,
+                      (sum, leg) => sum + leg.charges,
+                    ) !=
+                    0)
+                  _AmountRow(
+                    label: 'Execution leg fees',
+                    value: AppFormatters.amount(
+                      -trade.executions.fold<double>(
+                        0,
+                        (sum, leg) => sum + leg.charges,
+                      ),
+                    ),
                   ),
                 _AmountRow(
                   label: 'Other fees',

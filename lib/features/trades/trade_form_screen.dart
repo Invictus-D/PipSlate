@@ -69,7 +69,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   bool _lots = false;
   bool _details = false;
   bool _journal = false;
-  bool _journalOpened = false;
+  bool _psychologyTouched = false;
   bool _showCharges = false;
   bool _isSaving = false;
 
@@ -616,7 +616,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       playbookId: _playbookId,
       preMood: _preMood,
       postMood: _postMood,
-      disciplineScore: !_journalOpened
+      disciplineScore: !_psychologyTouched
           ? widget.existingTrade?.disciplineScore
           : _manualDisciplineOverride
           ? _disciplineSliderValue.round()
@@ -809,6 +809,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                             context: ctx,
                             initialTime: TimeOfDay.fromDateTime(when),
                           );
+                          if (!ctx.mounted) return;
                           setDialogState(() {
                             when = DateTime(
                               d.year,
@@ -1290,9 +1291,11 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                               final size = _parse(_lotSizeCtrl);
                               final units = _units;
                               _lots = v;
-                              _qtyCtrl.text = size <= 0
-                                  ? ''
-                                  : _numText(_lots ? units / size : units);
+                              if (size > 0) {
+                                _qtyCtrl.text = _numText(
+                                  _lots ? units / size : units,
+                                );
+                              }
                             }),
                           ),
                         ),
@@ -1677,6 +1680,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                   label: 'STT',
                                   child: TextFormField(
                                     controller: _sttCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
                                     decoration: const InputDecoration(
                                       hintText: '0.00',
                                     ),
@@ -1687,6 +1694,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                   label: 'GST',
                                   child: TextFormField(
                                     controller: _gstCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
                                     decoration: const InputDecoration(
                                       hintText: '0.00',
                                     ),
@@ -1734,7 +1745,6 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                         color: c.textMuted,
                       ),
                       onTap: () => setState(() {
-                        _journalOpened = true;
                         _journal = !_journal;
                       }),
                     ),
@@ -2098,9 +2108,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                               return ChoiceChip(
                                 label: Text(mood),
                                 selected: selected,
-                                onSelected: (_) => setState(
-                                  () => _preMood = selected ? null : mood,
-                                ),
+                                onSelected: (_) => setState(() {
+                                  _psychologyTouched = true;
+                                  _preMood = selected ? null : mood;
+                                }),
                               );
                             }).toList(),
                           ),
@@ -2120,9 +2131,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                               return ChoiceChip(
                                 label: Text(mood),
                                 selected: selected,
-                                onSelected: (_) => setState(
-                                  () => _postMood = selected ? null : mood,
-                                ),
+                                onSelected: (_) => setState(() {
+                                  _psychologyTouched = true;
+                                  _postMood = selected ? null : mood;
+                                }),
                               );
                             }).toList(),
                           ),
@@ -2151,6 +2163,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                 value: _checklistItems[i].isChecked,
                                 onChanged: (checked) {
                                   setState(() {
+                                    _psychologyTouched = true;
                                     _checklistItems[i] = _checklistItems[i]
                                         .copyWith(isChecked: checked ?? false);
                                   });
@@ -2195,6 +2208,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                   selected: selected,
                                   onSelected: (_) {
                                     setState(() {
+                                      _psychologyTouched = true;
                                       if (selected) {
                                         _selectedMistakes.remove(m.id);
                                       } else {
@@ -2347,6 +2361,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                             value: _manualDisciplineOverride,
                             onChanged: (v) {
                               setState(() {
+                                _psychologyTouched = true;
                                 _manualDisciplineOverride = v;
                                 if (v) {
                                   _disciplineSliderValue = autoScore.toDouble();
@@ -2361,8 +2376,10 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                               max: 100,
                               divisions: 20,
                               activeColor: c.accent,
-                              onChanged: (v) =>
-                                  setState(() => _disciplineSliderValue = v),
+                              onChanged: (v) => setState(() {
+                                _psychologyTouched = true;
+                                _disciplineSliderValue = v;
+                              }),
                             ),
                         ],
                       ),

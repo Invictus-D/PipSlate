@@ -509,6 +509,12 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final descCtrl = TextEditingController(text: existing?.description ?? '');
     var selectedHex = existing?.colorHex ?? _palette.first;
+    String? inlineError;
+    final existingNames =
+        (ref.read(mistakesStreamProvider).value ?? const <MistakeModel>[])
+            .where((m) => m.id != existing?.id)
+            .map((m) => m.name.trim().toLowerCase())
+            .toSet();
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -525,8 +531,14 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                     label: 'Name',
                     child: TextField(
                       controller: nameCtrl,
-                      decoration: const InputDecoration(
+                      onChanged: (_) {
+                        if (inlineError != null) {
+                          setDialogState(() => inlineError = null);
+                        }
+                      },
+                      decoration: InputDecoration(
                         hintText: 'e.g. Chasing Entry, Early Exit',
+                        errorText: inlineError,
                       ),
                     ),
                   ),
@@ -587,7 +599,20 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: () => Navigator.of(dialogCtx).pop(true),
+                onPressed: () {
+                  final candidate = nameCtrl.text.trim();
+                  if (candidate.isEmpty) {
+                    setDialogState(() => inlineError = 'Enter a mistake name');
+                    return;
+                  }
+                  if (existingNames.contains(candidate.toLowerCase())) {
+                    setDialogState(
+                      () => inlineError = 'A mistake with this name exists',
+                    );
+                    return;
+                  }
+                  Navigator.of(dialogCtx).pop(true);
+                },
                 child: Text(existing == null ? 'Create' : 'Save'),
               ),
             ],

@@ -84,6 +84,9 @@ class PlaybooksScreen extends ConsumerWidget {
     final examples = [
       ...(existing?.examples ?? const <PlaybookExampleModel>[]),
     ];
+    final addedPaths = <String>[];
+    final removedPaths = <String>[];
+    String? nameError;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -122,7 +125,15 @@ class PlaybooksScreen extends ConsumerWidget {
                           ),
                           const SizedBox(width: 4),
                           FilledButton(
-                            onPressed: () => Navigator.of(sheetCtx).pop(true),
+                            onPressed: () {
+                              if (nameCtrl.text.trim().isEmpty) {
+                                setSheetState(
+                                  () => nameError = 'Enter a playbook name',
+                                );
+                                return;
+                              }
+                              Navigator.of(sheetCtx).pop(true);
+                            },
                             child: const Text('Save'),
                           ),
                         ],
@@ -138,8 +149,14 @@ class PlaybooksScreen extends ConsumerWidget {
                             label: 'Playbook Name',
                             child: TextField(
                               controller: nameCtrl,
-                              decoration: const InputDecoration(
+                              onChanged: (_) {
+                                if (nameError != null) {
+                                  setSheetState(() => nameError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
                                 hintText: 'e.g. ORB Breakout, VWAP Pullback',
+                                errorText: nameError,
                               ),
                             ),
                           ),
@@ -247,6 +264,7 @@ class PlaybooksScreen extends ConsumerWidget {
                                       .read(screenshotStorageProvider)
                                       .pickAndSave(source: ImageSource.gallery);
                                   if (path == null || !ctx.mounted) return;
+                                  addedPaths.add(path);
                                   setSheetState(() {
                                     examples.add(
                                       PlaybookExampleModel(
@@ -307,9 +325,12 @@ class PlaybooksScreen extends ConsumerWidget {
                                         top: 4,
                                         right: 4,
                                         child: InkWell(
-                                          onTap: () => setSheetState(
-                                            () => examples.removeAt(idx),
-                                          ),
+                                          onTap: () => setSheetState(() {
+                                            final removed = examples.removeAt(
+                                              idx,
+                                            );
+                                            removedPaths.add(removed.filePath);
+                                          }),
                                           child: Container(
                                             padding: const EdgeInsets.all(3),
                                             decoration: const BoxDecoration(
@@ -356,7 +377,15 @@ class PlaybooksScreen extends ConsumerWidget {
       condCtrl.dispose();
     });
 
-    if (saved != true || name.isEmpty || !context.mounted) return;
+    if (saved != true || name.isEmpty || !context.mounted) {
+      for (final p in addedPaths) {
+        try {
+          final f = File(p);
+          if (f.existsSync()) f.deleteSync();
+        } catch (_) {}
+      }
+      return;
+    }
     final now = DateTime.now();
     await ref
         .read(psychologyActionsProvider)
@@ -374,6 +403,14 @@ class PlaybooksScreen extends ConsumerWidget {
             updatedAt: now,
           ),
         );
+    final keptPaths = examples.map((e) => e.filePath).toSet();
+    for (final p in removedPaths) {
+      if (keptPaths.contains(p)) continue;
+      try {
+        final f = File(p);
+        if (f.existsSync()) f.deleteSync();
+      } catch (_) {}
+    }
   }
 }
 
