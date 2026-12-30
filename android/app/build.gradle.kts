@@ -15,6 +15,9 @@ android {
 
     defaultConfig {
         applicationId = "com.app.PipSlate"
+        val personal = providers.environmentVariable("PIPSLATE_PERSONAL").orNull == "1"
+        if (personal) applicationIdSuffix = ".personal"
+        manifestPlaceholders["journalName"] = if (personal) "PipSlate Challenge" else "PipSlate"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -45,6 +48,10 @@ android {
             signingConfig = if (testApk) signingConfigs.getByName("debug")
                 else signingConfigs.findByName("upload")
             if (testApk) versionNameSuffix = "-test"
+            if (providers.environmentVariable("PIPSLATE_PERSONAL").orNull == "1" && testApk) {
+                isMinifyEnabled = false
+                isShrinkResources = false
+            }
         }
     }
 }

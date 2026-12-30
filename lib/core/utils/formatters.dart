@@ -83,11 +83,7 @@ class AppFormatters {
       };
 
   /// Formats [value] with an explicit currency symbol when known.
-  static String money(
-    double value, {
-    String? currency,
-    bool showSign = false,
-  }) {
+  static String money(double value, {String? currency, bool showSign = false}) {
     if ((currency ?? '').trim().toUpperCase() == 'INR') {
       return inr(value, showSign: showSign, decimals: 2);
     }
@@ -135,17 +131,21 @@ class AppFormatters {
     'Dec',
   ];
 
+  static const _ist = bool.fromEnvironment('JOURNAL_IST');
+  static DateTime _display(DateTime dt) =>
+      _ist ? dt.toUtc().add(const Duration(minutes: 330)) : dt.toLocal();
+
   static String shortDate(DateTime dt) {
-    final local = dt.toLocal();
+    final local = _display(dt);
     return '${local.day.toString().padLeft(2, '0')} ${_months[local.month - 1]}';
   }
 
   static String dateTime(DateTime dt) {
-    final local = dt.toLocal();
+    final local = _display(dt);
     final h = local.hour % 12 == 0 ? 12 : local.hour % 12;
     final m = local.minute.toString().padLeft(2, '0');
     final period = local.hour >= 12 ? 'PM' : 'AM';
-    return '${shortDate(local)} • $h:$m $period';
+    return '${shortDate(dt)} • $h:$m $period${_ist ? ' IST' : ''}';
   }
 
   static String _groupIndianDigits(String digits) {

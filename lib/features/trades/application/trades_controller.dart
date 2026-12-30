@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/seed/private_journal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -34,7 +35,13 @@ final screenshotStorageProvider = Provider<ScreenshotStorageService>((ref) {
 
 final bootstrapProvider = FutureProvider<List<AccountItem>>((ref) async {
   final repo = ref.watch(tradeRepositoryProvider);
-  await repo.ensureSeeded(seedShowcaseTrades: true);
+  if (PrivateJournal.enabled) {
+    await PrivateJournal.install(
+      ref.watch(appDatabaseProvider),
+      PrivateJournal.payload,
+    );
+  }
+  await repo.ensureSeeded();
   return repo.loadAccounts();
 });
 
@@ -135,8 +142,7 @@ final filteredTradesProvider = Provider<List<TradeRecord>>((ref) {
   final allTrades = ref.watch(allTradesStreamProvider).value ?? const [];
   final filter = ref.watch(tradeFilterProvider);
   final activeAccountId = ref.watch(activeAccountIdProvider);
-  final effectiveFilter =
-      filter.accountId == null && activeAccountId != null
+  final effectiveFilter = filter.accountId == null && activeAccountId != null
       ? filter.copyWith(accountId: activeAccountId)
       : filter;
   return TradeFilterEngine.apply(

@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/seed/private_journal.dart';
 import '../domain/cloud_models.dart';
 
 /// Offline-safe Supabase Auth, Postgres bidirectional sync, and Storage
@@ -491,7 +492,9 @@ class SupabaseSyncService {
       await _db.delete(_db.accounts).go();
       await _db.delete(_db.tags).go();
       await _db.delete(_db.mistakes).go();
-      await _db.delete(_db.settings).go();
+      await (_db.delete(
+        _db.settings,
+      )..where((s) => s.key.equals(PrivateJournal.marker).not())).go();
     });
   }
 

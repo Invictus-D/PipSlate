@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/seed/private_journal.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
@@ -406,7 +407,7 @@ class AccountsScreen extends ConsumerWidget {
                                   ).textTheme.titleLarge,
                                 ),
                                 Text(
-                                  '${acc.broker ?? 'No broker'} • ${_marketTypes[acc.marketType] ?? acc.marketType} • ${acc.currency}',
+                                  '${acc.broker ?? 'No broker'} • ${_marketTypes[acc.marketType] ?? acc.marketType} • ${acc.currency}${PrivateJournal.enabled && acc.id == 'challenge-usd' ? ' • ${PrivateJournal.label}' : ''}',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: c.textMuted,
