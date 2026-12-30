@@ -73,7 +73,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // Open the existing local database while the same splash animation runs.
     prefsFuture.then((prefs) {
       if (mounted && (prefs.getBool(kSetupCompleteKey) ?? false)) {
-        ref.read(bootstrapProvider.future).ignore();
+        ref.read(allTradesStreamProvider.future).ignore();
       }
     }).ignore();
     await _curveController.forward();

@@ -200,6 +200,8 @@ class _AppShell extends StatelessWidget {
         }
       },
       child: Scaffold(
+        // Each tab already paints its own opaque Scaffold.
+        backgroundColor: Colors.transparent,
         extendBody: true,
         body: navigationShell,
         bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0

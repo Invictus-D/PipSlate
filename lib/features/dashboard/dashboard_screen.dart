@@ -76,7 +76,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       context,
     ).scale(10.5).clamp(10.5, 19.0);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final report = ref.watch(overviewReportProvider);
+    final overview = ref.watch(overviewReportProvider);
+    final report = overview.isLoading ? null : overview.value;
     final recent = ref.watch(filteredDashboardTradesProvider).take(4);
     final id = ref.watch(reportingAccountProvider);
     final scope = ref.watch(activeAccountSummariesProvider);
@@ -198,8 +199,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             child: Text('Account balance unavailable'),
                           )
                         else ...[
-                          Builder(
-                            builder: (context) {
+                          Consumer(
+                            builder: (context, ref, _) {
                               final reduceMotion =
                                   MediaQuery.disableAnimationsOf(context);
                               final hideBalances = ref.watch(
@@ -316,7 +317,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           ),
                         ],
                         const SizedBox(height: 12),
-                        if (report.equityCurve.length > 1)
+                        if (overview.hasError)
+                          const Text('Could not load trade history')
+                        else if (report == null)
+                          const SizedBox(
+                            height: 148,
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        else if (report.equityCurve.length > 1)
                           SizedBox(
                             height: 148,
                             child: RepaintBoundary(
@@ -374,8 +382,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             );
                           },
                         ),
-                        Builder(
-                          builder: (context) {
+                        Consumer(
+                          builder: (context, ref, _) {
                             final reminders = ref.watch(remindersProvider);
                             final afterDailyTime =
                                 now.hour > reminders.dailyHour ||
@@ -635,91 +643,93 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               );
                             },
                           ),
-                        const Divider(height: 24),
-                        Text(
-                          'Filtered performance',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          report.tradeCount == 0
-                              ? '0 closed trades in selected period'
-                              : 'Net ${money(report.netPnl)} · Gross ${money(report.grossPnl)} · Fees ${money(report.totalCharges, sign: false)} · ${report.tradeCount} closed',
+                  if (report != null) ...[
+                          const Divider(height: 24),
+                          Text(
+                            'Filtered performance',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            report.tradeCount == 0
+                                ? '0 closed trades in selected period'
+                                : 'Net ${money(report.netPnl)} · Gross ${money(report.grossPnl)} · Fees ${money(report.totalCharges, sign: false)} · ${report.tradeCount} closed',
+                            style: tabularStyle(
+                              TextStyle(fontSize: 12.5, color: c.textMuted),
+                            ),
+                          ),
+                    if (report.avgRMultiple != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Average ${AppFormatters.rMultiple(report.avgRMultiple!)}',
                           style: tabularStyle(
-                            TextStyle(fontSize: 12.5, color: c.textMuted),
-                          ),
-                        ),
-                  if (report.avgRMultiple != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        'Average ${AppFormatters.rMultiple(report.avgRMultiple!)}',
-                        style: tabularStyle(
-                          TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: c.pnlColor(report.avgRMultiple!),
+                            TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: c.pnlColor(report.avgRMultiple!),
+                            ),
                           ),
                         ),
                       ),
+                    const SizedBox(height: 12),
+                    // 2x2 KPI Grid.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _KpiTile(
+                            label: 'Win Rate',
+                            value: AppFormatters.pct(report.winRatePct),
+                            subtext:
+                                '${report.winCount}W / ${report.lossCount}L'
+                                '${report.breakevenCount > 0 ? ' / ${report.breakevenCount}BE' : ''}',
+                            valueColor: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _KpiTile(
+                            label: 'Profit Factor',
+                            value: report.profitFactor.isFinite
+                                ? report.profitFactor.toStringAsFixed(2)
+                                : '∞',
+                            subtext: 'Gross win / loss',
+                            valueColor: c.textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
-                  const SizedBox(height: 12),
-                  // 2x2 KPI Grid.
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _KpiTile(
-                          label: 'Win Rate',
-                          value: AppFormatters.pct(report.winRatePct),
-                          subtext:
-                              '${report.winCount}W / ${report.lossCount}L'
-                              '${report.breakevenCount > 0 ? ' / ${report.breakevenCount}BE' : ''}',
-                          valueColor: c.textPrimary,
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _KpiTile(
+                            label: 'Expectancy',
+                            value: money(report.expectancy),
+                            subtext: report.avgRMultiple == null
+                                ? 'Per trade'
+                                : '${AppFormatters.rMultiple(report.avgRMultiple!)} per trade',
+                            valueColor: c.pnlColor(report.expectancy),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _KpiTile(
-                          label: 'Profit Factor',
-                          value: report.profitFactor.isFinite
-                              ? report.profitFactor.toStringAsFixed(2)
-                              : '∞',
-                          subtext: 'Gross win / loss',
-                          valueColor: c.textPrimary,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _KpiTile(
+                            label: 'Max Drawdown',
+                            value: money(-report.maxDrawdown),
+                            subtext: report.maxDrawdownPct > 0
+                                ? '${report.maxDrawdownPct.toStringAsFixed(2)}% peak-to-trough'
+                                : 'Peak to trough',
+                            valueColor: report.maxDrawdown > 0
+                                ? c.loss
+                                : c.textSecondary,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _KpiTile(
-                          label: 'Expectancy',
-                          value: money(report.expectancy),
-                          subtext: report.avgRMultiple == null
-                              ? 'Per trade'
-                              : '${AppFormatters.rMultiple(report.avgRMultiple!)} per trade',
-                          valueColor: c.pnlColor(report.expectancy),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _KpiTile(
-                          label: 'Max Drawdown',
-                          value: money(-report.maxDrawdown),
-                          subtext: report.maxDrawdownPct > 0
-                              ? '${report.maxDrawdownPct.toStringAsFixed(2)}% peak-to-trough'
-                              : 'Peak to trough',
-                          valueColor: report.maxDrawdown > 0
-                              ? c.loss
-                              : c.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
 
+                  ],
                   // Full Analytics CTA card.
                   AppCard(
                     onTap: () => context.go('/analytics'),

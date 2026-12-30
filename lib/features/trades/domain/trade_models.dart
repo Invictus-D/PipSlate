@@ -487,6 +487,10 @@ class TradeRecord {
   Iterable<TradeRecord> get byExitDay => _exitDaySlices;
 
   Iterable<TradeRecord> _buildExitDaySlices() sync* {
+    if (executions.isEmpty) {
+      yield this;
+      return;
+    }
     final exits = exitLegs;
     if (exits.isEmpty) {
       yield this;

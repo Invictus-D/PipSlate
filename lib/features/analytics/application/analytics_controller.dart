@@ -98,7 +98,7 @@ final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
     (t) => id == null ? ids.contains(t.accountId) : t.accountId == id,
   );
   final normalized = filter.copyWith(accountId: id, clearAccountId: id == null);
-  return AnalyticsEngine.filterTrades(scoped.toList(), normalized);
+  return AnalyticsEngine.filterTrades(scoped, normalized);
 });
 
 final _analyticsCapitalProvider = Provider<double>((ref) {
@@ -131,25 +131,27 @@ final _analyticsCapitalProvider = Provider<double>((ref) {
   return startingCapital;
 });
 
-// The Dashboard never needs the expensive breakdown tables.
-final overviewReportProvider = Provider<AnalyticsReport>((ref) {
+// Keep small journals synchronous and isolate large calculations from gestures.
+final overviewReportProvider = FutureProvider<AnalyticsReport>((ref) {
   final trades = ref.watch(filteredDashboardTradesProvider);
-  final startingCapital = ref.watch(_analyticsCapitalProvider);
-  return AnalyticsEngine.buildReport(
-    trades,
-    startingCapital: startingCapital,
-    includeBreakdowns: false,
-  );
+  final capital = ref.watch(_analyticsCapitalProvider);
+  if (trades.length < 500) {
+    return AnalyticsEngine.buildReport(
+      trades, startingCapital: capital, includeBreakdowns: false,
+    );
+  }
+  return _computeReport(trades, capital, includeBreakdowns: false);
 });
 
-// Keep small histories synchronous; large Insights reports run off the UI isolate.
 // The closure is created outside the Riverpod callback so it cannot capture ref.
 Future<AnalyticsReport> _computeReport(
   List<TradeRecord> trades,
-  double startingCapital,
-) => Isolate.run(() => AnalyticsEngine.buildReport(
+  double startingCapital, {
+  bool includeBreakdowns = true,
+}) => Isolate.run(() => AnalyticsEngine.buildReport(
   trades,
   startingCapital: startingCapital,
+  includeBreakdowns: includeBreakdowns,
 ));
 
 final analyticsReportProvider = FutureProvider.autoDispose<AnalyticsReport>((ref) {

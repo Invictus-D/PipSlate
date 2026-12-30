@@ -34,9 +34,6 @@ class FloatingNavDock extends StatelessWidget {
         .clamp(15.0, 32.0);
     final dockHeight = 34 + labelHeight;
     final clampedIndex = currentIndex.clamp(0, tabs.length - 1);
-    final alignX = tabs.length > 1
-        ? -1.0 + (2.0 * clampedIndex / (tabs.length - 1))
-        : 0.0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return SafeArea(
       top: false,
@@ -62,19 +59,22 @@ class FloatingNavDock extends StatelessWidget {
                     height: dockHeight,
                     child: Stack(
                       children: [
-                        AnimatedAlign(
-                          alignment: Alignment(alignX, 0),
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
+                        Align(
+                          alignment: Alignment.centerLeft,
                           child: FractionallySizedBox(
                             widthFactor: 1 / tabs.length,
                             heightFactor: 1,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: c.accentSoft,
-                                borderRadius: BorderRadius.circular(999),
+                            child: AnimatedSlide(
+                              offset: Offset(clampedIndex.toDouble(), 0),
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: c.accentSoft,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
                               ),
                             ),
                           ),

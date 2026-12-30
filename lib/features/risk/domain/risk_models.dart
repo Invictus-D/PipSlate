@@ -1,5 +1,4 @@
 import '../../../core/utils/trade_math.dart';
-import '../../calendar/domain/calendar_models.dart';
 import '../../trades/domain/trade_models.dart';
 
 enum AccountTransactionType {
@@ -399,7 +398,13 @@ class RiskEngine {
     DateTime? today,
   }) {
     final now = today ?? DateTime.now();
-    final todayKey = CalendarEngine.dateKey(now);
+    final localDay = now.toLocal();
+    bool isToday(DateTime date) {
+      final local = date.toLocal();
+      return local.year == localDay.year &&
+          local.month == localDay.month &&
+          local.day == localDay.day;
+    }
 
     var deposits = 0.0;
     var withdrawals = 0.0;
@@ -425,15 +430,13 @@ class RiskEngine {
       if (t.status == TradeStatus.closed || t.totalExitQty > 0) {
         realizedPnl += t.netPnl;
         for (final slice in t.byExitDay) {
-          if (CalendarEngine.dateKey(slice.exitAt ?? slice.entryAt) ==
-              todayKey) {
+          if (isToday(slice.exitAt ?? slice.entryAt)) {
             todayPnl += slice.netPnl;
           }
         }
       }
 
-      final entryKey = CalendarEngine.dateKey(t.entryAt);
-      if (entryKey == todayKey) todayTradeCount++;
+      if (isToday(t.entryAt)) todayTradeCount++;
     }
 
     final liveEquity =

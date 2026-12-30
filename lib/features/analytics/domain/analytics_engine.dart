@@ -219,7 +219,7 @@ class AnalyticsEngine {
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   static List<TradeRecord> filterTrades(
-    List<TradeRecord> trades,
+    Iterable<TradeRecord> trades,
     DashboardFilterState filter, {
     DateTime? now,
   }) {

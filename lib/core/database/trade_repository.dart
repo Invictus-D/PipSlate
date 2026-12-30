@@ -436,62 +436,90 @@ class DriftTradeRepository implements TradeRepository {
 
   @override
   Stream<List<TradeRecord>> watchTrades({String? accountId}) {
-    final cache = <String, (int, TradeRecord?)>{};
-    List<TradeRecord> previous = const [];
-    final query = _db.selectOnly(_db.trades)
-      ..addColumns([_db.trades.id, _db.trades.revision])
-      ..where(_db.trades.deletedAt.isNull())
-      ..orderBy([OrderingTerm.desc(_db.trades.entryAt)]);
-    if (accountId != null) query.where(_db.trades.accountId.equals(accountId));
-    return query.watch().asyncMap((keys) async {
-      final versions = {
-        for (final key in keys)
-          key.read(_db.trades.id)!: key.read(_db.trades.revision)!,
-      };
-      cache.removeWhere((id, _) => !versions.containsKey(id));
-      final dirty = versions.keys
-          .where((id) => cache[id]?.$1 != versions[id])
-          .toList();
-      if (dirty.isNotEmpty) {
-        final activeTagRows = await (_db.select(_db.tags)
-          ..where((t) => t.deletedAt.isNull())).get();
-        final tagById = {
-          for (final t in activeTagRows)
-            t.id: TagModel(id: t.id, name: t.name, colorHex: t.colorHex ?? '#3B82F6'),
-        };
-        final activeMistakeRows = await (_db.select(_db.mistakes)
-          ..where((m) => m.deletedAt.isNull())).get();
-        final mistakeById = {for (final m in activeMistakeRows) m.id: m};
-        for (var i = 0; i < dirty.length; i += 500) {
-        final ids = dirty.skip(i).take(500).toList();
-        final rows = await (_db.select(
-          _db.trades,
-        )..where((t) => t.id.isIn(ids))).get();
-        final hydrated = await _hydrate(rows, tagById, mistakeById);
-        // Remember known filtered legacy demo rows too, avoiding repeated hydration.
-        for (final row in rows) {
-          cache[row.id] = (versions[row.id]!, null);
-        }
-        for (final trade in hydrated) {
-          cache[trade.id] = (versions[trade.id]!, trade);
-        }
-      }
-      }
-      final next = [
-        for (final id in versions.keys)
-          if (cache[id]?.$2 != null) cache[id]!.$2!,
-      ];
-      if (next.length == previous.length) {
-        var unchanged = true;
-        for (var i = 0; i < next.length; i++) {
-          if (!identical(next[i], previous[i])) {
-            unchanged = false;
-            break;
+    const pageSize = 500;
+    var cache = <String, (int, TradeRecord?)>{};
+    // Observe writes even when the first page or the total count is unchanged.
+    // Each query below reads the same SQLite snapshot, including child tables.
+    return _db.customSelect('SELECT 1 AS journal_changed',
+        readsFrom: {_db.trades}).watch().asyncMap((_) async {
+      final next = <String, (int, TradeRecord?)>{};
+      final result = <TradeRecord>[];
+      final cold = cache.isEmpty;
+      await _db.transaction(() async {
+        Map<String, TagModel>? tags;
+        Map<String, Mistake>? mistakes;
+        int? before;
+        int afterRow = 0;
+        while (true) {
+          // The existing descending date indexes use ascending rowid for ties.
+          // Keep that tie order for partial fills and same-second imports.
+          final fields = cold ? '*' : 'id, revision, entry_at';
+          final scope = accountId == null ? '' : 'AND account_id = ? ';
+          final cursor = before == null
+              ? ''
+              : 'AND entry_at <= ? AND (entry_at < ? OR rowid > ?) ';
+          final page = await _db.customSelect(
+            'SELECT $fields, rowid AS cursor_id FROM trades '
+            'WHERE deleted_at IS NULL $scope$cursor'
+            'ORDER BY entry_at DESC, rowid ASC LIMIT $pageSize',
+            variables: [
+              if (accountId != null) Variable.withString(accountId),
+              if (before != null) ...[
+                Variable.withInt(before),
+                Variable.withInt(before),
+                Variable.withInt(afterRow),
+              ],
+            ],
+          ).get();
+          if (page.isEmpty) break;
+          final changed = <String>[];
+          for (final key in page) {
+            final id = key.read<String>('id');
+            final version = key.read<int>('revision');
+            final old = cache[id];
+            if (old != null && old.$1 == version) {
+              next[id] = old;
+            } else {
+              next[id] = (version, null);
+              changed.add(id);
+            }
           }
+          if (changed.isNotEmpty) {
+            tags ??= {
+              for (final t in await (_db.select(_db.tags)
+                    ..where((t) => t.deletedAt.isNull())).get())
+                t.id: TagModel(id: t.id, name: t.name, colorHex: t.colorHex ?? '#3B82F6'),
+            };
+            mistakes ??= {
+              for (final m in await (_db.select(_db.mistakes)
+                    ..where((m) => m.deletedAt.isNull())).get())
+                m.id: m,
+            };
+            final rows = cold
+                ? page.map((row) => _db.trades.map(row.data)).toList()
+                : await (_db.select(_db.trades)
+                    ..where((t) => t.id.isIn(changed))).get();
+            for (final trade in await _hydrate(rows, tags, mistakes)) {
+              next[trade.id] = (next[trade.id]!.$1, trade);
+            }
+          }
+          if (page.length < pageSize) break;
+          before = page.last.read<int>('entry_at');
+          afterRow = page.last.read<int>('cursor_id');
         }
-        if (unchanged) return previous;
+      });
+      cache = next;
+      for (final entry in next.values) {
+        final trade = entry.$2;
+        if (trade != null) result.add(trade);
       }
-      return previous = List.unmodifiable(next);
+      return List<TradeRecord>.unmodifiable(result);
+    }).distinct((a, b) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!identical(a[i], b[i])) return false;
+      }
+      return true;
     });
   }
 

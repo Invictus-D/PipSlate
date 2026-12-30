@@ -65,9 +65,6 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
         .clamp(0, segments.isEmpty ? 0 : segments.length - 1);
     final hasSelection = segments.any((s) => s.value == selected);
     final activeSeg = hasSelection ? segments[selectedIndex] : null;
-    final alignX = segments.length > 1
-        ? -1.0 + (2.0 * selectedIndex / (segments.length - 1))
-        : 0.0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final innerHeight = (height - outerPadding.vertical).clamp(24.0, 64.0);
     final capsuleColor =
@@ -87,19 +84,22 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
         child: Stack(
           children: [
             if (hasSelection && segments.isNotEmpty)
-              AnimatedAlign(
-                alignment: Alignment(alignX, 0),
-                duration: reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
+              Align(
+                alignment: Alignment.centerLeft,
                 child: FractionallySizedBox(
                   widthFactor: 1 / segments.length,
                   heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: capsuleColor,
-                      borderRadius: BorderRadius.circular(999),
+                  child: AnimatedSlide(
+                    offset: Offset(selectedIndex.toDouble(), 0),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: capsuleColor,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
                   ),
                 ),

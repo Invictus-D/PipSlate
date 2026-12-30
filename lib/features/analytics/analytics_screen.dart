@@ -42,10 +42,16 @@ enum _BreakdownTab {
 }
 
 class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
-  _BreakdownTab _activeTab = _BreakdownTab.weekday;
+  final _activeTab = ValueNotifier(_BreakdownTab.weekday);
 
-  List<BreakdownRow> _rowsForTab(AnalyticsReport report) {
-    return switch (_activeTab) {
+  @override
+  void dispose() {
+    _activeTab.dispose();
+    super.dispose();
+  }
+
+  List<BreakdownRow> _rowsForTab(AnalyticsReport report, _BreakdownTab tab) {
+    return switch (tab) {
       _BreakdownTab.weekday => report.byWeekday,
       _BreakdownTab.hour => report.byHour,
       _BreakdownTab.setup => report.bySetup,
@@ -63,7 +69,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final report = reportAsync.isLoading ? null : reportAsync.value;
     final currency = ref.watch(activeCurrencyProvider);
     final totalTrades = ref.watch(allTradesStreamProvider.select((trades) => trades.value?.length ?? 0));
-    final breakdownRows = report == null ? const <BreakdownRow>[] : _rowsForTab(report);
 
     return Scaffold(
       appBar: AppBar(
@@ -339,9 +344,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   const SizedBox(height: 14),
                   SizedBox(
                     height: 150,
-                    child: _CumulativeEquityChart(
-                      points: report.chartPoints,
-                      colors: c,
+                    child: RepaintBoundary(
+                      child: _CumulativeEquityChart(
+                        points: report.chartPoints,
+                        colors: c,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -413,63 +420,69 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             const SizedBox(height: 16),
 
             // Multi-dimension Breakdown Reports.
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Performance Breakdowns',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 36,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _BreakdownTab.values.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 6),
-                      itemBuilder: (context, idx) {
-                        final tab = _BreakdownTab.values[idx];
-                        final active = tab == _activeTab;
-                        return Center(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(999),
-                            onTap: () => setState(() => _activeTab = tab),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: active ? c.accent : c.surfaceElevated,
+            ValueListenableBuilder<_BreakdownTab>(
+              valueListenable: _activeTab,
+              builder: (context, selected, _) {
+                final breakdownRows = _rowsForTab(report, selected);
+                return AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Performance Breakdowns',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 36,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _BreakdownTab.values.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 6),
+                          itemBuilder: (context, idx) {
+                            final tab = _BreakdownTab.values[idx];
+                            final active = tab == selected;
+                            return Center(
+                              child: InkWell(
                                 borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                tab.label,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: active
-                                      ? Theme.of(context).colorScheme.onPrimary
-                                      : c.textSecondary,
+                                onTap: () => _activeTab.value = tab,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: active ? c.accent : c.surfaceElevated,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    tab.label,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: active
+                                          ? Theme.of(context).colorScheme.onPrimary
+                                          : c.textSecondary,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      if (breakdownRows.isEmpty)
+                        Text(
+                          'No data for this breakdown.',
+                          style: TextStyle(fontSize: 13, color: c.textMuted),
+                        )
+                      else
+                        _BreakdownList(rows: breakdownRows, colors: c),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                  if (breakdownRows.isEmpty)
-                    Text(
-                      'No data for this breakdown.',
-                      style: TextStyle(fontSize: 13, color: c.textMuted),
-                    )
-                  else
-                    _BreakdownList(rows: breakdownRows, colors: c),
-                ],
-              ),
+                );
+              },
             ),
           ],
         ],

@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:isolate';
 
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trading_journal/core/database/app_database.dart';
 import 'package:trading_journal/core/database/trade_repository.dart';
 import 'package:trading_journal/core/utils/trade_math.dart';
+import 'package:trading_journal/features/analytics/application/analytics_controller.dart';
+import 'package:trading_journal/features/risk/application/risk_controller.dart';
 import 'package:trading_journal/features/analytics/domain/analytics_engine.dart';
 import 'package:trading_journal/features/calendar/domain/calendar_models.dart';
 import 'package:trading_journal/features/trades/domain/trade_filters.dart';
@@ -108,5 +112,51 @@ void main() {
     expect(history.last.id, 'perf-500');
     expect(history.fold<double>(0, (total, trade) => total + trade.netPnl),
         closeTo(501 * .75 + 3, 1e-8));
+  }, timeout: const Timeout(Duration(seconds: 120)));
+
+  test('Large overview matches full analytics after worker transfer', () async {
+    final trades = List.generate(501, _trade);
+    final container = ProviderContainer(overrides: [
+      filteredDashboardTradesProvider.overrideWithValue(trades),
+      activeAccountSummariesProvider.overrideWithValue(const []),
+      accountsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(accountsStreamProvider.future);
+    final report = await container.read(overviewReportProvider.future);
+    final full = AnalyticsEngine.buildReport(trades);
+    expect(report.netPnl, full.netPnl);
+    expect(report.tradeCount, 501);
+    expect(report.maxDrawdown, full.maxDrawdown);
+    expect(report.chartPoints.last.cumulativePnl, full.chartPoints.last.cumulativePnl);
+    expect(report.bySymbol, isEmpty);
+  });
+
+  test('Same-second page cursor handles late edits, deletion and undo', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = DriftTradeRepository(db);
+    await repo.ensureSeeded();
+    await repo.saveAll(List.generate(502, (i) => _trade(i).copyWith(
+      entryAt: _now, exitAt: _now.add(const Duration(minutes: 10)),
+    )));
+    final iterator = StreamIterator(repo.watchTrades(
+      accountId: DriftTradeRepository.defaultFnoAccountId,
+    ));
+    addTearDown(iterator.cancel);
+    expect(await iterator.moveNext(), isTrue);
+    final first = iterator.current;
+    expect(first.map((t) => t.id).toSet(), hasLength(502));
+    final last = first.last;
+    await repo.saveTrade(last.copyWith(notes: 'edited'));
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current.singleWhere((t) => t.id == last.id).notes, 'edited');
+    expect(identical(first.first, iterator.current.first), isTrue);
+    await repo.softDeleteTrade(last.id);
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current, hasLength(501));
+    await repo.restoreTrade(last.id);
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current.map((t) => t.id).toSet(), first.map((t) => t.id).toSet());
   }, timeout: const Timeout(Duration(seconds: 120)));
 }
