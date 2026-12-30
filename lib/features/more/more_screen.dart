@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/labeled_field.dart';
 import '../settings/profile_controller.dart';
 import '../settings/reminders_controller.dart';
 
@@ -228,10 +229,13 @@ class MoreScreen extends ConsumerWidget {
                           ),
                           const SizedBox(width: 14),
                           Expanded(
-                            child: TextField(
-                              controller: nameCtrl,
-                              decoration: const InputDecoration(
-                                hintText: 'Your name',
+                            child: LabeledField(
+                              label: 'Display Name',
+                              child: TextField(
+                                controller: nameCtrl,
+                                decoration: const InputDecoration(
+                                  hintText: 'Your name',
+                                ),
                               ),
                             ),
                           ),
