@@ -81,6 +81,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       fontFamily: 'DM Sans',
+      splashFactory: InkRipple.splashFactory,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: c.background,
       canvasColor: c.background,
@@ -284,18 +285,20 @@ class AppTheme {
   }
 }
 
-/// Crisp, GPU-only slide + fade transition tuned for Android responsiveness.
-/// Uses `easeOutCubic.flipped` on reverse so back navigation responds
-/// immediately without a snap at the end, and wraps [child] in
-/// [RepaintBoundary] to avoid repainting routes mid-transition.
+/// Pure opaque GPU slide transition with subtle underlying-page parallax.
+/// Avoids [FadeTransition] offscreen `saveLayer` overhead while responding
+/// immediately on back navigation via `easeOutCubic.flipped`.
 class _FastSlideFadeTransitionsBuilder extends PageTransitionsBuilder {
   const _FastSlideFadeTransitionsBuilder();
 
-  static final _slideTween = Tween<Offset>(
-    begin: const Offset(0.14, 0),
+  static final _primarySlideTween = Tween<Offset>(
+    begin: const Offset(1.0, 0),
     end: Offset.zero,
   );
-  static final _fadeTween = Tween<double>(begin: 0.0, end: 1.0);
+  static final _secondarySlideTween = Tween<Offset>(
+    begin: Offset.zero,
+    end: const Offset(-0.18, 0),
+  );
 
   @override
   Widget buildTransitions<T>(
@@ -306,18 +309,21 @@ class _FastSlideFadeTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
-    final curved = CurvedAnimation(
+    final primaryCurved = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeOutCubic.flipped,
     );
-    return RepaintBoundary(
-      child: FadeTransition(
-        opacity: _fadeTween.animate(curved),
-        child: SlideTransition(
-          position: _slideTween.animate(curved),
-          child: child,
-        ),
+    final secondaryCurved = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeOutCubic.flipped,
+    );
+    return SlideTransition(
+      position: _secondarySlideTween.animate(secondaryCurved),
+      child: SlideTransition(
+        position: _primarySlideTween.animate(primaryCurved),
+        child: RepaintBoundary(child: child),
       ),
     );
   }
