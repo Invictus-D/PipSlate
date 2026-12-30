@@ -44,131 +44,112 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
     final activeChipBg = c.capsuleActiveFill;
     final activeChipFg = c.capsuleActiveText;
 
-    return Column(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        CompactCapsuleSwitcher<DashboardTimeframe>(
-          maxWidth: 300,
-          height: 38,
-          useBlur: blur,
-          elevated: true,
-          fontSize: 12.5,
-          segments: const [
-            CapsuleSegment(value: DashboardTimeframe.day, label: '1D'),
-            CapsuleSegment(value: DashboardTimeframe.d7, label: '1W'),
-            CapsuleSegment(value: DashboardTimeframe.d30, label: '1M'),
-            CapsuleSegment(value: DashboardTimeframe.year, label: '1Y'),
-          ],
-          selected: filter.timeframe,
-          onChanged: notifier.setTimeframe,
+        Flexible(
+          child: CompactCapsuleSwitcher<DashboardTimeframe>(
+            maxWidth: 270,
+            height: 36,
+            useBlur: blur,
+            elevated: true,
+            fontSize: 11.5,
+            segmentPadding: const EdgeInsets.symmetric(horizontal: 3),
+            segments: const [
+              CapsuleSegment(value: DashboardTimeframe.day, label: '1D'),
+              CapsuleSegment(value: DashboardTimeframe.d7, label: '1W'),
+              CapsuleSegment(value: DashboardTimeframe.d30, label: '1M'),
+              CapsuleSegment(value: DashboardTimeframe.year, label: '1Y'),
+              CapsuleSegment(value: DashboardTimeframe.all, label: 'ALL'),
+            ],
+            selected: filter.timeframe,
+            onChanged: notifier.setTimeframe,
+          ),
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 32,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+        const SizedBox(width: 6),
+        _CapsuleBarAction(
+          icon: Icons.tune_rounded,
+          tooltip: 'More filters',
+          label: filter.extraFilterCount > 0
+              ? '${filter.extraFilterCount}'
+              : null,
+          backgroundColor: filter.extraFilterCount > 0
+              ? activeChipBg
+              : (isDark && blur ? c.blurFill : c.surfaceElevated),
+          foregroundColor: filter.extraFilterCount > 0
+              ? activeChipFg
+              : c.textPrimary,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _openExtraFiltersSheet(context, ref);
+          },
+        ),
+        if (filter.hasAnyFilter) ...[
+          const SizedBox(width: 6),
+          _CapsuleBarAction(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Reset filters',
+            backgroundColor: c.lossSoft,
+            foregroundColor: c.loss,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              notifier.resetAll();
+              ref.read(activeAccountIdProvider.notifier).select(null);
+            },
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CapsuleBarAction extends StatelessWidget {
+  const _CapsuleBarAction({
+    required this.icon,
+    required this.tooltip,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.onTap,
+    this.label,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final String? label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLabel = label != null && label!.isNotEmpty;
+    return Tooltip(
+      message: tooltip,
+      child: BlurPill(
+        sigma: 0,
+        elevated: true,
+        showBorder: false,
+        backgroundColor: backgroundColor,
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: SizedBox(
+          height: 36,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: hasLabel ? 10 : 10),
+            child: Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final tf in [
-                    DashboardTimeframe.all,
-                    DashboardTimeframe.mtd,
-                    DashboardTimeframe.ytd,
-                  ]) ...[
-                    BlurPill(
-                      sigma: 0,
-                      showBorder: false,
-                      backgroundColor: filter.timeframe == tf
-                          ? activeChipBg
-                          : (isDark && blur ? c.blurFill : c.surfaceElevated),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 5,
-                      ),
-                      onTap: () {
-                        if (filter.timeframe != tf) {
-                          HapticFeedback.selectionClick();
-                        }
-                        notifier.setTimeframe(tf);
-                      },
-                      child: Text(
-                        tf.label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: filter.timeframe == tf
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: filter.timeframe == tf
-                              ? activeChipFg
-                              : c.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  BlurPill(
-                    sigma: 0,
-                    showBorder: false,
-                    backgroundColor: filter.extraFilterCount > 0
-                        ? activeChipBg
-                        : (isDark && blur ? c.blurFill : c.surfaceElevated),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 5,
-                    ),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      _openExtraFiltersSheet(context, ref);
-                    },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.tune_rounded,
-                          size: 13,
-                          color: filter.extraFilterCount > 0
-                              ? activeChipFg
-                              : c.textPrimary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          filter.extraFilterCount > 0
-                              ? 'More (${filter.extraFilterCount})'
-                              : 'More',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: filter.extraFilterCount > 0
-                                ? activeChipFg
-                                : c.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (filter.hasAnyFilter) ...[
-                    const SizedBox(width: 6),
-                    BlurPill(
-                      sigma: 0,
-                      showBorder: false,
-                      backgroundColor: c.lossSoft,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 5,
-                      ),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        notifier.resetAll();
-                        ref.read(activeAccountIdProvider.notifier).select(null);
-                      },
-                      child: Text(
-                        'Reset',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: c.loss,
-                        ),
+                  Icon(icon, size: 16, color: foregroundColor),
+                  if (hasLabel) ...[
+                    const SizedBox(width: 3),
+                    Text(
+                      label!,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: foregroundColor,
                       ),
                     ),
                   ],
@@ -177,7 +158,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
