@@ -284,11 +284,18 @@ class AppTheme {
   }
 }
 
-/// Crisp, GPU-only slide transition tuned for Android responsiveness without
-/// forcing an offscreen opacity saveLayer over BackdropFilter pills.
-/// Automatically skips motion when the user enables Reduce Motion.
+/// Crisp, GPU-only slide + fade transition tuned for Android responsiveness.
+/// Uses `easeOutCubic.flipped` on reverse so back navigation responds
+/// immediately without a snap at the end, and wraps [child] in
+/// [RepaintBoundary] to avoid repainting routes mid-transition.
 class _FastSlideFadeTransitionsBuilder extends PageTransitionsBuilder {
   const _FastSlideFadeTransitionsBuilder();
+
+  static final _slideTween = Tween<Offset>(
+    begin: const Offset(0.14, 0),
+    end: Offset.zero,
+  );
+  static final _fadeTween = Tween<double>(begin: 0.0, end: 1.0);
 
   @override
   Widget buildTransitions<T>(
@@ -302,12 +309,16 @@ class _FastSlideFadeTransitionsBuilder extends PageTransitionsBuilder {
     final curved = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+      reverseCurve: Curves.easeOutCubic.flipped,
     );
-    final slide = Tween<Offset>(
-      begin: const Offset(0.08, 0),
-      end: Offset.zero,
-    ).animate(curved);
-    return SlideTransition(position: slide, child: child);
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: _fadeTween.animate(curved),
+        child: SlideTransition(
+          position: _slideTween.animate(curved),
+          child: child,
+        ),
+      ),
+    );
   }
 }
