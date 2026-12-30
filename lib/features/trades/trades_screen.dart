@@ -812,19 +812,32 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                                         '/trades/${trade.id}/edit',
                                       ),
                                       onDuplicate: () async {
-                                        final copy = await ref
-                                            .read(tradesActionsProvider)
-                                            .duplicate(trade);
-                                        if (!mounted) return;
-                                        ScaffoldMessenger.of(
-                                          this.context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'Duplicated ${copy.symbol}',
+                                        try {
+                                          final copy = await ref
+                                              .read(tradesActionsProvider)
+                                              .duplicate(trade);
+                                          if (!mounted) return;
+                                          ScaffoldMessenger.of(
+                                            this.context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Duplicated ${copy.symbol}',
+                                              ),
                                             ),
-                                          ),
-                                        );
+                                          );
+                                        } catch (e) {
+                                          if (!mounted) return;
+                                          ScaffoldMessenger.of(
+                                            this.context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Could not duplicate trade: $e',
+                                              ),
+                                            ),
+                                          );
+                                        }
                                       },
                                       onDelete: () => _deleteWithUndo(trade),
                                     ),

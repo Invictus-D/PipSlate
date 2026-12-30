@@ -2494,9 +2494,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       ),
     );
     return PopScope<Object?>(
-      canPop: !_isEditing && !_isSaving,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _isEditing) _leaveEditor();
+        if (!didPop) _leaveEditor();
       },
       child: page,
     );
