@@ -134,7 +134,7 @@ class _PositionCalculatorScreenState
     final isLong = result.direction == TradeDirection.long;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Position size')),
+      appBar: AppBar(title: const Text('Position Size')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
         children: [

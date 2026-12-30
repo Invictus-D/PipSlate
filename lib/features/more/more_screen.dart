@@ -23,6 +23,7 @@ class MoreScreen extends ConsumerWidget {
     };
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       builder: (sheetCtx) => Consumer(
         builder: (ctx, sheetRef, _) {
           final settings = sheetRef.watch(remindersProvider);
@@ -48,7 +49,7 @@ class MoreScreen extends ConsumerWidget {
                     style: TextStyle(fontSize: 12, color: ctx.colors.textMuted),
                   ),
                   const SizedBox(height: 10),
-                  SwitchListTile(
+                  SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Daily trade log reminder'),
                     subtitle: Text('After $formattedTime if no trade logged today'),
@@ -81,7 +82,7 @@ class MoreScreen extends ConsumerWidget {
                       ),
                     ),
                   const Divider(height: 20),
-                  SwitchListTile(
+                  SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Weekly review reminder'),
                     value: settings.weeklyEnabled,
@@ -125,6 +126,7 @@ class MoreScreen extends ConsumerWidget {
     try {
       await showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         builder: (sheetCtx) {
           return StatefulBuilder(
@@ -386,14 +388,14 @@ class MoreScreen extends ConsumerWidget {
                   title: 'Appearance',
                   onTap: () => context.push('/appearance'),
                 ),
-                Divider(height: 1, indent: 58, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _TelegramSettingsRow(
                   icon: Icons.rocket_launch_outlined,
                   badgeColor: const Color(0xFF14B8A6),
                   title: 'Setup Wizard',
                   onTap: () => context.push('/setup'),
                 ),
-                Divider(height: 1, indent: 58, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _TelegramSettingsRow(
                   icon: Icons.notifications_outlined,
                   badgeColor: const Color(0xFFF59E0B),
@@ -414,7 +416,7 @@ class MoreScreen extends ConsumerWidget {
                   title: 'Cloud Sync & Broker APIs',
                   onTap: () => context.push('/cloud'),
                 ),
-                Divider(height: 1, indent: 58, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _TelegramSettingsRow(
                   icon: Icons.import_export_rounded,
                   badgeColor: const Color(0xFF10B981),
@@ -435,28 +437,28 @@ class MoreScreen extends ConsumerWidget {
                   title: 'Accounts & Risk Limits',
                   onTap: () => context.push('/accounts'),
                 ),
-                Divider(height: 1, indent: 58, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _TelegramSettingsRow(
                   icon: Icons.calculate_outlined,
                   badgeColor: const Color(0xFF06B6D4),
                   title: 'Position Size Calculator',
                   onTap: () => context.push('/calculator'),
                 ),
-                Divider(height: 1, indent: 58, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _TelegramSettingsRow(
                   icon: Icons.psychology_outlined,
                   badgeColor: const Color(0xFF8B5CF6),
                   title: 'Psychology & Mistakes',
                   onTap: () => context.push('/psychology'),
                 ),
-                Divider(height: 1, indent: 58, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _TelegramSettingsRow(
                   icon: Icons.menu_book_outlined,
                   badgeColor: const Color(0xFFEF4444),
                   title: 'Playbooks & Strategies',
                   onTap: () => context.push('/playbooks'),
                 ),
-                Divider(height: 1, indent: 58, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _TelegramSettingsRow(
                   icon: Icons.label_outline_rounded,
                   badgeColor: const Color(0xFFF97316),

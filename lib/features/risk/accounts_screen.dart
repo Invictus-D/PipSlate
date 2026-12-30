@@ -80,14 +80,23 @@ class AccountsScreen extends ConsumerWidget {
           if (activeSummaries.map((s) => s.account.currency).toSet().length > 1)
             for (final currency
                 in activeSummaries.map((s) => s.account.currency).toSet())
-              Card(
-                child: ListTile(
-                  title: Text('Live equity · $currency'),
-                  trailing: Text(
-                    AppFormatters.amount(
-                      activeSummaries
-                          .where((s) => s.account.currency == currency)
-                          .fold<double>(0, (v, s) => v + s.liveEquity),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Live equity · $currency'),
+                    trailing: Text(
+                      AppFormatters.money(
+                        activeSummaries
+                            .where((s) => s.account.currency == currency)
+                            .fold<double>(0, (v, s) => v + s.liveEquity),
+                        currency: currency,
+                      ),
                     ),
                   ),
                 ),
@@ -238,15 +247,15 @@ class AccountsScreen extends ConsumerWidget {
           // Risk Lock Friction Toggle.
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: SwitchListTile(
+            child: SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: const Text(
                 'Confirm before logging after limit breach',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 'Shows a friction prompt if today\'s loss or trade limit is hit.',
-                style: TextStyle(fontSize: 11, color: c.textMuted),
+                style: TextStyle(fontSize: 12, color: c.textMuted),
               ),
               value: lockOnBreach,
               onChanged: (v) =>
@@ -325,6 +334,7 @@ class AccountsScreen extends ConsumerWidget {
   ) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (sheetCtx) => DraggableScrollableSheet(
         expand: false,
@@ -842,6 +852,7 @@ class AccountsScreen extends ConsumerWidget {
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (sheetCtx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(

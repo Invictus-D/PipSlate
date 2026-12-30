@@ -44,6 +44,7 @@ class AboutScreen extends StatelessWidget {
   }) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (ctx) {
         final c = ctx.colors;
@@ -173,14 +174,14 @@ class AboutScreen extends StatelessWidget {
                   value: _developerName,
                   onTap: () => _copy(context, _developerName, 'Developer name'),
                 ),
-                Divider(height: 1, indent: 52, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _InfoRow(
                   icon: Icons.code_rounded,
                   label: 'GitHub',
                   value: _githubUser,
                   onTap: () => _copy(context, _repoUrl, 'GitHub repo URL'),
                 ),
-                Divider(height: 1, indent: 52, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _InfoRow(
                   icon: Icons.link_rounded,
                   label: 'Source Repository',
@@ -234,7 +235,7 @@ class AboutScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                Divider(height: 1, indent: 52, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _NavRow(
                   icon: Icons.shield_outlined,
                   title: 'Play Store Data Safety Summary',
@@ -262,7 +263,7 @@ class AboutScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                Divider(height: 1, indent: 52, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _NavRow(
                   icon: Icons.gavel_outlined,
                   title: 'Terms & Trading Disclaimer',
@@ -286,7 +287,7 @@ class AboutScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                Divider(height: 1, indent: 52, color: c.border),
+                Divider(height: 1, indent: 56, color: c.border),
                 _NavRow(
                   icon: Icons.description_outlined,
                   title: 'Open Source Licenses',

@@ -44,61 +44,77 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
     final activeChipBg = c.capsuleActiveFill;
     final activeChipFg = c.capsuleActiveText;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(
-          child: CompactCapsuleSwitcher<DashboardTimeframe>(
-            maxWidth: 270,
-            height: 36,
-            useBlur: blur,
-            elevated: true,
-            fontSize: 11.5,
-            segmentPadding: const EdgeInsets.symmetric(horizontal: 3),
-            segments: const [
-              CapsuleSegment(value: DashboardTimeframe.day, label: '1D'),
-              CapsuleSegment(value: DashboardTimeframe.d7, label: '1W'),
-              CapsuleSegment(value: DashboardTimeframe.d30, label: '1M'),
-              CapsuleSegment(value: DashboardTimeframe.year, label: '1Y'),
-              CapsuleSegment(value: DashboardTimeframe.all, label: 'ALL'),
-            ],
-            selected: filter.timeframe,
-            onChanged: notifier.setTimeframe,
+    final navbarBg = isDark
+        ? (c.background == Colors.black ? c.surface : const Color(0xFF171A21))
+        : c.surface;
+    final navbarBorder = isDark ? c.border.withValues(alpha: 0.9) : c.border;
+
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: CompactCapsuleSwitcher<DashboardTimeframe>(
+                height: 36,
+                useBlur: blur,
+                elevated: true,
+                showBorder: true,
+                backgroundColor: navbarBg,
+                borderColor: navbarBorder,
+                fontSize: 11.5,
+                segmentPadding: const EdgeInsets.symmetric(horizontal: 3),
+                segments: const [
+                  CapsuleSegment(value: DashboardTimeframe.day, label: '1D'),
+                  CapsuleSegment(value: DashboardTimeframe.d7, label: '1W'),
+                  CapsuleSegment(value: DashboardTimeframe.d30, label: '1M'),
+                  CapsuleSegment(value: DashboardTimeframe.year, label: '1Y'),
+                  CapsuleSegment(value: DashboardTimeframe.all, label: 'ALL'),
+                ],
+                selected: filter.timeframe,
+                onChanged: notifier.setTimeframe,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: 6),
-        _CapsuleBarAction(
-          icon: Icons.tune_rounded,
-          tooltip: 'More filters',
-          label: filter.extraFilterCount > 0
-              ? '${filter.extraFilterCount}'
-              : null,
-          backgroundColor: filter.extraFilterCount > 0
-              ? activeChipBg
-              : (isDark && blur ? c.blurFill : c.surfaceElevated),
-          foregroundColor: filter.extraFilterCount > 0
-              ? activeChipFg
-              : c.textPrimary,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            _openExtraFiltersSheet(context, ref);
-          },
-        ),
-        if (filter.hasAnyFilter) ...[
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           _CapsuleBarAction(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Reset filters',
-            backgroundColor: c.lossSoft,
-            foregroundColor: c.loss,
+            icon: Icons.tune_rounded,
+            tooltip: 'More filters',
+            label: filter.extraFilterCount > 0
+                ? '${filter.extraFilterCount}'
+                : null,
+            backgroundColor: filter.extraFilterCount > 0
+                ? activeChipBg
+                : navbarBg,
+            borderColor: filter.extraFilterCount > 0
+                ? activeChipFg.withValues(alpha: 0.45)
+                : navbarBorder,
+            foregroundColor: filter.extraFilterCount > 0
+                ? activeChipFg
+                : c.textPrimary,
             onTap: () {
               HapticFeedback.selectionClick();
-              notifier.resetAll();
-              ref.read(activeAccountIdProvider.notifier).select(null);
+              _openExtraFiltersSheet(context, ref);
             },
           ),
+          if (filter.hasAnyFilter) ...[
+            const SizedBox(width: 4),
+            _CapsuleBarAction(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Reset filters',
+              backgroundColor: c.lossSoft,
+              borderColor: c.loss.withValues(alpha: 0.35),
+              foregroundColor: c.loss,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                notifier.resetAll();
+                ref.read(activeAccountIdProvider.notifier).select(null);
+              },
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -108,6 +124,7 @@ class _CapsuleBarAction extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.backgroundColor,
+    required this.borderColor,
     required this.foregroundColor,
     required this.onTap,
     this.label,
@@ -117,6 +134,7 @@ class _CapsuleBarAction extends StatelessWidget {
   final String tooltip;
   final String? label;
   final Color backgroundColor;
+  final Color borderColor;
   final Color foregroundColor;
   final VoidCallback onTap;
 
@@ -128,7 +146,8 @@ class _CapsuleBarAction extends StatelessWidget {
       child: BlurPill(
         sigma: 0,
         elevated: true,
-        showBorder: false,
+        showBorder: true,
+        borderColor: borderColor,
         backgroundColor: backgroundColor,
         padding: EdgeInsets.zero,
         onTap: onTap,
@@ -261,9 +280,15 @@ class GlobalAccountPill extends ConsumerWidget {
                   .firstOrNull ??
               'All Accounts';
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return BlurPill(
       sigma: 0,
-      showBorder: false,
+      elevated: true,
+      showBorder: true,
+      backgroundColor: isDark
+          ? (c.background == Colors.black ? c.surface : const Color(0xFF171A21))
+          : c.surface,
+      borderColor: isDark ? c.border.withValues(alpha: 0.9) : c.border,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       onTap: () => _openAccountSheet(context, ref, accounts, activeId),
       child: Row(

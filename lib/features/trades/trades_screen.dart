@@ -13,7 +13,6 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
-import '../settings/theme_controller.dart';
 import 'application/trades_controller.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
@@ -73,6 +72,10 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.loss,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete'),
           ),
@@ -110,6 +113,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     if (accounts.isEmpty) return;
     final pickedId = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -244,7 +248,6 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final blur = ref.watch(dockBlurProvider);
     final units = {
       for (final a
           in ref.watch(allAccountsIncludingArchivedProvider).value ??
@@ -271,7 +274,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
             padding: const EdgeInsets.only(right: 4),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 148),
+                constraints: const BoxConstraints(maxWidth: 156),
                 child: const GlobalAccountPill(),
               ),
             ),
@@ -414,14 +417,22 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                             Center(
                               child: BlurPill(
                                 sigma: 0,
-                                showBorder: false,
+                                elevated: true,
+                                showBorder: true,
                                 backgroundColor: filter.hasActiveFilters
                                     ? c.accentSoft
                                     : (Theme.of(context).brightness ==
-                                              Brightness.dark &&
-                                          blur
-                                      ? c.blurFill
-                                      : c.surfaceElevated),
+                                              Brightness.dark
+                                          ? (c.background == Colors.black
+                                                ? c.surface
+                                                : const Color(0xFF171A21))
+                                          : c.surface),
+                                borderColor: filter.hasActiveFilters
+                                    ? c.accent.withValues(alpha: 0.45)
+                                    : (Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? c.border.withValues(alpha: 0.9)
+                                          : c.border),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 7,
@@ -832,23 +843,29 @@ class _QuickFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BlurPill(
+      sigma: 0,
+      elevated: true,
+      showBorder: true,
+      backgroundColor: active
+          ? activeColor.withValues(alpha: 0.18)
+          : (isDark
+                ? (c.background == Colors.black
+                      ? c.surface
+                      : const Color(0xFF171A21))
+                : c.surface),
+      borderColor: active
+          ? activeColor.withValues(alpha: 0.45)
+          : (isDark ? c.border.withValues(alpha: 0.9) : c.border),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: active ? activeColor.withValues(alpha: 0.18) : c.surfaceElevated,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-            color: active ? activeColor : c.textSecondary,
-          ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+          color: active ? activeColor : c.textSecondary,
         ),
       ),
     );

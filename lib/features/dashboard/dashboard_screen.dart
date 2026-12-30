@@ -140,19 +140,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             Consumer(
                               builder: (context, ref, _) {
                                 final profile = ref.watch(traderProfileProvider);
+                                final pillBg = isDark
+                                    ? (c.background == Colors.black
+                                          ? c.surface
+                                          : const Color(0xFF171A21))
+                                    : c.surface;
+                                final pillBorder = isDark
+                                    ? c.border.withValues(alpha: 0.9)
+                                    : c.border;
                                 return Tooltip(
                                   message: profile.displayName,
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(999),
+                                  child: BlurPill(
+                                    sigma: 0,
+                                    elevated: true,
+                                    showBorder: true,
+                                    backgroundColor: pillBg,
+                                    borderColor: pillBorder,
+                                    padding: EdgeInsets.zero,
                                     onTap: () => context.push('/cloud'),
-                                    child: Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: c.surfaceElevated,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      clipBehavior: Clip.antiAlias,
+                                    child: SizedBox(
+                                      width: 42,
+                                      height: 42,
                                       child: profile.hasAvatarFile
                                           ? Image.file(
                                               File(profile.avatarPath!),
@@ -175,17 +183,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 child: Center(child: GlobalAccountPill()),
                               ),
                             ),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: c.surfaceElevated,
-                                shape: BoxShape.circle,
-                              ),
-                              child: IconButton(
-                                tooltip: 'Tools & settings',
-                                onPressed: () => context.push('/more'),
-                                icon: Icon(
-                                  Icons.settings_rounded,
-                                  color: c.textPrimary,
+                            Tooltip(
+                              message: 'Tools & settings',
+                              child: BlurPill(
+                                sigma: 0,
+                                elevated: true,
+                                showBorder: true,
+                                backgroundColor: isDark
+                                    ? (c.background == Colors.black
+                                          ? c.surface
+                                          : const Color(0xFF171A21))
+                                    : c.surface,
+                                borderColor: isDark
+                                    ? c.border.withValues(alpha: 0.9)
+                                    : c.border,
+                                padding: EdgeInsets.zero,
+                                onTap: () => context.push('/more'),
+                                child: SizedBox(
+                                  width: 42,
+                                  height: 42,
+                                  child: Icon(
+                                    Icons.settings_rounded,
+                                    color: c.textPrimary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -846,7 +866,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       elevated: true,
                       showBorder: true,
                       backgroundColor: isDark
-                          ? const Color(0xFF171A21)
+                          ? (c.background == Colors.black
+                                ? c.surface
+                                : const Color(0xFF171A21))
                           : c.surface,
                       borderColor: isDark
                           ? c.border.withValues(alpha: 0.9)

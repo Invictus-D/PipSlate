@@ -63,6 +63,8 @@ class AppearanceScreen extends ConsumerWidget {
                 CompactCapsuleSwitcher<ThemeMode>(
                   height: 38,
                   useBlur: false,
+                  elevated: true,
+                  showBorder: true,
                   segments: const [
                     CapsuleSegment(
                       value: ThemeMode.dark,

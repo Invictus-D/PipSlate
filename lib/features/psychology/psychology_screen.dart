@@ -67,7 +67,20 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
         : trend.fold<double>(0, (sum, p) => sum + p.avgScore) / trend.length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Psychology')),
+      appBar: AppBar(
+        title: const Text('Psychology'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 156),
+                child: const GlobalAccountPill(),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
@@ -604,7 +617,10 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: context.colors.loss),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.loss,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete'),
           ),
@@ -663,7 +679,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile(
+                SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Default for new trades',
@@ -739,7 +755,10 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: context.colors.loss),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.loss,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete'),
           ),

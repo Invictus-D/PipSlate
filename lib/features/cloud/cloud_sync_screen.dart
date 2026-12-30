@@ -23,7 +23,6 @@ class CloudSyncScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -34,9 +33,6 @@ class CloudSyncScreen extends ConsumerWidget {
             isScrollable:
                 MediaQuery.sizeOf(context).width < 360 ||
                 MediaQuery.textScalerOf(context).scale(14) > 16,
-            indicatorColor: c.accent,
-            labelColor: c.accent,
-            unselectedLabelColor: c.textMuted,
             tabs: const [
               Tab(text: 'Account'),
               Tab(text: 'Cloud Sync'),
@@ -122,7 +118,10 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: context.colors.loss),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.loss,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete Everything'),
           ),

@@ -148,7 +148,10 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: ctx.colors.loss),
+            style: FilledButton.styleFrom(
+              backgroundColor: ctx.colors.loss,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete'),
           ),

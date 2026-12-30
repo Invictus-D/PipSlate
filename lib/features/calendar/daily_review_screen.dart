@@ -8,9 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
-import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/labeled_field.dart';
-import '../settings/theme_controller.dart';
 import '../trades/domain/trade_models.dart';
 import 'application/calendar_controller.dart';
 import 'domain/calendar_models.dart';
@@ -165,7 +163,6 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
         : _disciplineScore >= 45
         ? c.warning
         : c.loss;
-    final blur = ref.watch(dockBlurProvider);
 
     return Scaffold(
       extendBody: true,
@@ -173,12 +170,22 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: GlassActionPill(
-          label: 'Save Daily Review',
-          icon: Icons.check_rounded,
-          busy: _saving,
-          useBlur: blur,
-          onPressed: _saving ? null : _save,
+        child: SizedBox(
+          height: 50,
+          child: FilledButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                  )
+                : const Icon(Icons.check_rounded, size: 18),
+            label: Text(_saving ? 'Saving...' : 'Save Daily Review'),
+          ),
         ),
       ),
       body: ListView(

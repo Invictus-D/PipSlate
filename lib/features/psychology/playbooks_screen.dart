@@ -28,20 +28,27 @@ class PlaybooksScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Playbooks'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 156),
+                  child: const GlobalAccountPill(),
+                ),
+              ),
+            ),
+          ],
           bottom: TabBar(
             labelPadding: const EdgeInsets.symmetric(horizontal: 8),
             isScrollable:
                 MediaQuery.sizeOf(context).width < 360 ||
                 MediaQuery.textScalerOf(context).scale(14) > 16,
-            indicatorColor: c.accent,
-            labelColor: c.accent,
-            unselectedLabelColor: c.textMuted,
             tabs: const [
               Tab(text: 'Playbooks'),
               Tab(text: 'Comparison'),
@@ -94,6 +101,7 @@ class PlaybooksScreen extends ConsumerWidget {
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (sheetCtx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
@@ -785,6 +793,7 @@ class _PlaybooksListTab extends ConsumerWidget {
   ) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (_) => _PlaybookLinkedTradesSheet(
         playbookId: playbookId,
@@ -812,7 +821,10 @@ class _PlaybooksListTab extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: context.colors.loss),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.loss,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete'),
           ),

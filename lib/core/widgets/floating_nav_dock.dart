@@ -50,7 +50,11 @@ class FloatingNavDock extends StatelessWidget {
                   sigma: 0,
                   elevated: true,
                   showBorder: true,
-                  backgroundColor: isDark ? const Color(0xFF171A21) : c.surface,
+                  backgroundColor: isDark
+                      ? (c.background == Colors.black
+                            ? c.surface
+                            : const Color(0xFF171A21))
+                      : c.surface,
                   borderColor: isDark
                       ? c.border.withValues(alpha: 0.9)
                       : c.border,
@@ -184,9 +188,10 @@ class JournalSwitch extends ConsumerWidget implements PreferredSizeWidget {
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
       child: CompactCapsuleSwitcher<bool>(
         maxWidth: 260,
-        height: 38,
+        height: 36,
         useBlur: blur,
         elevated: true,
+        showBorder: true,
         fontSize: 13,
         segments: const [
           CapsuleSegment(value: false, label: 'Trades'),

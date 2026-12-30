@@ -88,6 +88,9 @@ class AppFormatters {
     String? currency,
     bool showSign = false,
   }) {
+    if ((currency ?? '').trim().toUpperCase() == 'INR') {
+      return inr(value, showSign: showSign, decimals: 2);
+    }
     final symbol = currencySymbol(currency);
     final raw = amount(value, showSign: showSign);
     if (symbol.isEmpty) return raw;

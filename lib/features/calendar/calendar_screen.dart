@@ -60,7 +60,7 @@ class CalendarScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(right: 16),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 160),
+                constraints: const BoxConstraints(maxWidth: 156),
                 child: const GlobalAccountPill(),
               ),
             ),
@@ -77,8 +77,16 @@ class CalendarScreen extends ConsumerWidget {
               Flexible(
                 child: BlurPill(
                   sigma: 0,
-                  showBorder: false,
-                  backgroundColor: isDark ? c.blurFill : c.surfaceElevated,
+                  elevated: true,
+                  showBorder: true,
+                  backgroundColor: isDark
+                      ? (c.background == Colors.black
+                            ? c.surface
+                            : const Color(0xFF171A21))
+                      : c.surface,
+                  borderColor: isDark
+                      ? c.border.withValues(alpha: 0.9)
+                      : c.border,
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: SizedBox(
                     height: 36,
@@ -151,8 +159,16 @@ class CalendarScreen extends ConsumerWidget {
               const Spacer(),
               BlurPill(
                 sigma: 0,
-                showBorder: false,
-                backgroundColor: isDark ? c.blurFill : c.surfaceElevated,
+                elevated: true,
+                showBorder: true,
+                backgroundColor: isDark
+                    ? (c.background == Colors.black
+                          ? c.surface
+                          : const Color(0xFF171A21))
+                    : c.surface,
+                borderColor: isDark
+                    ? c.border.withValues(alpha: 0.9)
+                    : c.border,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 onTap: () {
                   HapticFeedback.selectionClick();

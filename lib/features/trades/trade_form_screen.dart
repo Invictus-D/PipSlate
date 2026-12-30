@@ -1535,7 +1535,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Divider(height: 1),
-                            SwitchListTile(
+                            SwitchListTile.adaptive(
                               contentPadding: EdgeInsets.zero,
                               title: const Text('Multiple fills (units)'),
                               value: _useScalingLegs,
@@ -2362,7 +2362,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                               ),
                             ],
                           ),
-                          SwitchListTile(
+                          SwitchListTile.adaptive(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             title: Text(

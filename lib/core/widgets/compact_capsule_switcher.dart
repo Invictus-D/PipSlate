@@ -34,7 +34,9 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
     this.maxWidth,
     this.useBlur = false,
     this.elevated = false,
+    this.showBorder = false,
     this.backgroundColor,
+    this.borderColor,
     this.activeColor,
     this.activeBackgroundColor,
     this.fontSize = 12.5,
@@ -49,7 +51,9 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
   final double? maxWidth;
   final bool useBlur;
   final bool elevated;
+  final bool showBorder;
   final Color? backgroundColor;
+  final Color? borderColor;
   final Color? activeColor;
   final Color? activeBackgroundColor;
   final double fontSize;
@@ -71,13 +75,22 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
         activeSeg?.activeBackgroundColor ??
         activeBackgroundColor ??
         c.capsuleActiveFill;
+    final defaultBg = elevated
+        ? (isDark
+              ? (c.background == Colors.black
+                    ? c.surface
+                    : const Color(0xFF171A21))
+              : c.surface)
+        : c.surfaceElevated;
+    final defaultBorder = isDark
+        ? c.border.withValues(alpha: 0.9)
+        : c.border;
     final pillContent = BlurPill(
       sigma: 0,
       elevated: elevated,
-      showBorder: false,
-      backgroundColor:
-          backgroundColor ??
-          (isDark && useBlur ? c.blurFill : c.surfaceElevated),
+      showBorder: showBorder,
+      borderColor: borderColor ?? defaultBorder,
+      backgroundColor: backgroundColor ?? defaultBg,
       padding: outerPadding,
       child: SizedBox(
         height: innerHeight,
