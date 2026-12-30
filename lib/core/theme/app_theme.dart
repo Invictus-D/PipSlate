@@ -44,6 +44,7 @@ class AppTheme {
       final colors = AppColors.light.copyWith(
         accent: color,
         accentSoft: soft,
+        capsuleActiveFill: soft,
         capsuleActiveText: color,
       );
       return _build(
