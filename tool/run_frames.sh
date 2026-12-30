@@ -13,8 +13,9 @@ mkdir -p paired-results
 for tag in control-1 candidate-1 candidate-2 control-2; do
   echo "PAIR $tag"
   adb install -r "/tmp/${tag%-*}.apk"
-  adb shell pm clear com.app.PipSlate
+  # Gradle may generate a new debug key between release builds.
   python3 tool/frame_benchmark.py
   mv perf-smoke-evidence "paired-results/$tag"
+  adb uninstall com.app.PipSlate
 done
 mv paired-results perf-smoke-evidence
