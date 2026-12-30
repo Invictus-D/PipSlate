@@ -45,26 +45,25 @@ class GlassPillButton extends StatelessWidget {
     final baseSurface = isDark
         ? (c.background == Colors.black ? c.surface : const Color(0xFF171A21))
         : c.surface;
-    final bgColor = secondary
-        ? baseSurface
-        : Color.alphaBlend(
-            c.accent.withValues(alpha: isDark ? 0.20 : 0.14),
-            baseSurface,
-          );
+    final bgColor = secondary ? baseSurface : c.accent;
     final borderColor = secondary
         ? (isDark ? c.border.withValues(alpha: 0.95) : c.border)
-        : c.accent.withValues(alpha: isDark ? 0.55 : 0.45);
-    final fgColor = secondary ? c.textSecondary : c.accent;
+        : Colors.white.withValues(alpha: isDark ? 0.28 : 0.35);
+    final accentIsDark =
+        ThemeData.estimateBrightnessForColor(c.accent) == Brightness.dark;
+    final fgColor = secondary
+        ? c.textSecondary
+        : (accentIsDark ? Colors.white : const Color(0xFF0D1017));
 
     final effectiveBg = enabled || isLoading
         ? bgColor
         : Color.alphaBlend(
-            bgColor.withValues(alpha: 0.55),
+            bgColor.withValues(alpha: 0.45),
             baseSurface,
           );
     final effectiveBorder = enabled || isLoading
         ? borderColor
-        : borderColor.withValues(alpha: borderColor.a * 0.55);
+        : borderColor.withValues(alpha: borderColor.a * 0.45);
     final effectiveFg = enabled || isLoading
         ? fgColor
         : fgColor.withValues(alpha: 0.45);
@@ -74,7 +73,7 @@ class GlassPillButton extends StatelessWidget {
       showBorder: true,
       backgroundColor: effectiveBg,
       borderColor: effectiveBorder,
-      borderWidth: 0.4,
+      borderWidth: 0.5,
       padding: EdgeInsets.zero,
       onTap: enabled ? onPressed : null,
       child: SizedBox(
