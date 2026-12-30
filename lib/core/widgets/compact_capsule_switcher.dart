@@ -38,6 +38,8 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
     this.activeColor,
     this.activeBackgroundColor,
     this.fontSize = 12.5,
+    this.outerPadding = const EdgeInsets.all(3),
+    this.segmentPadding = const EdgeInsets.symmetric(horizontal: 6),
   });
 
   final List<CapsuleSegment<T>> segments;
@@ -51,6 +53,8 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
   final Color? activeColor;
   final Color? activeBackgroundColor;
   final double fontSize;
+  final EdgeInsets outerPadding;
+  final EdgeInsets segmentPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +69,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
         ? -1.0 + (2.0 * selectedIndex / (segments.length - 1))
         : 0.0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final innerHeight = (height - 6).clamp(24.0, 64.0);
+    final innerHeight = (height - outerPadding.vertical).clamp(24.0, 64.0);
     final capsuleColor =
         activeSeg?.activeBackgroundColor ??
         activeBackgroundColor ??
@@ -77,7 +81,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
       backgroundColor:
           backgroundColor ??
           (isDark && useBlur ? c.blurFill : c.surfaceElevated),
-      padding: const EdgeInsets.all(3),
+      padding: outerPadding,
       child: SizedBox(
         height: innerHeight,
         child: Stack(
@@ -110,6 +114,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
                       isSelected: seg.value == selected,
                       activeColor: activeColor ?? c.capsuleActiveText,
                       fontSize: fontSize,
+                      padding: segmentPadding,
                       enabled: onChanged != null,
                       onTap: onChanged == null
                           ? null
@@ -144,6 +149,7 @@ class _CapsuleSegmentTile<T> extends StatelessWidget {
     required this.isSelected,
     required this.activeColor,
     required this.fontSize,
+    required this.padding,
     required this.enabled,
     required this.onTap,
   });
@@ -152,6 +158,7 @@ class _CapsuleSegmentTile<T> extends StatelessWidget {
   final bool isSelected;
   final Color activeColor;
   final double fontSize;
+  final EdgeInsets padding;
   final bool enabled;
   final VoidCallback? onTap;
 
@@ -177,7 +184,7 @@ class _CapsuleSegmentTile<T> extends StatelessWidget {
           focusColor: Colors.transparent,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: padding,
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
