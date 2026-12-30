@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/color_utils.dart';
 import '../../../core/widgets/blur_pill.dart';
 import '../../../core/widgets/compact_capsule_switcher.dart';
+import '../../../core/widgets/glass_pill_button.dart';
 import '../../risk/application/risk_controller.dart';
 import '../../settings/theme_controller.dart';
 import '../../trades/application/tags_controller.dart';
@@ -25,6 +26,7 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(
@@ -444,12 +446,10 @@ class _ExtraFiltersContent extends ConsumerWidget {
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: GlassPillButton(
+                height: 48,
+                label: 'Done',
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'Done',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
               ),
             ),
           ],

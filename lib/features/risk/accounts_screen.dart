@@ -348,6 +348,7 @@ class AccountsScreen extends ConsumerWidget {
     WidgetRef ref,
     AccountBalanceSummary initialSummary,
   ) async {
+    var lastSummary = initialSummary;
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -364,10 +365,9 @@ class AccountsScreen extends ConsumerWidget {
               final all = sheetRef.watch(accountSummariesProvider);
               final summary = all
                   .where((s) => s.account.id == initialSummary.account.id)
-                  .firstOrNull;
-              if (summary == null) {
-                return const SizedBox.shrink();
-              }
+                  .firstOrNull ??
+                  lastSummary;
+              lastSummary = summary;
               final acc = summary.account;
               final risk = RiskEngine.evaluateDailyRisk(summary: summary);
               final txs =
@@ -930,6 +930,26 @@ class AccountsScreen extends ConsumerWidget {
                             if (nameCtrl.text.trim().isEmpty) {
                               setSheetState(
                                 () => nameError = 'Enter an account name',
+                              );
+                              return;
+                            }
+                            bool invalidDouble(TextEditingController c) =>
+                                c.text.trim().isNotEmpty &&
+                                double.tryParse(c.text.trim()) == null;
+                            final badMaxTrades =
+                                maxTradesCtrl.text.trim().isNotEmpty &&
+                                int.tryParse(maxTradesCtrl.text.trim()) == null;
+                            if (invalidDouble(startCtrl) ||
+                                invalidDouble(lossLimitCtrl) ||
+                                invalidDouble(lossPctCtrl) ||
+                                invalidDouble(riskPctCtrl) ||
+                                badMaxTrades) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Enter valid numbers for balance and risk limits.',
+                                  ),
+                                ),
                               );
                               return;
                             }
