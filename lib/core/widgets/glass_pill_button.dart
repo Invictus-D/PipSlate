@@ -54,51 +54,58 @@ class GlassPillButton extends StatelessWidget {
     final borderColor = isDark ? c.border.withValues(alpha: 0.95) : c.border;
     final fgColor = secondary ? c.textSecondary : c.textPrimary;
 
-    return Opacity(
-      opacity: enabled || isLoading ? 1.0 : 0.45,
-      child: BlurPill(
-        elevated: !secondary,
-        showBorder: true,
-        backgroundColor: bgColor,
-        borderColor: borderColor,
-        padding: EdgeInsets.zero,
-        onTap: enabled ? onPressed : null,
-        child: SizedBox(
-          height: height,
-          child: Padding(
-            padding: padding,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (isLoading) ...[
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: fgColor,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ] else if (icon != null) ...[
-                  Icon(icon, size: 18, color: fgColor),
-                  const SizedBox(width: 7),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: fgColor,
-                      fontWeight: secondary ? FontWeight.w600 : FontWeight.w700,
-                      fontSize: height <= 40 ? 13.5 : 14.5,
-                    ),
+    final effectiveBg = enabled || isLoading
+        ? bgColor
+        : bgColor.withValues(alpha: bgColor.a * 0.55);
+    final effectiveBorder = enabled || isLoading
+        ? borderColor
+        : borderColor.withValues(alpha: borderColor.a * 0.55);
+    final effectiveFg = enabled || isLoading
+        ? fgColor
+        : fgColor.withValues(alpha: 0.45);
+
+    return BlurPill(
+      elevated: !secondary && (enabled || isLoading),
+      showBorder: true,
+      backgroundColor: effectiveBg,
+      borderColor: effectiveBorder,
+      padding: EdgeInsets.zero,
+      onTap: enabled ? onPressed : null,
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: padding,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isLoading) ...[
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: effectiveFg,
                   ),
                 ),
+                const SizedBox(width: 8),
+              ] else if (icon != null) ...[
+                Icon(icon, size: 18, color: effectiveFg),
+                const SizedBox(width: 7),
               ],
-            ),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: effectiveFg,
+                    fontWeight: secondary ? FontWeight.w600 : FontWeight.w700,
+                    fontSize: height <= 40 ? 13.5 : 14.5,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

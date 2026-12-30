@@ -794,6 +794,7 @@ class _DisciplineTrendChart extends StatelessWidget {
       height: 190,
       child: RepaintBoundary(
         child: LineChart(
+          duration: Duration.zero,
           LineChartData(
           minY: 0,
           maxY: 100,

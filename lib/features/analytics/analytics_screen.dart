@@ -557,7 +557,8 @@ class _CumulativeEquityChart extends StatelessWidget {
         ? colors.profit
         : colors.loss;
     return LineChart(
-        LineChartData(
+      duration: Duration.zero,
+      LineChartData(
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -633,6 +634,7 @@ class _DrawdownBarChart extends StatelessWidget {
       (prev, p) => math.max(prev, p.drawdownAmount),
     );
     return BarChart(
+      duration: Duration.zero,
       BarChartData(
         maxY: 0,
         minY: maxDd > 0 ? -maxDd * 1.15 : -100,
@@ -705,7 +707,8 @@ class _RDistributionChart extends StatelessWidget {
     }
 
     return BarChart(
-        BarChartData(
+      duration: Duration.zero,
+      BarChartData(
         maxY: maxCount.toDouble() + 1,
         gridData: FlGridData(
           show: true,

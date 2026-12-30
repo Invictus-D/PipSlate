@@ -950,6 +950,7 @@ class _EquityChart extends StatelessWidget {
     final latestPnl = points.isEmpty ? 0.0 : points.last.cumulativePnl;
     final lineColor = latestPnl < 0 ? colors.loss : colors.profit;
     return LineChart(
+      duration: Duration.zero,
       LineChartData(
         gridData: const FlGridData(show: false),
         titlesData: const FlTitlesData(show: false),
