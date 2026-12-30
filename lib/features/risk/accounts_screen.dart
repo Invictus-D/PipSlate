@@ -696,52 +696,93 @@ class AccountsScreen extends ConsumerWidget {
     AccountModel acc,
   ) async {
     final c = context.colors;
-    final confirmed = await showDialog<bool>(
+    final messenger = ScaffoldMessenger.of(context);
+    final rootNav = Navigator.of(sheetCtx, rootNavigator: true);
+    final sheetRoute = ModalRoute.of(sheetCtx);
+    var isDeleting = false;
+
+    await showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Delete Account?'),
-        content: Text(
-          'Delete "${acc.name}" and its trades/transactions? Your last active account cannot be deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: c.loss,
-              foregroundColor: Theme.of(dialogCtx).brightness == Brightness.dark
-                  ? Colors.black
-                  : Colors.white,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => PopScope(
+          canPop: !isDeleting,
+          child: AlertDialog(
+            title: const Text('Delete Account?'),
+            content: Text(
+              'Delete "${acc.name}" and its trades/transactions? Your last active account cannot be deleted.',
             ),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Delete'),
+            actions: [
+              TextButton(
+                onPressed: isDeleting
+                    ? null
+                    : () => Navigator.of(dialogCtx).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.loss,
+                  foregroundColor:
+                      Theme.of(dialogCtx).brightness == Brightness.dark
+                      ? Colors.black
+                      : Colors.white,
+                ),
+                onPressed: isDeleting
+                    ? null
+                    : () async {
+                        setDialogState(() => isDeleting = true);
+                        try {
+                          await ref
+                              .read(accountActionsProvider)
+                              .deleteAccount(acc.id);
+                          if (context.mounted) {
+                            if (ref.read(activeAccountIdProvider) == acc.id) {
+                              ref
+                                  .read(activeAccountIdProvider.notifier)
+                                  .select(null);
+                            }
+                            if (ref.read(dashboardFilterProvider).accountId ==
+                                acc.id) {
+                              ref
+                                  .read(dashboardFilterProvider.notifier)
+                                  .setAccount(null);
+                            }
+                          }
+                          if (sheetRoute != null && sheetRoute.isActive) {
+                            rootNav.removeRoute(sheetRoute);
+                          }
+                          if (dialogCtx.mounted) {
+                            Navigator.of(dialogCtx).pop();
+                          }
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('Deleted "${acc.name}"')),
+                          );
+                        } on StateError catch (err) {
+                          if (dialogCtx.mounted) {
+                            Navigator.of(dialogCtx).pop();
+                          }
+                          if (context.mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text(err.message)),
+                            );
+                          }
+                        } catch (err) {
+                          if (dialogCtx.mounted) {
+                            setDialogState(() => isDeleting = false);
+                          }
+                          if (context.mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text('Delete failed: $err')),
+                            );
+                          }
+                        }
+                      },
+                child: Text(isDeleting ? 'Deleting...' : 'Delete'),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
-    if (confirmed != true || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(accountActionsProvider).deleteAccount(acc.id);
-      if (context.mounted) {
-        if (ref.read(activeAccountIdProvider) == acc.id) {
-          ref.read(activeAccountIdProvider.notifier).select(null);
-        }
-        if (ref.read(dashboardFilterProvider).accountId == acc.id) {
-          ref.read(dashboardFilterProvider.notifier).setAccount(null);
-        }
-      }
-      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text('Deleted "${acc.name}"')),
-      );
-    } on StateError catch (err) {
-      if (context.mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(err.message)));
-      }
-    }
   }
 
   static Future<void> _openAddTransactionDialog(
