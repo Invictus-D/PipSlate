@@ -65,7 +65,11 @@ class _ImportTab extends ConsumerStatefulWidget {
   ConsumerState<_ImportTab> createState() => _ImportTabState();
 }
 
-class _ImportTabState extends ConsumerState<_ImportTab> {
+class _ImportTabState extends ConsumerState<_ImportTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   String? _fileName;
   List<String> _headers = const [];
   List<List<String>> _dataRows = const [];
@@ -204,6 +208,7 @@ class _ImportTabState extends ConsumerState<_ImportTab> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final c = context.colors;
     final accounts =
         ref.watch(allAccountsIncludingArchivedProvider).value ??

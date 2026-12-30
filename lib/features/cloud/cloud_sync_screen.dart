@@ -59,7 +59,11 @@ class _AccountAuthTab extends ConsumerStatefulWidget {
   ConsumerState<_AccountAuthTab> createState() => _AccountAuthTabState();
 }
 
-class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
+class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   final _urlCtrl = TextEditingController();
   final _anonKeyCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
@@ -134,6 +138,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final c = context.colors;
     final session = ref.watch(cloudSessionProvider);
     final prefs = ref.watch(userPreferencesProvider);

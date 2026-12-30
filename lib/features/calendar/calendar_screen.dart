@@ -68,6 +68,7 @@ class CalendarScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
+        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         padding: EdgeInsets.fromLTRB(16, 6, 16, dockInset(context)),
         children: [
           // Smoked-glass month/year switcher + Today button (no inline blur).

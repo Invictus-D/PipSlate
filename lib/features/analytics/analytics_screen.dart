@@ -339,11 +339,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   const SizedBox(height: 14),
                   SizedBox(
                     height: 150,
-                    child: RepaintBoundary(
-                      child: _CumulativeEquityChart(
-                        points: report.chartPoints,
-                        colors: c,
-                      ),
+                    child: _CumulativeEquityChart(
+                      points: report.chartPoints,
+                      colors: c,
                     ),
                   ),
                   const SizedBox(height: 10),

@@ -22,6 +22,7 @@ final supabaseSyncServiceProvider = Provider<SupabaseSyncService>((ref) {
 
 class UserPreferencesNotifier extends Notifier<UserPreferencesModel> {
   static const _prefKey = 'phase8_user_preferences_v1';
+  bool _changed = false;
 
   @override
   UserPreferencesModel build() {
@@ -31,12 +32,12 @@ class UserPreferencesNotifier extends Notifier<UserPreferencesModel> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    if (!ref.mounted) return;
+    if (!ref.mounted || _changed) return;
     final raw = prefs.getString(_prefKey);
     if (raw == null || raw.isEmpty) return;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
+      if (decoded is Map<String, dynamic> && ref.mounted && !_changed) {
         state = UserPreferencesModel.fromJson(decoded);
       }
     } catch (_) {
@@ -45,8 +46,10 @@ class UserPreferencesNotifier extends Notifier<UserPreferencesModel> {
   }
 
   Future<void> update(UserPreferencesModel next) async {
+    _changed = true;
     state = next;
     final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted || state != next) return;
     await prefs.setString(_prefKey, jsonEncode(next.toJson()));
   }
 }

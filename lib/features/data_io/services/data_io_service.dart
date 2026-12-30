@@ -525,21 +525,29 @@ class DataIoService {
     final jsonBytes = utf8.encode(jsonStr);
     archive.addFile(ArchiveFile('backup.json', jsonBytes.length, jsonBytes));
 
+    final docs = await getApplicationDocumentsDirectory();
+    final screenshotsRoot = p.normalize(p.join(docs.path, 'screenshots'));
     final addedNames = <String>{};
     Future<void> addImageIfExists(String filePath) async {
-      final f = File(filePath);
+      final normalized = p.normalize(filePath);
+      if (!p.isWithin(screenshotsRoot, normalized)) return;
+      final f = File(normalized);
       if (!f.existsSync()) return;
-      final base = p.basename(filePath);
+      final base = p.basename(normalized);
       if (!addedNames.add(base)) return;
       final bytes = await f.readAsBytes();
       archive.addFile(ArchiveFile('screenshots/$base', bytes.length, bytes));
     }
 
-    final attachRows = await _db.select(_db.attachments).get();
+    final attachRows = await (_db.select(
+      _db.attachments,
+    )..where((t) => t.deletedAt.isNull())).get();
     for (final a in attachRows) {
       await addImageIfExists(a.filePath);
     }
-    final pbExRows = await _db.select(_db.playbookExamples).get();
+    final pbExRows = await (_db.select(
+      _db.playbookExamples,
+    )..where((t) => t.deletedAt.isNull())).get();
     for (final e in pbExRows) {
       await addImageIfExists(e.filePath);
     }
@@ -561,6 +569,8 @@ class DataIoService {
     required String fileName,
     bool syncMerge = false,
   }) async {
+    const maxEntryBytes = 25 * 1024 * 1024; // 25 MB per entry
+    const maxTotalBytes = 100 * 1024 * 1024; // 100 MB total decompressed
     String rawJson;
     final restoredFiles = <String, String>{};
     final pendingImages = <String, List<int>>{};
@@ -571,8 +581,18 @@ class DataIoService {
         () => ZipDecoder().decodeBytes(bytes, verify: true),
       );
       ArchiveFile? backupEntry;
+      var totalUnpacked = 0;
       for (final file in archive) {
         if (!file.isFile) continue;
+        if (file.size > maxEntryBytes) {
+          throw const FormatException('ZIP entry exceeds 25 MB safety limit.');
+        }
+        totalUnpacked += file.size;
+        if (totalUnpacked > maxTotalBytes) {
+          throw const FormatException(
+            'ZIP archive exceeds 100 MB decompressed safety limit.',
+          );
+        }
         final normalized = file.name.replaceAll('\\', '/');
         if (normalized == 'backup.json' ||
             normalized.endsWith('/backup.json')) {
@@ -833,8 +853,7 @@ class DataIoService {
           if (!syncMerge && existingExIds.contains(id)) continue;
           existingExIds.add(id);
           final restored = restoredFiles[p.basename(rawPath)];
-          final mappedPath = restored ??
-              (rawPath.isNotEmpty && File(rawPath).existsSync() ? rawPath : '');
+          final mappedPath = restored ?? '';
           await _db
               .into(_db.playbookExamples)
               .insertOnConflictUpdate(
@@ -1020,8 +1039,7 @@ class DataIoService {
             continue;
           }
           final restored = restoredFiles[p.basename(rawPath)];
-          final mappedPath = restored ??
-              (rawPath.isNotEmpty && File(rawPath).existsSync() ? rawPath : '');
+          final mappedPath = restored ?? '';
           await _db
               .into(_db.attachments)
               .insertOnConflictUpdate(

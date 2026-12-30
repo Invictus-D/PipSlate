@@ -61,8 +61,12 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Delete ${targets.length} trade${targets.length == 1 ? '' : 's'}?'),
-        content: const Text('You can restore them from Recycle/Undo only individually.'),
+        title: Text(
+          'Delete ${targets.length} trade${targets.length == 1 ? '' : 's'}?',
+        ),
+        content: const Text(
+          'Deleted trades can be restored immediately using Undo.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -77,14 +81,24 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     );
     if (confirmed != true || !mounted) return;
     final actions = ref.read(tradesActionsProvider);
-    for (final t in targets) {
-      await actions.delete(t.id);
-    }
+    final messenger = ScaffoldMessenger.of(context);
+    final targetIds = [for (final t in targets) t.id];
+    await Future.wait(targetIds.map(actions.delete));
     if (!mounted) return;
     final count = targets.length;
     _exitSelection();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Deleted $count trade${count == 1 ? '' : 's'}')),
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Deleted $count trade${count == 1 ? '' : 's'}'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            for (final id in targetIds) {
+              actions.restore(id);
+            }
+          },
+        ),
+      ),
     );
   }
 
@@ -337,9 +351,13 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
           final stats = _statsFor(filteredTrades, units, filter.status == TradeStatus.open);
           final openCount = stats.openCount;
           final closedCount = stats.closedCount;
-          final currencies = stats.currencies;
+          final currencies = units.isEmpty ? const <String>{} : stats.currencies;
           final isOpenOnly = filter.status == TradeStatus.open;
           final netTotal = stats.netTotal;
+
+          final now = ref.watch(journalDayProvider);
+          final yesterday = DateTime(now.year, now.month, now.day - 1);
+          final localizations = MaterialLocalizations.of(context);
 
           return CustomScrollView(
             slivers: [
@@ -674,7 +692,12 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                 )
               else
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(16, 6, 16, dockInset(context)),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    8,
+                    16,
+                    dockInset(context),
+                  ),
                   sliver: SliverList.separated(
                     itemCount: filteredTrades.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -688,17 +711,11 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                                 day,
                                 filteredTrades[index - 1].entryAt.toLocal(),
                               ));
-                      final now = DateTime.now();
                       final label = DateUtils.isSameDay(day, now)
                           ? 'Today'
-                          : DateUtils.isSameDay(
-                              day,
-                              DateTime(now.year, now.month, now.day - 1),
-                            )
+                          : DateUtils.isSameDay(day, yesterday)
                           ? 'Yesterday'
-                          : MaterialLocalizations.of(
-                              context,
-                            ).formatMediumDate(day);
+                          : localizations.formatMediumDate(day);
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

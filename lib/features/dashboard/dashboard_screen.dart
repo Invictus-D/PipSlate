@@ -46,6 +46,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
+    if (notification is ScrollMetricsNotification) {
+      if ((notification.metrics.pixels <= 8 ||
+              notification.metrics.maxScrollExtent <= 0) &&
+          !_showAddTrade.value) {
+        _showAddTrade.value = true;
+      }
+      return false;
+    }
     if (notification is ScrollUpdateNotification) {
       final pixels = notification.metrics.pixels;
       final delta = notification.scrollDelta ?? 0;
@@ -93,26 +101,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final previous = ref.watch(calendarDayTradesProvider(CalendarEngine.dateKey(yesterday)))
       .where((t) => t.status == TradeStatus.closed).toList();
     String money(double amount, {bool sign = true}) {
-      final isZero = amount.abs() < 0.005;
-      final unit = currency == 'USD'
-          ? r'$'
-          : currency == 'INR'
-          ? '₹'
-          : currency == 'EUR'
-          ? '€'
-          : currency == 'GBP'
-          ? '£'
-          : (currency.isEmpty ? '' : '$currency ');
-      final prefix = isZero
-          ? ''
-          : (amount < 0 ? '−' : (sign && amount > 0 ? '+' : ''));
-      final formatted = isZero
-          ? '0.00'
-          : () {
-              final parts = amount.abs().toStringAsFixed(2).split('.');
-              return '${AppFormatters.groupThousands(parts[0])}.${parts[1]}';
-            }();
-      return '$prefix$unit$formatted';
+      if (currency.toUpperCase() == 'INR') {
+        return AppFormatters.inr(amount, showSign: sign, decimals: 2);
+      }
+      if (currency.isEmpty) {
+        return AppFormatters.amount(amount, showSign: sign);
+      }
+      return AppFormatters.money(amount, currency: currency, showSign: sign);
     }
 
     final status = ref.watch(allTradesStreamProvider);
@@ -382,18 +377,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         Builder(
                           builder: (context) {
                             final reminders = ref.watch(remindersProvider);
-                            final current = DateTime.now();
                             final afterDailyTime =
-                                current.hour > reminders.dailyHour ||
-                                (current.hour == reminders.dailyHour &&
-                                    current.minute >= reminders.dailyMinute);
+                                now.hour > reminders.dailyHour ||
+                                (now.hour == reminders.dailyHour &&
+                                    now.minute >= reminders.dailyMinute);
                             final dailyDue =
                                 reminders.dailyEnabled &&
                                 afterDailyTime &&
                                 todayRows.isEmpty;
                             final weeklyDue =
                                 reminders.weeklyEnabled &&
-                                current.weekday == reminders.weeklyWeekday;
+                                now.weekday == reminders.weeklyWeekday;
                             if (!dailyDue && !weeklyDue) {
                               return const SizedBox.shrink();
                             }

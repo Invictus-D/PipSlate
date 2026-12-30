@@ -568,8 +568,8 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
       descCtrl.dispose();
     });
 
-    if (confirmed != true || name.isEmpty || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+    if (confirmed != true || name.isEmpty || !mounted) return;
+    final messenger = ScaffoldMessenger.of(this.context);
     try {
       await ref
           .read(psychologyActionsProvider)
@@ -611,9 +611,8 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
         ],
       ),
     );
-    if (confirmed == true) {
-      await ref.read(psychologyActionsProvider).deleteMistake(mistake.id);
-    }
+    if (!mounted || confirmed != true) return;
+    await ref.read(psychologyActionsProvider).deleteMistake(mistake.id);
   }
 
   Future<void> _openTemplateEditorDialog(
@@ -747,11 +746,10 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
         ],
       ),
     );
-    if (confirmed == true) {
-      await ref
-          .read(psychologyActionsProvider)
-          .deleteChecklistTemplate(template.id);
-    }
+    if (!mounted || confirmed != true) return;
+    await ref
+        .read(psychologyActionsProvider)
+        .deleteChecklistTemplate(template.id);
   }
 }
 

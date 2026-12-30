@@ -117,6 +117,7 @@ final activeAccountRiskStatusProvider = Provider<DailyRiskStatus?>((ref) {
 
 class LockOnBreachNotifier extends Notifier<bool> {
   static const _prefKey = 'risk_lock_on_breach_v1';
+  bool _changed = false;
 
   @override
   bool build() {
@@ -126,14 +127,16 @@ class LockOnBreachNotifier extends Notifier<bool> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    if (!ref.mounted) return;
+    if (!ref.mounted || _changed) return;
     final stored = prefs.getBool(_prefKey);
     if (stored != null) state = stored;
   }
 
   Future<void> setEnabled(bool value) async {
+    _changed = true;
     state = value;
     final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted || state != value) return;
     await prefs.setBool(_prefKey, value);
   }
 }
