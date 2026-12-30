@@ -58,39 +58,44 @@ def launch():
     time.sleep(5)
 
 
-assert shell('getprop', 'ro.kernel.qemu') == '1' or shell('getprop', 'ro.boot.qemu') == '1'
-if int(float(shell('cat', '/proc/uptime').split()[0])) < 100:
-    time.sleep(55)
-shell('logcat', '-c')
-try:
-    launch()
-    tap('Skip setup & open app')
-    find('Add Trade')
-    capture('overview')
-    pid = shell('pidof', PKG)
-    assert pid
-    tap('Journal')
-    find('Calendar')
-    capture('journal')
-    shell('input', 'swipe', '450', '1300', '450', '500', '450')
-    tap('Calendar')
-    find('Previous month')
-    capture('calendar')
-    tap('Insights')
-    find('Performance')
-    capture('insights')
-    tap('Overview')
-    find('Add Trade')
-    capture('overview-return')
-    assert shell('pidof', PKG) == pid
-    shell('am', 'force-stop', PKG)
-    launch()
-    find('Add Trade')
-    capture('warm-launch')
-    print('Release smoke passed: onboarding, Overview, Journal, Calendar, Insights, restart.')
-finally:
-    logs = shell('logcat', '-d', 'AndroidRuntime:E', 'flutter:E', '*:S')
-    (OUT / 'runtime.txt').write_text(logs)
-    print(logs[-16000:])
-    assert not ('FATAL EXCEPTION' in logs and f'Process: {PKG}' in logs)
-    assert 'Unhandled Exception' not in logs
+def prepare_emulator():
+    assert shell('getprop', 'ro.kernel.qemu') == '1' or shell('getprop', 'ro.boot.qemu') == '1'
+    if int(float(shell('cat', '/proc/uptime').split()[0])) < 100:
+        time.sleep(55)
+    shell('logcat', '-c')
+
+
+if __name__ == '__main__':
+    prepare_emulator()
+    try:
+        launch()
+        tap('Skip setup & open app')
+        find('Add Trade')
+        capture('overview')
+        pid = shell('pidof', PKG)
+        assert pid
+        tap('Journal')
+        find('Calendar')
+        capture('journal')
+        shell('input', 'swipe', '450', '1300', '450', '500', '450')
+        tap('Calendar')
+        find('Previous month')
+        capture('calendar')
+        tap('Insights')
+        find('Performance')
+        capture('insights')
+        tap('Overview')
+        find('Add Trade')
+        capture('overview-return')
+        assert shell('pidof', PKG) == pid
+        shell('am', 'force-stop', PKG)
+        launch()
+        find('Add Trade')
+        capture('warm-launch')
+        print('Release smoke passed: onboarding, Overview, Journal, Calendar, Insights, restart.')
+    finally:
+        logs = shell('logcat', '-d', 'AndroidRuntime:E', 'flutter:E', '*:S')
+        (OUT / 'runtime.txt').write_text(logs)
+        print(logs[-16000:])
+        assert not ('FATAL EXCEPTION' in logs and f'Process: {PKG}' in logs)
+        assert 'Unhandled Exception' not in logs

@@ -1,0 +1,61 @@
+name: Android frame benchmark
+on:
+  push:
+    branches: [main, ui-bug-fix]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frames:
+    if: contains(github.event.head_commit.message, '[frames]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Build instrumented release
+        run: |
+          if [ ! -f android/gradlew ]; then
+            temp=$(mktemp -d)
+            touch "$temp/settings.gradle"
+            gradle -p "$temp" wrapper --gradle-version 9.5.0
+            cp -r "$temp/gradle" "$temp/gradlew" android/
+          fi
+          chmod +x android/gradlew
+          flutter build apk --release --target tool/frame_probe.dart --target-platform android-x64
+      - name: Prepare hosted emulator acceleration
+        run: sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+      - name: Release APK smoke test
+        timeout-minutes: 18
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: |
+            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            python3 tool/frame_benchmark.py
+      - name: Retain release smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frame-evidence
+          path: perf-smoke-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
