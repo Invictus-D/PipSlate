@@ -13,22 +13,16 @@ class AboutScreen extends StatelessWidget {
   static const _appName = 'PipSlate';
   static const _version = '0.1.0+1';
   static const _packageName = 'com.app.PipSlate';
-  static const _developerName = 'suSO';
+  static const _developerName = 'Deepak';
   static const _githubUser = '@Invictus-D';
   static const _repoUrl = 'https://github.com/Invictus-D/PipSlate';
 
   static const _techStack = <(String, String)>[
-    ('Flutter & Dart', 'BSD 3-Clause License'),
-    ('Riverpod (flutter_riverpod)', 'MIT License'),
-    ('GoRouter (go_router)', 'BSD 3-Clause License'),
-    ('Drift & SQLite', 'MIT / Public Domain'),
-    ('fl_chart', 'MIT License'),
-    ('DM Sans Font (Google Fonts)', 'SIL Open Font License 1.1'),
-    ('Supabase Flutter (optional sync)', 'MIT License'),
-    ('flutter_secure_storage', 'BSD 3-Clause License'),
-    ('image_picker & file_picker', 'Apache 2.0 / MIT License'),
-    ('pdf, printing, archive, excel_plus', 'Apache 2.0 / MIT License'),
-    ('shared_preferences & path_provider', 'BSD 3-Clause License'),
+    ('Flutter & Dart', 'BSD 3-Clause'),
+    ('Riverpod', 'MIT'),
+    ('GoRouter', 'BSD 3-Clause'),
+    ('Drift (SQLite)', 'MIT'),
+    ('fl_chart', 'MIT'),
   ];
 
   void _copy(BuildContext context, String value, String label) {
@@ -234,7 +228,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                       (
                         '6. Contact',
-                        'Developer: suSO (GitHub: @Invictus-D)\nRepository: https://github.com/Invictus-D/PipSlate',
+                        'Developer: Deepak (GitHub: @Invictus-D)\nRepository: https://github.com/Invictus-D/PipSlate',
                       ),
                     ],
                   ),
@@ -300,7 +294,7 @@ class AboutScreen extends StatelessWidget {
                     context: context,
                     applicationName: _appName,
                     applicationVersion: _version,
-                    applicationLegalese: '© 2026 suSO (@Invictus-D)',
+                    applicationLegalese: '© 2026 Deepak (@Invictus-D)',
                   ),
                 ),
               ],
