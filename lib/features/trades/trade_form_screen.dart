@@ -1245,6 +1245,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               CompactCapsuleSwitcher<TradeDirection>(
                 height: 40,
                 useBlur: blur,
+                elevated: true,
+                showBorder: true,
                 segments: [
                   CapsuleSegment(
                     icon: Icons.north_east_rounded,
@@ -1268,6 +1270,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               CompactCapsuleSwitcher<TradeStatus>(
                 height: 38,
                 useBlur: blur,
+                elevated: true,
+                showBorder: true,
                 segments: const [
                   CapsuleSegment(value: TradeStatus.open, label: 'Open'),
                   CapsuleSegment(value: TradeStatus.closed, label: 'Closed'),
@@ -1324,6 +1328,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           child: CompactCapsuleSwitcher<bool>(
                             height: 48,
                             useBlur: blur,
+                            elevated: true,
+                            showBorder: true,
                             segments: const [
                               CapsuleSegment(value: false, label: 'Units'),
                               CapsuleSegment(value: true, label: 'Lots'),
