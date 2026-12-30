@@ -266,22 +266,16 @@ class CloudSessionNotifier extends Notifier<CloudSessionState> {
     }
     await svc.wipeLocalDatabase();
     await ref.read(secureCredentialsStoreProvider).wipeAll();
-    try {
-      final docs = await getApplicationDocumentsDirectory();
-      final shots = Directory(p.join(docs.path, 'screenshots'));
-      if (await shots.exists()) {
-        await shots.delete(recursive: true);
-      }
-    } catch (_) {}
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.clear();
-    } catch (_) {}
+    final docs = await getApplicationDocumentsDirectory();
+    final shots = Directory(p.join(docs.path, 'screenshots'));
+    if (await shots.exists()) await shots.delete(recursive: true);
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.clear()) {
+      throw StateError('Preferences could not be cleared. Retry deletion.');
+    }
     if (!ref.mounted) return;
     ref.invalidate(bootstrapProvider);
-    state = const CloudSessionState(
-      statusMessage: 'Cloud & local data deleted.',
-    );
+    state = const CloudSessionState(statusMessage: 'Journal cleanup complete.');
   }
 }
 

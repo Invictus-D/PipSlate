@@ -179,7 +179,9 @@ class AnalyticsReport {
   final List<EquityPoint> equityCurve;
   // Keep the full resolution series for metrics. Sample min/max points
   // in order for charts, including the worst drawdown in every bucket.
-  late final List<EquityPoint> chartPoints = List.unmodifiable(_sampleChartPoints());
+  late final List<EquityPoint> chartPoints = List.unmodifiable(
+    _sampleChartPoints(),
+  );
 
   List<EquityPoint> _sampleChartPoints() {
     if (equityCurve.length <= 240) return equityCurve;
@@ -218,11 +220,7 @@ class AnalyticsEngine {
 
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  static List<TradeRecord> filterTrades(
-    Iterable<TradeRecord> trades,
-    DashboardFilterState filter, {
-    DateTime? now,
-  }) {
+  static DateTime? periodStart(DashboardFilterState filter, {DateTime? now}) {
     final clock = (now ?? DateTime.now()).toLocal();
     final startOfToday = DateTime(clock.year, clock.month, clock.day);
 
@@ -244,7 +242,16 @@ class AnalyticsEngine {
         minDate = null;
     }
 
-    return trades.where((t) {
+    return minDate;
+  }
+
+  static List<TradeRecord> filterTrades(
+    Iterable<TradeRecord> trades,
+    DashboardFilterState filter, {
+    DateTime? now,
+  }) {
+    final minDate = periodStart(filter, now: now);
+    return trades.expand((trade) => trade.byExitDay).where((t) {
       if (filter.accountId != null && t.accountId != filter.accountId) {
         return false;
       }
@@ -267,22 +274,51 @@ class AnalyticsEngine {
     }).toList();
   }
 
+  static List<TradeRecord> groupPositions(Iterable<TradeRecord> exits) {
+    // Count one position per report while replaying each day's proceeds.
+    final grouped = <String, TradeRecord>{};
+    for (final t in exits) {
+      final previous = grouped[t.id];
+      if (previous == null) {
+        grouped[t.id] = t;
+        continue;
+      }
+      final qty = previous.quantity + t.quantity;
+      grouped[t.id] = t.copyWith(
+        quantity: qty,
+        exitPrice:
+            (previous.quantity * previous.exitPrice! +
+                t.quantity * t.exitPrice!) /
+            qty,
+        brokerage: previous.totalCharges + t.totalCharges,
+        stt: 0,
+        gst: 0,
+        slippage: 0,
+        otherCharges: 0,
+      );
+    }
+    return grouped.values.toList();
+  }
+
   static AnalyticsReport buildReport(
     List<TradeRecord> trades, {
     double startingCapital = 0,
+    List<(DateTime, double)> cashFlows = const [],
     bool includeBreakdowns = true,
   }) {
     final openCount = trades
         .where((t) => t.status == TradeStatus.open && t.totalExitQty <= 0)
         .length;
-    final realized =
+    final exits =
         trades
+            .expand((trade) => trade.byExitDay)
             .where((t) => t.status == TradeStatus.closed || t.totalExitQty > 0)
             .toList()
           ..sort(
             (a, b) => (a.exitAt ?? a.entryAt).compareTo(b.exitAt ?? b.entryAt),
           );
 
+    final realized = groupPositions(exits);
     final summaries = realized
         .map(
           (t) => ClosedTradeSummary(
@@ -318,12 +354,19 @@ class AnalyticsEngine {
     var maxDd = 0.0;
     var maxDdPct = 0.0;
 
-    for (var i = 0; i < realized.length; i++) {
-      final t = realized[i];
+    final flows = cashFlows.toList()..sort((a, b) => a.$1.compareTo(b.$1));
+    var next = 0;
+    var capital = startingCapital;
+    for (var i = 0; i < exits.length; i++) {
+      final t = exits[i];
+      while (next < flows.length &&
+          !flows[next].$1.isAfter(t.exitAt ?? t.entryAt)) {
+        capital += flows[next++].$2;
+      }
       cumulative += t.netPnl;
       peakPnl = math.max(peakPnl, cumulative);
       final dd = peakPnl - cumulative;
-      final peakEquity = startingCapital + peakPnl;
+      final peakEquity = capital + peakPnl;
       final ddPct = peakEquity > 0 ? (dd / peakEquity) * 100 : 0.0;
 
       if (dd > maxDd) maxDd = dd;
@@ -341,7 +384,10 @@ class AnalyticsEngine {
     }
 
     final currentDd = peakPnl - cumulative;
-    final currentEquity = startingCapital + cumulative;
+    final currentEquity =
+        capital +
+        cumulative +
+        flows.skip(next).fold<double>(0, (sum, f) => sum + f.$2);
     final recoveryNeededPct = (currentDd > 0 && currentEquity > 0)
         ? (currentDd / currentEquity) * 100
         : 0.0;
@@ -368,22 +414,36 @@ class AnalyticsEngine {
       currentDrawdown: currentDd,
       recoveryNeededPct: recoveryNeededPct,
       equityCurve: curve,
-      rDistribution: includeBreakdowns ? _buildRDistribution(realized) : const [],
-      byWeekday: includeBreakdowns ? _buildWeekdayBreakdown(realized) : const [],
+      rDistribution: includeBreakdowns
+          ? _buildRDistribution(realized)
+          : const [],
+      byWeekday: includeBreakdowns
+          ? _buildWeekdayBreakdown(realized)
+          : const [],
       byHour: includeBreakdowns ? _buildHourBreakdown(realized) : const [],
-      bySetup: !includeBreakdowns ? const [] : _buildBreakdown(
-        realized,
-        (t) => (t.setup != null && t.setup!.trim().isNotEmpty)
-            ? t.setup!.trim()
-            : 'Untagged Setup',
-      ),
-      bySymbol: includeBreakdowns ? _buildBreakdown(realized, (t) => t.symbol) : const [],
-      byHoldingTime: includeBreakdowns ? _buildHoldingTimeBreakdown(realized) : const [],
-      byMarket: includeBreakdowns ? _buildBreakdown(realized, (t) => t.market.label) : const [],
-      byDirection: !includeBreakdowns ? const [] : _buildBreakdown(
-        realized,
-        (t) => t.direction == TradeDirection.long ? 'Long' : 'Short',
-      ),
+      bySetup: !includeBreakdowns
+          ? const []
+          : _buildBreakdown(
+              realized,
+              (t) => (t.setup != null && t.setup!.trim().isNotEmpty)
+                  ? t.setup!.trim()
+                  : 'Untagged Setup',
+            ),
+      bySymbol: includeBreakdowns
+          ? _buildBreakdown(realized, (t) => t.symbol)
+          : const [],
+      byHoldingTime: includeBreakdowns
+          ? _buildHoldingTimeBreakdown(realized)
+          : const [],
+      byMarket: includeBreakdowns
+          ? _buildBreakdown(realized, (t) => t.market.label)
+          : const [],
+      byDirection: !includeBreakdowns
+          ? const []
+          : _buildBreakdown(
+              realized,
+              (t) => t.direction == TradeDirection.long ? 'Long' : 'Short',
+            ),
     );
   }
 

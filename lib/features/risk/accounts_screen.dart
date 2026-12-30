@@ -80,7 +80,8 @@ class AccountsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
         children: [
-          if (activeSummaries.map((s) => s.account.currency).toSet().length > 1) ...[
+          if (activeSummaries.map((s) => s.account.currency).toSet().length >
+              1) ...[
             Builder(
               builder: (context) {
                 final hideBalances = ref.watch(hideBalancesProvider);
@@ -149,8 +150,7 @@ class AccountsScreen extends ConsumerWidget {
                 );
               },
             ),
-          ]
-          else
+          ] else
             AppCard(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -232,26 +232,33 @@ class AccountsScreen extends ConsumerWidget {
                     children: [
                       _MiniMetric(
                         label: 'Realized P&L',
-                        value: AppFormatters.amount(
-                          combined.totalRealizedPnl,
-                          showSign: true,
-                        ),
+                        value: ref.watch(hideBalancesProvider)
+                            ? '••••••'
+                            : AppFormatters.amount(
+                                combined.totalRealizedPnl,
+                                showSign: true,
+                              ),
                         color: c.pnlColor(combined.totalRealizedPnl),
                       ),
                       _MiniMetric(
                         label: 'Today P&L',
-                        value: AppFormatters.amount(
-                          combined.totalTodayPnl,
-                          showSign: true,
-                        ),
+                        value: ref.watch(hideBalancesProvider)
+                            ? '••••••'
+                            : AppFormatters.amount(
+                                combined.totalTodayPnl,
+                                showSign: true,
+                              ),
                         color: c.pnlColor(combined.totalTodayPnl),
                       ),
                       _MiniMetric(
                         label: 'Net Transfers',
-                        value: AppFormatters.amount(
-                          combined.totalDeposits - combined.totalWithdrawals,
-                          showSign: true,
-                        ),
+                        value: ref.watch(hideBalancesProvider)
+                            ? '••••••'
+                            : AppFormatters.amount(
+                                combined.totalDeposits -
+                                    combined.totalWithdrawals,
+                                showSign: true,
+                              ),
                       ),
                     ],
                   ),
@@ -362,10 +369,15 @@ class AccountsScreen extends ConsumerWidget {
           return Consumer(
             builder: (consumerCtx, sheetRef, _) {
               final c = consumerCtx.colors;
+              final hidden = sheetRef.watch(hideBalancesProvider);
+              String money(double n, {bool showSign = false}) => hidden
+                  ? '••••••'
+                  : AppFormatters.amount(n, showSign: showSign);
               final all = sheetRef.watch(accountSummariesProvider);
-              final summary = all
-                  .where((s) => s.account.id == initialSummary.account.id)
-                  .firstOrNull ??
+              final summary =
+                  all
+                      .where((s) => s.account.id == initialSummary.account.id)
+                      .firstOrNull ??
                   lastSummary;
               lastSummary = summary;
               final acc = summary.account;
@@ -423,7 +435,7 @@ class AccountsScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Live Equity: ${AppFormatters.amount(summary.liveEquity)}',
+                                  'Live Equity: ${money(summary.liveEquity)}',
                                   style: tabularStyle(
                                     const TextStyle(
                                       fontSize: 18,
@@ -436,13 +448,11 @@ class AccountsScreen extends ConsumerWidget {
                                   children: [
                                     _MiniMetric(
                                       label: 'Starting',
-                                      value: AppFormatters.amount(
-                                        acc.startingBalance,
-                                      ),
+                                      value: money(acc.startingBalance),
                                     ),
                                     _MiniMetric(
                                       label: 'Deposits',
-                                      value: AppFormatters.amount(
+                                      value: money(
                                         summary.totalDeposits,
                                         showSign: true,
                                       ),
@@ -451,10 +461,8 @@ class AccountsScreen extends ConsumerWidget {
                                     _MiniMetric(
                                       label: 'Withdrawals',
                                       value: summary.totalWithdrawals > 0
-                                          ? AppFormatters.amount(
-                                              -summary.totalWithdrawals,
-                                            )
-                                          : AppFormatters.amount(0),
+                                          ? money(-summary.totalWithdrawals)
+                                          : money(0),
                                       color: summary.totalWithdrawals > 0
                                           ? c.loss
                                           : null,
@@ -464,7 +472,7 @@ class AccountsScreen extends ConsumerWidget {
                                 const Divider(height: 20),
                                 Text(
                                   'Risk Rules: '
-                                  '${risk.effectiveLossLimit != null ? 'Max Loss ${AppFormatters.amount(risk.effectiveLossLimit!)}/day' : 'No loss cap'}'
+                                  '${risk.effectiveLossLimit != null ? 'Max Loss ${money(risk.effectiveLossLimit!)}/day' : 'No loss cap'}'
                                   '  •  '
                                   '${acc.maxTradesPerDay != null ? 'Max ${acc.maxTradesPerDay} trades/day' : 'Unlimited trades'}'
                                   '  •  Default ${acc.defaultRiskPct.toStringAsFixed(1)}% risk',
@@ -625,7 +633,7 @@ class AccountsScreen extends ConsumerWidget {
                                       ),
                                     ),
                                     Text(
-                                      AppFormatters.amount(
+                                      money(
                                         tx.type ==
                                                 AccountTransactionType.deposit
                                             ? tx.amount
@@ -1379,7 +1387,9 @@ class _AccountCard extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Daily loss used: ${riskStatus!.lossUsedPct.round()}% of ${AppFormatters.amount(riskStatus!.effectiveLossLimit!)}',
+              ref.watch(hideBalancesProvider)
+                  ? 'Daily loss used: ••••••'
+                  : 'Daily loss used: ${riskStatus!.lossUsedPct.round()}% of ${AppFormatters.amount(riskStatus!.effectiveLossLimit!)}',
               style: tabularStyle(TextStyle(fontSize: 10, color: c.textMuted)),
             ),
           ],
@@ -1469,13 +1479,17 @@ class _AccountCard extends ConsumerWidget {
       feeCtrl.dispose();
     });
     if (saved != true || !context.mounted) return;
-    await ref.read(accountDefaultsProvider.notifier).setDefaults(
-      acc.id,
-      AccountTradeDefaults(
-        defaultLotSize: lot != null && lot.isFinite && lot > 0 ? lot : null,
-        defaultCommission: fee != null && fee.isFinite && fee >= 0 ? fee : null,
-      ),
-    );
+    await ref
+        .read(accountDefaultsProvider.notifier)
+        .setDefaults(
+          acc.id,
+          AccountTradeDefaults(
+            defaultLotSize: lot != null && lot.isFinite && lot > 0 ? lot : null,
+            defaultCommission: fee != null && fee.isFinite && fee >= 0
+                ? fee
+                : null,
+          ),
+        );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Saved trade defaults for ${acc.name}')),

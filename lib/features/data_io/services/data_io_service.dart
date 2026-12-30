@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart';
 import 'package:excel_plus/excel_plus.dart';
 import 'package:path/path.dart' as p;
@@ -28,17 +28,42 @@ class DataIoService {
 
   final AppDatabase _db;
 
+  static const maxEntryBytes = 25 * 1024 * 1024;
+  static const maxTotalBytes = 100 * 1024 * 1024;
+  static void checkInputSize(int bytes, {bool zip = false}) {
+    final limit = zip ? maxTotalBytes + 2 * 1024 * 1024 : maxEntryBytes;
+    if (bytes > limit) {
+      throw FormatException(
+        'File exceeds ${limit ~/ 1048576} MiB. Split it before importing.',
+      );
+    }
+  }
+
+  static int checkArchiveSize(int total, int size) {
+    if (size > maxEntryBytes || total + size > maxTotalBytes) {
+      throw const FormatException(
+        'Backup limit is 25 MiB per file and 100 MiB total. Reduce screenshots or export JSON.',
+      );
+    }
+    return total + size;
+  }
+
   /// Reads tabular string rows from a `.csv` or `.xlsx` file.
   Future<List<List<String>>> readSpreadsheetRows({
     required Uint8List bytes,
     required String fileName,
   }) async {
+    checkInputSize(bytes.length);
     return Isolate.run(() => _decodeRows(bytes, fileName));
   }
 
   static List<List<String>> _decodeRows(Uint8List bytes, String fileName) {
     final ext = p.extension(fileName).toLowerCase();
     if (ext == '.xlsx' || ext == '.xls') {
+      var expanded = 0;
+      for (final entry in ZipDecoder().decodeBytes(bytes)) {
+        expanded = checkArchiveSize(expanded, entry.size);
+      }
       final workbook = Excel.decodeBytes(bytes);
       if (workbook.tables.isEmpty) return const [];
       final sheet = workbook.tables.values.first;
@@ -46,6 +71,9 @@ class DataIoService {
       for (final row in sheet.rows) {
         final cells = row.map((cell) => _cellToString(cell?.value)).toList();
         if (cells.any((c) => c.trim().isNotEmpty)) {
+          if (rows.length >= 50001) {
+            throw const FormatException('Import up to 50,000 rows at a time.');
+          }
           rows.add(cells);
         }
       }
@@ -509,9 +537,11 @@ class DataIoService {
     final dir = await getTemporaryDirectory();
     final stamp = _fileStamp(DateTime.now());
 
+    final jsonBytes = utf8.encode(jsonStr);
+    checkArchiveSize(0, jsonBytes.length);
     if (!includeScreenshots) {
       final file = File(p.join(dir.path, 'trading_journal_backup_$stamp.json'));
-      await file.writeAsBytes(utf8.encode(jsonStr));
+      await file.writeAsBytes(jsonBytes);
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
@@ -521,10 +551,8 @@ class DataIoService {
       return;
     }
 
-    final archive = Archive();
-    final jsonBytes = utf8.encode(jsonStr);
-    archive.addFile(ArchiveFile('backup.json', jsonBytes.length, jsonBytes));
-
+    var total = jsonBytes.length;
+    final images = <File>[];
     final docs = await getApplicationDocumentsDirectory();
     final screenshotsRoot = p.normalize(p.join(docs.path, 'screenshots'));
     final addedNames = <String>{};
@@ -535,8 +563,8 @@ class DataIoService {
       if (!f.existsSync()) return;
       final base = p.basename(normalized);
       if (!addedNames.add(base)) return;
-      final bytes = await f.readAsBytes();
-      archive.addFile(ArchiveFile('screenshots/$base', bytes.length, bytes));
+      total = checkArchiveSize(total, await f.length());
+      images.add(f);
     }
 
     final attachRows = await (_db.select(
@@ -552,9 +580,21 @@ class DataIoService {
       await addImageIfExists(e.filePath);
     }
 
-    final zipBytes = await Isolate.run(() => ZipEncoder().encode(archive));
     final file = File(p.join(dir.path, 'trading_journal_backup_$stamp.zip'));
-    await file.writeAsBytes(zipBytes);
+    await Isolate.run(() async {
+      final zip = ZipFileEncoder()..create(file.path);
+      try {
+        zip.addArchiveFile(
+          ArchiveFile('backup.json', jsonBytes.length, jsonBytes),
+        );
+        for (final image in images) {
+          await zip.addFile(image, 'screenshots/${p.basename(image.path)}');
+        }
+      } finally {
+        await zip.close();
+      }
+    });
+    checkInputSize(await file.length(), zip: true);
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path)],
@@ -568,11 +608,16 @@ class DataIoService {
     required Uint8List bytes,
     required String fileName,
     bool syncMerge = false,
+    Map<String, String> downloadedImages = const {},
   }) async {
-    const maxEntryBytes = 25 * 1024 * 1024; // 25 MB per entry
-    const maxTotalBytes = 100 * 1024 * 1024; // 100 MB total decompressed
+    if (!syncMerge) {
+      checkInputSize(
+        bytes.length,
+        zip: p.extension(fileName).toLowerCase() == '.zip',
+      );
+    }
     String rawJson;
-    final restoredFiles = <String, String>{};
+    final restoredFiles = <String, String>{if (syncMerge) ...downloadedImages};
     final pendingImages = <String, List<int>>{};
 
     final ext = p.extension(fileName).toLowerCase();
@@ -584,15 +629,7 @@ class DataIoService {
       var totalUnpacked = 0;
       for (final file in archive) {
         if (!file.isFile) continue;
-        if (file.size > maxEntryBytes) {
-          throw const FormatException('ZIP entry exceeds 25 MB safety limit.');
-        }
-        totalUnpacked += file.size;
-        if (totalUnpacked > maxTotalBytes) {
-          throw const FormatException(
-            'ZIP archive exceeds 100 MB decompressed safety limit.',
-          );
-        }
+        totalUnpacked = checkArchiveSize(totalUnpacked, file.size);
         final normalized = file.name.replaceAll('\\', '/');
         if (normalized == 'backup.json' ||
             normalized.endsWith('/backup.json')) {

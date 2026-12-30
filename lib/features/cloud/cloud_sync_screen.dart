@@ -102,11 +102,11 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Account & Data?'),
+        title: const Text('Delete journal data?'),
         content: const Text(
           'This removes your cloud records (if signed in), wipes local journal '
           'data, and clears encrypted API keys from this device. Export a ZIP '
-          'backup first if you want a copy.',
+          'backup first. Your sign-in account remains active.',
         ),
         actions: [
           TextButton(
@@ -119,7 +119,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
               foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete Everything'),
+            child: const Text('Delete Journal Data'),
           ),
         ],
       ),
@@ -127,7 +127,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
     if (confirmed != true || !mounted) return;
     await _runAction(
       () => ref.read(cloudSessionProvider.notifier).deleteAccountAndWipeLocal(),
-      'Account data deleted and local database cleared.',
+      'Journal data cleared. Sign-in account retained.',
     );
   }
 
@@ -462,7 +462,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
                   ),
                   onPressed: _busy ? null : _confirmDeleteAccount,
                   icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                  label: const Text('Delete Account & Wipe Local Data'),
+                  label: const Text('Delete Journal & Wipe Local Data'),
                 ),
               ),
             ],
@@ -735,9 +735,7 @@ class _BrokerAdapterCardState extends ConsumerState<_BrokerAdapterCard> {
   BrokerConnectionConfig? get config => widget.config;
   String? get targetAccountId => widget.targetAccountId;
 
-  Future<void> _openCredentialsDialog(
-    BuildContext context,
-  ) async {
+  Future<void> _openCredentialsDialog(BuildContext context) async {
     final ctrls = {
       for (final f in adapter.requiredFields)
         f.key: TextEditingController(text: config?.credentials[f.key] ?? ''),
@@ -758,10 +756,7 @@ class _BrokerAdapterCardState extends ConsumerState<_BrokerAdapterCard> {
               children: [
                 Text(
                   adapter.authMethodLabel,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: ctx.colors.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: ctx.colors.textMuted),
                 ),
                 const SizedBox(height: 12),
                 for (final f in adapter.requiredFields) ...[
@@ -788,7 +783,9 @@ class _BrokerAdapterCardState extends ConsumerState<_BrokerAdapterCard> {
           ),
           actions: [
             TextButton(
-              onPressed: saving ? null : () => Navigator.of(dialogCtx).pop(false),
+              onPressed: saving
+                  ? null
+                  : () => Navigator.of(dialogCtx).pop(false),
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -800,7 +797,8 @@ class _BrokerAdapterCardState extends ConsumerState<_BrokerAdapterCard> {
                         dialogError = null;
                       });
                       final creds = {
-                        for (final e in ctrls.entries) e.key: e.value.text.trim(),
+                        for (final e in ctrls.entries)
+                          e.key: e.value.text.trim(),
                       };
                       try {
                         await ref

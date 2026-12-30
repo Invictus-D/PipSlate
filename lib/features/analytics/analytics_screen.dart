@@ -902,7 +902,7 @@ class _BreakdownList extends StatelessWidget {
 
 final _dailyResults = Provider.autoDispose((ref) {
   final totals = <DateTime, double>{};
-  for (final trade in ref.watch(filteredDashboardTradesProvider)) {
+  for (final trade in ref.watch(filteredExitSlicesProvider)) {
     for (final slice in trade.byExitDay) {
       if (slice.status != TradeStatus.closed) continue;
       final day = DateUtils.dateOnly((slice.exitAt ?? slice.entryAt).toLocal());

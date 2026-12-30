@@ -54,6 +54,9 @@ class CsvCodecSimple {
       row.add(field.toString());
       field.clear();
       final isBlank = row.length == 1 && row.first.trim().isEmpty;
+      if (!isBlank && rows.length >= 50001) {
+        throw const FormatException('Import up to 50,000 rows at a time.');
+      }
       if (!isBlank) rows.add(row);
       row = <String>[];
     }
