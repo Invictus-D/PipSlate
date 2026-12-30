@@ -85,9 +85,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, dockInset(context)),
-        children: [
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, dockInset(context)),
+            sliver: SliverList.list(
+              children: [
           const GlobalAnalyticsFilterBar(),
           const SizedBox(height: 16),
 
@@ -485,6 +488,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               },
             ),
           ],
+              ],
+            ),
+          ),
         ],
       ),
     );

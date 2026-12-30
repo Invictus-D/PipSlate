@@ -135,7 +135,7 @@ final _analyticsCapitalProvider = Provider<double>((ref) {
 final overviewReportProvider = FutureProvider<AnalyticsReport>((ref) {
   final trades = ref.watch(filteredDashboardTradesProvider);
   final capital = ref.watch(_analyticsCapitalProvider);
-  if (trades.length < 500) {
+  if (trades.length < 250) {
     return AnalyticsEngine.buildReport(
       trades, startingCapital: capital, includeBreakdowns: false,
     );
@@ -157,7 +157,7 @@ Future<AnalyticsReport> _computeReport(
 final analyticsReportProvider = FutureProvider.autoDispose<AnalyticsReport>((ref) {
   final trades = ref.watch(filteredDashboardTradesProvider);
   final capital = ref.watch(_analyticsCapitalProvider);
-  if (trades.length < 500) {
+  if (trades.length < 250) {
     return AnalyticsEngine.buildReport(trades, startingCapital: capital);
   }
   return _computeReport(trades, capital);

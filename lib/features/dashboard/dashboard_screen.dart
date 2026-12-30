@@ -111,10 +111,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       return AppFormatters.money(amount, currency: currency, showSign: sign);
     }
 
-    final status = ref.watch(allTradesStreamProvider);
+    final hasTradesError = ref.watch(
+      allTradesStreamProvider.select((v) => v.hasError),
+    );
     final ready =
-        status.hasValue &&
-        ref.watch(accountTransactionsStreamProvider).hasValue &&
+        ref.watch(allTradesStreamProvider.select((v) => v.hasValue)) &&
+        ref.watch(accountTransactionsStreamProvider.select((v) => v.hasValue)) &&
         summaries.isNotEmpty;
     return Scaffold(
       body: Stack(
@@ -212,7 +214,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        if (status.hasError)
+                        if (hasTradesError)
                           const Text('Could not load trade history')
                         else if (!ready)
                           const Center(
