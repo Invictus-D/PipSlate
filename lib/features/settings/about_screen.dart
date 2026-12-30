@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/glass_pill_button.dart';
 
 /// Play Store-ready About, Developer Info, Privacy Policy, Terms & Disclaimer,
 /// Data Safety summary, Tech Stack & Open Source Licenses page.
@@ -12,22 +13,16 @@ class AboutScreen extends StatelessWidget {
   static const _appName = 'PipSlate';
   static const _version = '0.1.0+1';
   static const _packageName = 'com.app.PipSlate';
-  static const _developerName = 'suSO';
+  static const _developerName = 'Deepak';
   static const _githubUser = '@Invictus-D';
   static const _repoUrl = 'https://github.com/Invictus-D/PipSlate';
 
   static const _techStack = <(String, String)>[
-    ('Flutter & Dart', 'BSD 3-Clause License'),
-    ('Riverpod (flutter_riverpod)', 'MIT License'),
-    ('GoRouter (go_router)', 'BSD 3-Clause License'),
-    ('Drift & SQLite', 'MIT / Public Domain'),
-    ('fl_chart', 'MIT License'),
-    ('DM Sans Font (Google Fonts)', 'SIL Open Font License 1.1'),
-    ('Supabase Flutter (optional sync)', 'MIT License'),
-    ('flutter_secure_storage', 'BSD 3-Clause License'),
-    ('image_picker & file_picker', 'Apache 2.0 / MIT License'),
-    ('pdf, printing, archive, excel_plus', 'Apache 2.0 / MIT License'),
-    ('shared_preferences & path_provider', 'BSD 3-Clause License'),
+    ('Flutter & Dart', 'BSD 3-Clause'),
+    ('Riverpod', 'MIT'),
+    ('GoRouter', 'BSD 3-Clause'),
+    ('Drift (SQLite)', 'MIT'),
+    ('fl_chart', 'MIT'),
   ];
 
   void _copy(BuildContext context, String value, String label) {
@@ -45,18 +40,20 @@ class AboutScreen extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
       builder: (ctx) {
         final c = ctx.colors;
-        return SafeArea(
-          child: DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.72,
-            minChildSize: 0.45,
-            maxChildSize: 0.92,
-            builder: (_, scrollCtrl) => ListView(
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.72,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          builder: (_, scrollCtrl) => SafeArea(
+            top: false,
+            child: ListView(
               controller: scrollCtrl,
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
                 Text(title, style: Theme.of(ctx).textTheme.titleLarge),
                 const SizedBox(height: 14),
@@ -80,9 +77,10 @@ class AboutScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                 ],
-                FilledButton(
+                GlassPillButton(
+                  height: 46,
+                  label: 'Close',
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Close'),
                 ),
               ],
             ),
@@ -230,7 +228,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                       (
                         '6. Contact',
-                        'Developer: suSO (GitHub: @Invictus-D)\nRepository: https://github.com/Invictus-D/PipSlate',
+                        'Developer: Deepak (GitHub: @Invictus-D)\nRepository: https://github.com/Invictus-D/PipSlate',
                       ),
                     ],
                   ),
@@ -296,7 +294,7 @@ class AboutScreen extends StatelessWidget {
                     context: context,
                     applicationName: _appName,
                     applicationVersion: _version,
-                    applicationLegalese: '© 2026 suSO (@Invictus-D)',
+                    applicationLegalese: '© 2026 Deepak (@Invictus-D)',
                   ),
                 ),
               ],
@@ -410,12 +408,17 @@ class _InfoRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: c.textSecondary,
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: c.textSecondary,
+                ),
               ),
             ),
             const SizedBox(width: 4),

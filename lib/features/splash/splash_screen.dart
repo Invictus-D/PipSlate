@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/seed/private_journal.dart';
 import '../trades/application/trades_controller.dart';
 
 const kSetupCompleteKey = 'pipslate_setup_complete';
@@ -43,13 +44,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   Future<void> _runSequence() async {
     final prefsFuture = SharedPreferences.getInstance();
     // Open the existing local database while the splash animation runs.
-    prefsFuture
-        .then((prefs) {
-          if (mounted && (prefs.getBool(kSetupCompleteKey) ?? false)) {
-            ref.read(allTradesStreamProvider.future).ignore();
-          }
-        })
-        .ignore();
+    prefsFuture.then((prefs) {
+      if (mounted && (prefs.getBool(kSetupCompleteKey) ?? false)) {
+        ref.read(allTradesStreamProvider.future).ignore();
+      }
+    }).ignore();
 
     await _introController.forward();
     if (!mounted) return;
@@ -63,7 +62,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     }
     if (!mounted) return;
 
-    if (setupDone) {
+    if (setupDone || PrivateJournal.enabled) {
       context.go('/home');
     } else {
       context.go('/setup');

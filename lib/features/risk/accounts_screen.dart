@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/seed/private_journal.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
@@ -80,31 +81,77 @@ class AccountsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
         children: [
-          if (activeSummaries.map((s) => s.account.currency).toSet().length > 1)
-            for (final currency
-                in activeSummaries.map((s) => s.account.currency).toSet())
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('Live equity · $currency'),
-                    trailing: Text(
-                      AppFormatters.money(
-                        activeSummaries
-                            .where((s) => s.account.currency == currency)
-                            .fold<double>(0, (v, s) => v + s.liveEquity),
-                        currency: currency,
+          if (activeSummaries.map((s) => s.account.currency).toSet().length >
+              1) ...[
+            Builder(
+              builder: (context) {
+                final hideBalances = ref.watch(hideBalancesProvider);
+                final currencies = activeSummaries
+                    .map((s) => s.account.currency)
+                    .toSet()
+                    .toList();
+                return Column(
+                  children: [
+                    for (var i = 0; i < currencies.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: AppCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('Live equity · ${currencies[i]}'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  hideBalances
+                                      ? '••••••'
+                                      : AppFormatters.money(
+                                          activeSummaries
+                                              .where(
+                                                (s) =>
+                                                    s.account.currency ==
+                                                    currencies[i],
+                                              )
+                                              .fold<double>(
+                                                0,
+                                                (v, s) => v + s.liveEquity,
+                                              ),
+                                          currency: currencies[i],
+                                        ),
+                                ),
+                                if (i == 0) ...[
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: hideBalances
+                                        ? 'Show balances'
+                                        : 'Hide balances',
+                                    onPressed: () => ref
+                                        .read(hideBalancesProvider.notifier)
+                                        .toggle(),
+                                    icon: Icon(
+                                      hideBalances
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      size: 18,
+                                      color: c.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-              )
-          else
+                  ],
+                );
+              },
+            ),
+          ] else
             AppCard(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -181,64 +228,38 @@ class AccountsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (ref.watch(hasMixedCurrenciesProvider)) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.warningSoft,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 15,
-                            color: c.warning,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Mixed currencies across accounts — view individual cards below.',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: c.warning,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
                       _MiniMetric(
                         label: 'Realized P&L',
-                        value: AppFormatters.amount(
-                          combined.totalRealizedPnl,
-                          showSign: true,
-                        ),
+                        value: ref.watch(hideBalancesProvider)
+                            ? '••••••'
+                            : AppFormatters.amount(
+                                combined.totalRealizedPnl,
+                                showSign: true,
+                              ),
                         color: c.pnlColor(combined.totalRealizedPnl),
                       ),
                       _MiniMetric(
                         label: 'Today P&L',
-                        value: AppFormatters.amount(
-                          combined.totalTodayPnl,
-                          showSign: true,
-                        ),
+                        value: ref.watch(hideBalancesProvider)
+                            ? '••••••'
+                            : AppFormatters.amount(
+                                combined.totalTodayPnl,
+                                showSign: true,
+                              ),
                         color: c.pnlColor(combined.totalTodayPnl),
                       ),
                       _MiniMetric(
                         label: 'Net Transfers',
-                        value: AppFormatters.amount(
-                          combined.totalDeposits - combined.totalWithdrawals,
-                          showSign: true,
-                        ),
+                        value: ref.watch(hideBalancesProvider)
+                            ? '••••••'
+                            : AppFormatters.amount(
+                                combined.totalDeposits -
+                                    combined.totalWithdrawals,
+                                showSign: true,
+                              ),
                       ),
                     ],
                   ),
@@ -335,6 +356,7 @@ class AccountsScreen extends ConsumerWidget {
     WidgetRef ref,
     AccountBalanceSummary initialSummary,
   ) async {
+    var lastSummary = initialSummary;
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -348,13 +370,17 @@ class AccountsScreen extends ConsumerWidget {
           return Consumer(
             builder: (consumerCtx, sheetRef, _) {
               final c = consumerCtx.colors;
+              final hidden = sheetRef.watch(hideBalancesProvider);
+              String money(double n, {bool showSign = false}) => hidden
+                  ? '••••••'
+                  : AppFormatters.amount(n, showSign: showSign);
               final all = sheetRef.watch(accountSummariesProvider);
-              final summary = all
-                  .where((s) => s.account.id == initialSummary.account.id)
-                  .firstOrNull;
-              if (summary == null) {
-                return const SizedBox.shrink();
-              }
+              final summary =
+                  all
+                      .where((s) => s.account.id == initialSummary.account.id)
+                      .firstOrNull ??
+                  lastSummary;
+              lastSummary = summary;
               final acc = summary.account;
               final risk = RiskEngine.evaluateDailyRisk(summary: summary);
               final txs =
@@ -381,7 +407,7 @@ class AccountsScreen extends ConsumerWidget {
                                   ).textTheme.titleLarge,
                                 ),
                                 Text(
-                                  '${acc.broker ?? 'No broker'} • ${_marketTypes[acc.marketType] ?? acc.marketType} • ${acc.currency}',
+                                  '${acc.broker ?? 'No broker'} • ${_marketTypes[acc.marketType] ?? acc.marketType} • ${acc.currency}${PrivateJournal.enabled && acc.id == 'challenge-usd' ? ' • ${PrivateJournal.label}' : ''}',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: c.textMuted,
@@ -410,7 +436,7 @@ class AccountsScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Live Equity: ${AppFormatters.amount(summary.liveEquity)}',
+                                  'Live Equity: ${money(summary.liveEquity)}',
                                   style: tabularStyle(
                                     const TextStyle(
                                       fontSize: 18,
@@ -423,13 +449,11 @@ class AccountsScreen extends ConsumerWidget {
                                   children: [
                                     _MiniMetric(
                                       label: 'Starting',
-                                      value: AppFormatters.amount(
-                                        acc.startingBalance,
-                                      ),
+                                      value: money(acc.startingBalance),
                                     ),
                                     _MiniMetric(
                                       label: 'Deposits',
-                                      value: AppFormatters.amount(
+                                      value: money(
                                         summary.totalDeposits,
                                         showSign: true,
                                       ),
@@ -438,10 +462,8 @@ class AccountsScreen extends ConsumerWidget {
                                     _MiniMetric(
                                       label: 'Withdrawals',
                                       value: summary.totalWithdrawals > 0
-                                          ? AppFormatters.amount(
-                                              -summary.totalWithdrawals,
-                                            )
-                                          : AppFormatters.amount(0),
+                                          ? money(-summary.totalWithdrawals)
+                                          : money(0),
                                       color: summary.totalWithdrawals > 0
                                           ? c.loss
                                           : null,
@@ -451,7 +473,7 @@ class AccountsScreen extends ConsumerWidget {
                                 const Divider(height: 20),
                                 Text(
                                   'Risk Rules: '
-                                  '${risk.effectiveLossLimit != null ? 'Max Loss ${AppFormatters.amount(risk.effectiveLossLimit!)}/day' : 'No loss cap'}'
+                                  '${risk.effectiveLossLimit != null ? 'Max Loss ${money(risk.effectiveLossLimit!)}/day' : 'No loss cap'}'
                                   '  •  '
                                   '${acc.maxTradesPerDay != null ? 'Max ${acc.maxTradesPerDay} trades/day' : 'Unlimited trades'}'
                                   '  •  Default ${acc.defaultRiskPct.toStringAsFixed(1)}% risk',
@@ -612,7 +634,7 @@ class AccountsScreen extends ConsumerWidget {
                                       ),
                                     ),
                                     Text(
-                                      AppFormatters.amount(
+                                      money(
                                         tx.type ==
                                                 AccountTransactionType.deposit
                                             ? tx.amount
@@ -683,51 +705,93 @@ class AccountsScreen extends ConsumerWidget {
     AccountModel acc,
   ) async {
     final c = context.colors;
-    final confirmed = await showDialog<bool>(
+    final messenger = ScaffoldMessenger.of(context);
+    final rootNav = Navigator.of(sheetCtx, rootNavigator: true);
+    final sheetRoute = ModalRoute.of(sheetCtx);
+    var isDeleting = false;
+
+    await showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Delete Account?'),
-        content: Text(
-          'Delete "${acc.name}" and its trades/transactions? Your last active account cannot be deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: c.loss,
-              foregroundColor: Theme.of(dialogCtx).brightness == Brightness.dark
-                  ? Colors.black
-                  : Colors.white,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => PopScope(
+          canPop: !isDeleting,
+          child: AlertDialog(
+            title: const Text('Delete Account?'),
+            content: Text(
+              'Delete "${acc.name}" and its trades/transactions? Your last active account cannot be deleted.',
             ),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Delete'),
+            actions: [
+              TextButton(
+                onPressed: isDeleting
+                    ? null
+                    : () => Navigator.of(dialogCtx).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.loss,
+                  foregroundColor:
+                      Theme.of(dialogCtx).brightness == Brightness.dark
+                      ? Colors.black
+                      : Colors.white,
+                ),
+                onPressed: isDeleting
+                    ? null
+                    : () async {
+                        setDialogState(() => isDeleting = true);
+                        try {
+                          await ref
+                              .read(accountActionsProvider)
+                              .deleteAccount(acc.id);
+                          if (context.mounted) {
+                            if (ref.read(activeAccountIdProvider) == acc.id) {
+                              ref
+                                  .read(activeAccountIdProvider.notifier)
+                                  .select(null);
+                            }
+                            if (ref.read(dashboardFilterProvider).accountId ==
+                                acc.id) {
+                              ref
+                                  .read(dashboardFilterProvider.notifier)
+                                  .setAccount(null);
+                            }
+                          }
+                          if (sheetRoute != null && sheetRoute.isActive) {
+                            rootNav.removeRoute(sheetRoute);
+                          }
+                          if (dialogCtx.mounted) {
+                            Navigator.of(dialogCtx).pop();
+                          }
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('Deleted "${acc.name}"')),
+                          );
+                        } on StateError catch (err) {
+                          if (dialogCtx.mounted) {
+                            Navigator.of(dialogCtx).pop();
+                          }
+                          if (context.mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text(err.message)),
+                            );
+                          }
+                        } catch (err) {
+                          if (dialogCtx.mounted) {
+                            setDialogState(() => isDeleting = false);
+                          }
+                          if (context.mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text('Delete failed: $err')),
+                            );
+                          }
+                        }
+                      },
+                child: Text(isDeleting ? 'Deleting...' : 'Delete'),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
-    if (confirmed != true || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(accountActionsProvider).deleteAccount(acc.id);
-      if (!sheetCtx.mounted) return;
-      if (ref.read(activeAccountIdProvider) == acc.id) {
-        ref.read(activeAccountIdProvider.notifier).select(null);
-      }
-      if (ref.read(dashboardFilterProvider).accountId == acc.id) {
-        ref.read(dashboardFilterProvider.notifier).setAccount(null);
-      }
-      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text('Deleted "${acc.name}"')),
-      );
-    } on StateError catch (err) {
-      if (context.mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(err.message)));
-      }
-    }
   }
 
   static Future<void> _openAddTransactionDialog(
@@ -919,6 +983,26 @@ class AccountsScreen extends ConsumerWidget {
                               );
                               return;
                             }
+                            bool invalidDouble(TextEditingController c) =>
+                                c.text.trim().isNotEmpty &&
+                                double.tryParse(c.text.trim()) == null;
+                            final badMaxTrades =
+                                maxTradesCtrl.text.trim().isNotEmpty &&
+                                int.tryParse(maxTradesCtrl.text.trim()) == null;
+                            if (invalidDouble(startCtrl) ||
+                                invalidDouble(lossLimitCtrl) ||
+                                invalidDouble(lossPctCtrl) ||
+                                invalidDouble(riskPctCtrl) ||
+                                badMaxTrades) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Enter valid numbers for balance and risk limits.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
                             Navigator.of(sheetCtx).pop(true);
                           },
                         ),
@@ -999,7 +1083,7 @@ class AccountsScreen extends ConsumerWidget {
                                   isExpanded: true,
                                   initialValue: _currencies.contains(currency)
                                       ? currency
-                                      : 'INR',
+                                      : 'USD',
                                   items: _currencies
                                       .map(
                                         (cur) => DropdownMenuItem(
@@ -1304,7 +1388,9 @@ class _AccountCard extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Daily loss used: ${riskStatus!.lossUsedPct.round()}% of ${AppFormatters.amount(riskStatus!.effectiveLossLimit!)}',
+              ref.watch(hideBalancesProvider)
+                  ? 'Daily loss used: ••••••'
+                  : 'Daily loss used: ${riskStatus!.lossUsedPct.round()}% of ${AppFormatters.amount(riskStatus!.effectiveLossLimit!)}',
               style: tabularStyle(TextStyle(fontSize: 10, color: c.textMuted)),
             ),
           ],
@@ -1394,13 +1480,17 @@ class _AccountCard extends ConsumerWidget {
       feeCtrl.dispose();
     });
     if (saved != true || !context.mounted) return;
-    await ref.read(accountDefaultsProvider.notifier).setDefaults(
-      acc.id,
-      AccountTradeDefaults(
-        defaultLotSize: lot != null && lot.isFinite && lot > 0 ? lot : null,
-        defaultCommission: fee != null && fee.isFinite && fee >= 0 ? fee : null,
-      ),
-    );
+    await ref
+        .read(accountDefaultsProvider.notifier)
+        .setDefaults(
+          acc.id,
+          AccountTradeDefaults(
+            defaultLotSize: lot != null && lot.isFinite && lot > 0 ? lot : null,
+            defaultCommission: fee != null && fee.isFinite && fee >= 0
+                ? fee
+                : null,
+          ),
+        );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Saved trade defaults for ${acc.name}')),

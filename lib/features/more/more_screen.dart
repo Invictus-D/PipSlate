@@ -26,6 +26,7 @@ class MoreScreen extends ConsumerWidget {
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
+      isScrollControlled: true,
       builder: (sheetCtx) => Consumer(
         builder: (ctx, sheetRef, _) {
           final settings = sheetRef.watch(remindersProvider);
@@ -35,7 +36,7 @@ class MoreScreen extends ConsumerWidget {
             minute: settings.dailyMinute,
           ).format(ctx);
           return SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -71,7 +72,7 @@ class MoreScreen extends ConsumerWidget {
                               minute: settings.dailyMinute,
                             ),
                           );
-                          if (picked == null) return;
+                          if (picked == null || !ctx.mounted) return;
                           await notifier.update(
                             settings.copyWith(
                               dailyHour: picked.hour,
@@ -124,6 +125,8 @@ class MoreScreen extends ConsumerWidget {
     String? pickedSourcePath;
     var clearAvatar = false;
     var hasAvatar = profile.hasAvatarFile;
+    var saving = false;
+    String? nameError;
 
     try {
       await showModalBottomSheet<void>(
@@ -131,8 +134,9 @@ class MoreScreen extends ConsumerWidget {
         useRootNavigator: true,
         isScrollControlled: true,
         builder: (sheetCtx) {
-          return StatefulBuilder(
-            builder: (ctx, setSheetState) {
+          return Consumer(
+            builder: (consumerCtx, sheetRef, _) => StatefulBuilder(
+              builder: (ctx, setSheetState) {
               final c = ctx.colors;
               final hasPhoto = !clearAvatar && hasAvatar && avatarPath != null;
               return SafeArea(
@@ -197,6 +201,11 @@ class MoreScreen extends ConsumerWidget {
                                           cacheWidth: 192,
                                           cacheHeight: 192,
                                           fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Icon(
+                                            Icons.person_rounded,
+                                            size: 30,
+                                            color: c.textMuted,
+                                          ),
                                         )
                                       : Icon(
                                           Icons.person_rounded,
@@ -234,8 +243,14 @@ class MoreScreen extends ConsumerWidget {
                               label: 'Display Name',
                               child: TextField(
                                 controller: nameCtrl,
-                                decoration: const InputDecoration(
+                                onChanged: (_) {
+                                  if (nameError != null) {
+                                    setSheetState(() => nameError = null);
+                                  }
+                                },
+                                decoration: InputDecoration(
                                   hintText: 'Your name',
+                                  errorText: nameError,
                                 ),
                               ),
                             ),
@@ -287,22 +302,51 @@ class MoreScreen extends ConsumerWidget {
                         width: double.infinity,
                         child: GlassPillButton(
                           height: 48,
+                          isLoading: saving,
                           label: 'Save Profile',
-                          onPressed: () async {
-                            String? savedAvatar = avatarPath;
-                            if (!clearAvatar && pickedSourcePath != null) {
-                              savedAvatar = await persistAvatarFile(
-                                pickedSourcePath!,
-                              );
-                            }
-                            await ref.read(traderProfileProvider.notifier).save(
-                                  name: nameCtrl.text,
-                                  style: style,
-                                  avatarPath: savedAvatar,
-                                  clearAvatar: clearAvatar,
-                                );
-                            if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                          },
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  if (nameCtrl.text.trim().isEmpty) {
+                                    setSheetState(
+                                      () => nameError = 'Enter your name',
+                                    );
+                                    return;
+                                  }
+                                  setSheetState(() => saving = true);
+                                  try {
+                                    String? savedAvatar = avatarPath;
+                                    if (!clearAvatar &&
+                                        pickedSourcePath != null) {
+                                      savedAvatar = await persistAvatarFile(
+                                        pickedSourcePath!,
+                                      );
+                                    }
+                                    if (!sheetCtx.mounted) return;
+                                    await sheetRef
+                                        .read(traderProfileProvider.notifier)
+                                        .save(
+                                          name: nameCtrl.text,
+                                          style: style,
+                                          avatarPath: savedAvatar,
+                                          clearAvatar: clearAvatar,
+                                        );
+                                    if (sheetCtx.mounted) {
+                                      Navigator.of(sheetCtx).pop();
+                                    }
+                                  } catch (e) {
+                                    if (ctx.mounted) {
+                                      setSheetState(() => saving = false);
+                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Could not save profile: $e',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
                         ),
                       ),
                     ],
@@ -310,11 +354,12 @@ class MoreScreen extends ConsumerWidget {
                 ),
               );
             },
+          ),
           );
         },
       );
     } finally {
-      nameCtrl.dispose();
+      Future<void>.delayed(const Duration(milliseconds: 300), nameCtrl.dispose);
     }
   }
 
@@ -349,6 +394,11 @@ class MoreScreen extends ConsumerWidget {
                           fit: BoxFit.cover,
                           cacheWidth: 156,
                           cacheHeight: 156,
+                          errorBuilder: (_, _, _) => Icon(
+                            Icons.person_rounded,
+                            size: 26,
+                            color: c.textMuted,
+                          ),
                         )
                       : Icon(
                           Icons.person_rounded,

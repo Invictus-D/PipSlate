@@ -1,15 +1,16 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import '../../data_io/domain/export_backup_models.dart';
 import '../../data_io/services/data_io_service.dart';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/seed/private_journal.dart';
 import '../domain/cloud_models.dart';
 
 /// Offline-safe Supabase Auth, Postgres bidirectional sync, and Storage
@@ -19,6 +20,8 @@ class SupabaseSyncService {
 
   final AppDatabase _db;
   bool _initialized = false;
+  String? _activeUrl;
+  String? _activeKey;
 
   bool get isInitialized => _initialized;
 
@@ -40,8 +43,14 @@ class SupabaseSyncService {
         'Enter a valid Supabase HTTPS URL and anon/publishable key.',
       );
     }
-    if (_initialized) return;
+    if (_initialized) {
+      if (_activeUrl == trimmedUrl && _activeKey == trimmedKey) return;
+      await Supabase.instance.dispose();
+      _initialized = false;
+    }
     await Supabase.initialize(url: trimmedUrl, publishableKey: trimmedKey);
+    _activeUrl = trimmedUrl;
+    _activeKey = trimmedKey;
     _initialized = true;
   }
 
@@ -102,6 +111,57 @@ class SupabaseSyncService {
     return UserPreferencesModel.fromJson(row);
   }
 
+  // Commit the binding before any network writes or incoming merges.
+  Future<void> bindJournal(String userId, String project) =>
+      _db.transaction(() async {
+        for (final entry in {
+          'cloud_owner_v2': userId,
+          'cloud_project_v2': project,
+        }.entries) {
+          await _db
+              .into(_db.settings)
+              .insert(
+                SettingsCompanion.insert(
+                  key: entry.key,
+                  value: entry.value,
+                  updatedAt: DateTime.now().toUtc(),
+                ),
+                mode: InsertMode.insertOrIgnore,
+              );
+          final owner = await (_db.select(
+            _db.settings,
+          )..where((s) => s.key.equals(entry.key))).getSingle();
+          if (owner.value != entry.value) {
+            throw StateError(
+              'This journal belongs to another cloud account or project.',
+            );
+          }
+        }
+      });
+
+  // Map ordering, local screenshot directories and relation row order differ by device.
+  static String fingerprint(Map<String, dynamic> row) {
+    Object? canonical(Object? v) {
+      if (v is Map) {
+        final keys = v.keys.cast<String>().where((k) => k != '_digest').toList()
+          ..sort();
+        return {
+          for (final k in keys)
+            k: k == 'filePath' && v[k] is String
+                ? p.basename(v[k] as String)
+                : canonical(v[k]),
+        };
+      }
+      if (v is List) {
+        return v.map((e) => jsonEncode(canonical(e))).toList()..sort();
+      }
+      if (v is num && v.isFinite && v == v.truncate()) return v.truncate();
+      return v;
+    }
+
+    return sha256.convert(utf8.encode(jsonEncode(canonical(row)))).toString();
+  }
+
   /// Syncs all local-first journal entities & screenshots to Supabase using
   /// last-write-wins (`updated_at`). Also handles first-login migration seamlessly.
   Future<SyncResultSummary> syncAll({
@@ -113,23 +173,18 @@ class SupabaseSyncService {
       throw StateError('Sign in first to sync with the cloud.');
     }
 
-    final owner = await (_db.select(
-      _db.settings,
-    )..where((s) => s.key.equals('cloud_owner_v2'))).getSingleOrNull();
-    if (owner != null && owner.value != userId) {
-      throw StateError(
-        'This local journal belongs to a different cloud account.',
-      );
-    }
+    await bindJournal(userId, Uri.parse(_activeUrl!).origin);
     final table = client.from('journal_records');
     final metadata = <String, DateTime>{};
+    final digests = <String, String?>{};
     for (int offset = 0; ; offset += 500) {
       final page = await table
-          .select('record_key,updated_at')
+          .select('record_key,updated_at,digest:payload->>_digest')
           .eq('user_id', userId)
           .order('record_key')
           .range(offset, offset + 499);
       for (final r in page) {
+        digests[r['record_key'] as String] = r['digest'] as String?;
         metadata[r['record_key'] as String] = DateTime.parse(
           r['updated_at'] as String,
         );
@@ -153,7 +208,10 @@ class SupabaseSyncService {
         DateTime.parse(record['updatedAt'] as String);
     for (final entry in metadata.entries) {
       final row = records[entry.key];
-      if (row == null || entry.value.isAfter(stamp(row))) {
+      if (row == null ||
+          entry.value.isAfter(stamp(row)) ||
+          (entry.value.isAtSameMomentAs(stamp(row)) &&
+              digests[entry.key] != fingerprint(row))) {
         downloads.add(entry.key);
         if (row != null) conflicts++;
       }
@@ -164,9 +222,18 @@ class SupabaseSyncService {
           .eq('user_id', userId)
           .inFilter('record_key', downloads.skip(i).take(100).toList());
       for (final row in page) {
-        incoming[row['record_key'] as String] = Map<String, dynamic>.from(
-          row['payload'] as Map,
-        );
+        final key = row['record_key'] as String;
+        final remote = Map<String, dynamic>.from(row['payload'] as Map);
+        final current = records[key];
+        if (current != null && stamp(remote).isAtSameMomentAs(stamp(current))) {
+          if (fingerprint(current) != fingerprint(remote)) {
+            throw StateError(
+              'Simultaneous edits to $key. Both versions preserved. Re-save the preferred record and retry sync.',
+            );
+          }
+          continue;
+        }
+        incoming[key] = remote;
       }
     }
 
@@ -262,15 +329,21 @@ class SupabaseSyncService {
         'user_id': userId,
         'record_key': entry.key,
         'updated_at': entry.value['updatedAt'],
-        'payload': entry.value,
+        'payload': {...entry.value, '_digest': fingerprint(entry.value)},
       });
     }
 
+    final verifiedImages = <String, String>{};
     final delta = <String, List<Map<String, dynamic>>>{};
     for (final entry in incoming.entries) {
       final kind = entry.key.split('/').first;
       final row = entry.value;
       for (final image in _images(entry.key, row)) {
+        if (image['deletedAt'] != null ||
+            image['filePath'] == null ||
+            image['filePath'] == '') {
+          continue;
+        }
         final name = p.basename(image['filePath'] as String);
         if (name.isEmpty || name == '.' || name == '..') {
           throw const FormatException('Invalid image name');
@@ -283,7 +356,8 @@ class SupabaseSyncService {
           await temp.rename(dest.path);
           received++;
         }
-        image['filePath'] = dest.path;
+        verifiedImages[name] = dest.path;
+        image['filePath'] = name;
       }
       for (final child in children.keys) {
         final parts = row.remove(child);
@@ -306,6 +380,7 @@ class SupabaseSyncService {
         ),
         fileName: 'cloud.json',
         syncMerge: true,
+        downloadedImages: verifiedImages,
       );
     }
     for (var i = 0; i < outgoing.length; i += 100) {
@@ -314,15 +389,6 @@ class SupabaseSyncService {
         onConflict: 'user_id,record_key',
       );
     }
-    await _db
-        .into(_db.settings)
-        .insertOnConflictUpdate(
-          SettingsCompanion.insert(
-            key: 'cloud_owner_v2',
-            value: userId,
-            updatedAt: DateTime.now().toUtc(),
-          ),
-        );
     return SyncResultSummary(
       uploadedRecords: outgoing.length,
       downloadedRecords: incoming.length,
@@ -382,21 +448,26 @@ class SupabaseSyncService {
     final client = _requireClient();
     final userId = currentUser?.id;
     if (userId != null) {
-      try {
-        final bucket = client.storage.from('screenshots');
+      final bucket = client.storage.from('screenshots');
+      String? previous;
+      while (true) {
         final files = await bucket.list(path: userId);
-        if (files.isNotEmpty) {
-          await bucket.remove(files.map((f) => '$userId/${f.name}').toList());
+        if (files.isEmpty) break;
+        final paths = files.map((f) => '$userId/${f.name}').toList();
+        if (previous == paths.first) {
+          throw StateError('Screenshot cleanup incomplete. Retry deletion.');
         }
-      } catch (_) {}
-      await client.from('journal_records').delete().eq('user_id', userId);
-      await client.from('trades').delete().eq('user_id', userId);
-      try {
-        await client.from('account_transactions').delete().eq('user_id', userId);
-      } catch (_) {}
-      try {
-        await client.from('playbooks').delete().eq('user_id', userId);
-      } catch (_) {}
+        previous = paths.first;
+        await bucket.remove(paths);
+      }
+      for (final name in [
+        'journal_records',
+        'trades',
+        'account_transactions',
+        'playbooks',
+      ]) {
+        await client.from(name).delete().eq('user_id', userId);
+      }
       await client.from('accounts').delete().eq('user_id', userId);
       await client.from('user_profiles').delete().eq('id', userId);
     }
@@ -421,7 +492,9 @@ class SupabaseSyncService {
       await _db.delete(_db.accounts).go();
       await _db.delete(_db.tags).go();
       await _db.delete(_db.mistakes).go();
-      await _db.delete(_db.settings).go();
+      await (_db.delete(
+        _db.settings,
+      )..where((s) => s.key.equals(PrivateJournal.marker).not())).go();
     });
   }
 

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:isolate';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,17 @@ final dataIoServiceProvider = Provider<DataIoService>((ref) {
 /// - Tab 1: CSV / XLSX Import wizard with Forex, CFD and crypto templates, column mapping, preview & FIFO pairing
 /// - Tab 2: Export filtered or all trades to CSV, Excel (`.xlsx`), and PDF Performance Report
 /// - Tab 3: Full local ZIP / JSON backup & safe schema-versioned restore/merge
+Future<Uint8List> _readBounded(PlatformFile file) async {
+  final zip = file.name.toLowerCase().endsWith('.zip');
+  DataIoService.checkInputSize(file.lengthSync() ?? 0, zip: zip);
+  final buffer = BytesBuilder(copy: false);
+  await for (final chunk in file.readAsByteStream()) {
+    DataIoService.checkInputSize(buffer.length + chunk.length, zip: zip);
+    buffer.add(chunk);
+  }
+  return buffer.takeBytes();
+}
+
 class DataIoScreen extends ConsumerWidget {
   const DataIoScreen({super.key});
 
@@ -91,14 +103,14 @@ class _ImportTabState extends ConsumerState<_ImportTab>
       type: FileType.custom,
       allowedExtensions: const ['csv', 'txt', 'xlsx', 'xls'],
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
 
     setState(() {
       _busy = true;
       _lastSummary = null;
     });
     try {
-      final bytes = await picked.readAsBytes();
+      final bytes = await _readBounded(picked);
       final rows = await ref
           .read(dataIoServiceProvider)
           .readSpreadsheetRows(bytes: bytes, fileName: picked.name);
@@ -140,7 +152,8 @@ class _ImportTabState extends ConsumerState<_ImportTab>
 
   Future<void> _runImport() async {
     final accounts =
-        ref.read(accountsStreamProvider).value ?? const <AccountModel>[];
+        ref.read(allAccountsIncludingArchivedProvider).value ??
+        const <AccountModel>[];
     final targetId = accounts.any((a) => a.id == _targetAccountId)
         ? _targetAccountId
         : accounts.firstOrNull?.id;
@@ -515,18 +528,18 @@ class _ImportTabState extends ConsumerState<_ImportTab>
         child: AppGlassDropdown<int?>(
           isExpanded: true,
           initialValue: safeVal,
-        items: [
-          const DropdownMenuItem<int?>(
-            value: null,
-            child: Text('— Unmapped —'),
-          ),
-          for (var i = 0; i < _headers.length; i++)
-            DropdownMenuItem<int?>(
-              value: i,
-              child: Text(_headers[i], overflow: TextOverflow.ellipsis),
+          items: [
+            const DropdownMenuItem<int?>(
+              value: null,
+              child: Text('— Unmapped —'),
             ),
-        ],
-        onChanged: onChanged,
+            for (var i = 0; i < _headers.length; i++)
+              DropdownMenuItem<int?>(
+                value: i,
+                child: Text(_headers[i], overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: onChanged,
         ),
       ),
     );
@@ -759,14 +772,14 @@ class _BackupTabState extends ConsumerState<_BackupTab> {
       type: FileType.custom,
       allowedExtensions: const ['zip', 'json'],
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
 
     setState(() {
       _busy = true;
       _lastRestore = null;
     });
     try {
-      final bytes = await picked.readAsBytes();
+      final bytes = await _readBounded(picked);
       final summary = await ref
           .read(dataIoServiceProvider)
           .restoreFromBackupBytes(bytes: bytes, fileName: picked.name);

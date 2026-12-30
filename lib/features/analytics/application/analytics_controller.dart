@@ -83,10 +83,12 @@ final activeCurrencyProvider = Provider<String?>((ref) {
     if (match.isNotEmpty) return match.first.currency.toUpperCase();
   }
   final distinct = accounts.map((a) => a.currency.toUpperCase()).toSet();
-  return distinct.length == 1 ? distinct.first : accounts.first.currency.toUpperCase();
+  return distinct.length == 1
+      ? distinct.first
+      : accounts.first.currency.toUpperCase();
 });
 
-final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
+final filteredExitSlicesProvider = Provider<List<TradeRecord>>((ref) {
   final trades = ref.watch(allTradesStreamProvider).value ?? const [];
   final filter = ref.watch(dashboardFilterProvider);
   ref.watch(journalDayProvider);
@@ -101,43 +103,58 @@ final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
   return AnalyticsEngine.filterTrades(scoped, normalized);
 });
 
-final _analyticsCapitalProvider = Provider<double>((ref) {
-  final accountId = ref.watch(reportingAccountProvider);
+// Lists and psychology count positions, while charts replay individual days.
+final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
+  return AnalyticsEngine.groupPositions(ref.watch(filteredExitSlicesProvider));
+});
+
+typedef _Capital = (double, List<(DateTime, double)>);
+final _analyticsCapitalProvider = Provider<_Capital>((ref) {
+  ref.watch(journalDayProvider);
+  final id = ref.watch(reportingAccountProvider);
   final accounts =
       ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
-  final summaries = ref.watch(activeAccountSummariesProvider);
-
-  var startingCapital = 0.0;
-  if (summaries.isNotEmpty) {
-    final relevant = accountId == null
-        ? summaries
-        : summaries.where((s) => s.account.id == accountId);
-    for (final s in relevant) {
-      startingCapital += s.account.startingBalance + s.netTransfers;
-    }
-  } else if (accountId == null) {
-    for (final acc in accounts) {
-      startingCapital += acc.startingBalance;
-    }
-  } else {
-    for (final acc in accounts) {
-      if (acc.id == accountId) {
-        startingCapital = acc.startingBalance;
-        break;
-      }
+  final scope = accounts.where((a) => id == null || a.id == id);
+  final ids = scope.map((a) => a.id).toSet();
+  var opening = scope.fold<double>(0, (sum, a) => sum + a.startingBalance);
+  final start = AnalyticsEngine.periodStart(ref.watch(dashboardFilterProvider));
+  if (start != null) {
+    final history =
+        ref.watch(allTradesStreamProvider).value ?? const <TradeRecord>[];
+    for (final t
+        in history
+            .where((t) => ids.contains(t.accountId))
+            .expand((t) => t.byExitDay)) {
+      if (t.exitAt?.isBefore(start) ?? false) opening += t.netPnl;
     }
   }
-
-  return startingCapital;
+  final flows = <(DateTime, double)>[];
+  final transfers =
+      ref.watch(accountTransactionsStreamProvider).value ??
+      const <AccountTransactionModel>[];
+  for (final tx in transfers.where((tx) => ids.contains(tx.accountId))) {
+    final amount = tx.type == AccountTransactionType.deposit
+        ? tx.amount
+        : -tx.amount;
+    if (start != null && tx.occurredAt.isBefore(start)) {
+      opening += amount;
+    } else {
+      flows.add((tx.occurredAt, amount));
+    }
+  }
+  return (opening, flows);
 });
 
 // Keep small journals synchronous and isolate large calculations from gestures.
 final overviewReportProvider = FutureProvider<AnalyticsReport>((ref) {
-  final trades = ref.watch(filteredDashboardTradesProvider);
+  final trades = ref.watch(filteredExitSlicesProvider);
   final capital = ref.watch(_analyticsCapitalProvider);
   if (trades.length < 250) {
     return AnalyticsEngine.buildReport(
-      trades, startingCapital: capital, includeBreakdowns: false,
+      trades,
+      startingCapital: capital.$1,
+      cashFlows: capital.$2,
+      includeBreakdowns: false,
     );
   }
   return _computeReport(trades, capital, includeBreakdowns: false);
@@ -146,19 +163,28 @@ final overviewReportProvider = FutureProvider<AnalyticsReport>((ref) {
 // The closure is created outside the Riverpod callback so it cannot capture ref.
 Future<AnalyticsReport> _computeReport(
   List<TradeRecord> trades,
-  double startingCapital, {
+  _Capital capital, {
   bool includeBreakdowns = true,
-}) => Isolate.run(() => AnalyticsEngine.buildReport(
-  trades,
-  startingCapital: startingCapital,
-  includeBreakdowns: includeBreakdowns,
-));
+}) => Isolate.run(
+  () => AnalyticsEngine.buildReport(
+    trades,
+    startingCapital: capital.$1,
+    cashFlows: capital.$2,
+    includeBreakdowns: includeBreakdowns,
+  ),
+);
 
-final analyticsReportProvider = FutureProvider.autoDispose<AnalyticsReport>((ref) {
-  final trades = ref.watch(filteredDashboardTradesProvider);
+final analyticsReportProvider = FutureProvider.autoDispose<AnalyticsReport>((
+  ref,
+) {
+  final trades = ref.watch(filteredExitSlicesProvider);
   final capital = ref.watch(_analyticsCapitalProvider);
   if (trades.length < 250) {
-    return AnalyticsEngine.buildReport(trades, startingCapital: capital);
+    return AnalyticsEngine.buildReport(
+      trades,
+      startingCapital: capital.$1,
+      cashFlows: capital.$2,
+    );
   }
   return _computeReport(trades, capital);
 });

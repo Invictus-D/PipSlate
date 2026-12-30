@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../features/psychology/domain/psychology_models.dart';
 import '../../features/trades/domain/trade_models.dart';
 import '../seed/demo_seed_data.dart';
+import '../seed/private_journal.dart';
 import '../seed/showcase_seed_data.dart';
 import '../utils/trade_math.dart';
 import 'app_database.dart';
@@ -67,33 +68,34 @@ class DriftTradeRepository implements TradeRepository {
 
     await _db.transaction(() async {
       await _db.batch((batch) {
-        batch.insertAllOnConflictUpdate(_db.accounts, [
-          AccountsCompanion.insert(
-            id: defaultFnoAccountId,
-            name: 'CFD',
-            currency: const Value('USD'),
-            marketType: const Value('cfd'),
-            createdAt: now,
-            updatedAt: now,
-          ),
-          AccountsCompanion.insert(
-            id: defaultEquityAccountId,
-            name: 'Forex',
-            currency: const Value('USD'),
-            marketType: const Value('forex'),
-            createdAt: now,
-            updatedAt: now,
-          ),
-          AccountsCompanion.insert(
-            id: defaultPaperAccountId,
-            name: 'Crypto',
-            currency: const Value('USD'),
-            marketType: const Value('crypto'),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        ]);
-
+        if (!PrivateJournal.enabled) {
+          batch.insertAllOnConflictUpdate(_db.accounts, [
+            AccountsCompanion.insert(
+              id: defaultFnoAccountId,
+              name: 'CFD',
+              currency: const Value('USD'),
+              marketType: const Value('cfd'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+            AccountsCompanion.insert(
+              id: defaultEquityAccountId,
+              name: 'Forex',
+              currency: const Value('USD'),
+              marketType: const Value('forex'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+            AccountsCompanion.insert(
+              id: defaultPaperAccountId,
+              name: 'Crypto',
+              currency: const Value('USD'),
+              marketType: const Value('crypto'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          ]);
+        }
         batch.insertAllOnConflictUpdate(_db.mistakes, [
           for (var i = 0; i < DemoSeedData.defaultMistakes.length; i++)
             MistakesCompanion.insert(
@@ -212,9 +214,10 @@ class DriftTradeRepository implements TradeRepository {
   /// Seeds 48 realistic showcase trades + 7 reviews once when the database
   /// has no user trades yet, leaving existing user journals untouched.
   Future<void> _seedShowcaseIfEmpty() async {
-    final marker = await (_db.select(
-      _db.settings,
-    )..where((s) => s.key.equals(ShowcaseSeedData.markerKey))).getSingleOrNull();
+    final marker =
+        await (_db.select(_db.settings)
+              ..where((s) => s.key.equals(ShowcaseSeedData.markerKey)))
+            .getSingleOrNull();
     if (marker != null) return;
 
     final now = DateTime.now().toUtc();
@@ -440,87 +443,99 @@ class DriftTradeRepository implements TradeRepository {
     var cache = <String, (int, TradeRecord?)>{};
     // Observe writes even when the first page or the total count is unchanged.
     // Each query below reads the same SQLite snapshot, including child tables.
-    return _db.customSelect('SELECT 1 AS journal_changed',
-        readsFrom: {_db.trades}).watch().asyncMap((_) async {
-      final next = <String, (int, TradeRecord?)>{};
-      final result = <TradeRecord>[];
-      final cold = cache.isEmpty;
-      await _db.transaction(() async {
-        Map<String, TagModel>? tags;
-        Map<String, Mistake>? mistakes;
-        int? before;
-        int afterRow = 0;
-        while (true) {
-          // The existing descending date indexes use ascending rowid for ties.
-          // Keep that tie order for partial fills and same-second imports.
-          final fields = cold ? '*' : 'id, revision, entry_at';
-          final scope = accountId == null ? '' : 'AND account_id = ? ';
-          final cursor = before == null
-              ? ''
-              : 'AND entry_at <= ? AND (entry_at < ? OR rowid > ?) ';
-          final page = await _db.customSelect(
-            'SELECT $fields, rowid AS cursor_id FROM trades '
-            'WHERE deleted_at IS NULL $scope$cursor'
-            'ORDER BY entry_at DESC, rowid ASC LIMIT $pageSize',
-            variables: [
-              if (accountId != null) Variable.withString(accountId),
-              if (before != null) ...[
-                Variable.withInt(before),
-                Variable.withInt(before),
-                Variable.withInt(afterRow),
-              ],
-            ],
-          ).get();
-          if (page.isEmpty) break;
-          final changed = <String>[];
-          for (final key in page) {
-            final id = key.read<String>('id');
-            final version = key.read<int>('revision');
-            final old = cache[id];
-            if (old != null && old.$1 == version) {
-              next[id] = old;
-            } else {
-              next[id] = (version, null);
-              changed.add(id);
+    return _db
+        .customSelect('SELECT 1 AS journal_changed', readsFrom: {_db.trades})
+        .watch()
+        .asyncMap((_) async {
+          final next = <String, (int, TradeRecord?)>{};
+          final result = <TradeRecord>[];
+          final cold = cache.isEmpty;
+          await _db.transaction(() async {
+            Map<String, TagModel>? tags;
+            Map<String, Mistake>? mistakes;
+            int? before;
+            int afterRow = 0;
+            while (true) {
+              // The existing descending date indexes use ascending rowid for ties.
+              // Keep that tie order for partial fills and same-second imports.
+              final fields = cold ? '*' : 'id, revision, entry_at';
+              final scope = accountId == null ? '' : 'AND account_id = ? ';
+              final cursor = before == null
+                  ? ''
+                  : 'AND entry_at <= ? AND (entry_at < ? OR rowid > ?) ';
+              final page = await _db
+                  .customSelect(
+                    'SELECT $fields, rowid AS cursor_id FROM trades '
+                    'WHERE deleted_at IS NULL $scope$cursor'
+                    'ORDER BY entry_at DESC, rowid ASC LIMIT $pageSize',
+                    variables: [
+                      if (accountId != null) Variable.withString(accountId),
+                      if (before != null) ...[
+                        Variable.withInt(before),
+                        Variable.withInt(before),
+                        Variable.withInt(afterRow),
+                      ],
+                    ],
+                  )
+                  .get();
+              if (page.isEmpty) break;
+              final changed = <String>[];
+              for (final key in page) {
+                final id = key.read<String>('id');
+                final version = key.read<int>('revision');
+                final old = cache[id];
+                if (old != null && old.$1 == version) {
+                  next[id] = old;
+                } else {
+                  next[id] = (version, null);
+                  changed.add(id);
+                }
+              }
+              if (changed.isNotEmpty) {
+                tags ??= {
+                  for (final t in await (_db.select(
+                    _db.tags,
+                  )..where((t) => t.deletedAt.isNull())).get())
+                    t.id: TagModel(
+                      id: t.id,
+                      name: t.name,
+                      colorHex: t.colorHex ?? '#3B82F6',
+                    ),
+                };
+                mistakes ??= {
+                  for (final m in await (_db.select(
+                    _db.mistakes,
+                  )..where((m) => m.deletedAt.isNull())).get())
+                    m.id: m,
+                };
+                final rows = cold
+                    ? page.map((row) => _db.trades.map(row.data)).toList()
+                    : await (_db.select(
+                        _db.trades,
+                      )..where((t) => t.id.isIn(changed))).get();
+                for (final trade in await _hydrate(rows, tags, mistakes)) {
+                  next[trade.id] = (next[trade.id]!.$1, trade);
+                }
+              }
+              if (page.length < pageSize) break;
+              before = page.last.read<int>('entry_at');
+              afterRow = page.last.read<int>('cursor_id');
             }
+          });
+          cache = next;
+          for (final entry in next.values) {
+            final trade = entry.$2;
+            if (trade != null) result.add(trade);
           }
-          if (changed.isNotEmpty) {
-            tags ??= {
-              for (final t in await (_db.select(_db.tags)
-                    ..where((t) => t.deletedAt.isNull())).get())
-                t.id: TagModel(id: t.id, name: t.name, colorHex: t.colorHex ?? '#3B82F6'),
-            };
-            mistakes ??= {
-              for (final m in await (_db.select(_db.mistakes)
-                    ..where((m) => m.deletedAt.isNull())).get())
-                m.id: m,
-            };
-            final rows = cold
-                ? page.map((row) => _db.trades.map(row.data)).toList()
-                : await (_db.select(_db.trades)
-                    ..where((t) => t.id.isIn(changed))).get();
-            for (final trade in await _hydrate(rows, tags, mistakes)) {
-              next[trade.id] = (next[trade.id]!.$1, trade);
-            }
+          return List<TradeRecord>.unmodifiable(result);
+        })
+        .distinct((a, b) {
+          if (a.length != b.length) return false;
+          for (var i = 0; i < a.length; i++) {
+            if (!identical(a[i], b[i])) return false;
           }
-          if (page.length < pageSize) break;
-          before = page.last.read<int>('entry_at');
-          afterRow = page.last.read<int>('cursor_id');
-        }
-      });
-      cache = next;
-      for (final entry in next.values) {
-        final trade = entry.$2;
-        if (trade != null) result.add(trade);
-      }
-      return List<TradeRecord>.unmodifiable(result);
-    }).distinct((a, b) {
-      if (a.length != b.length) return false;
-      for (var i = 0; i < a.length; i++) {
-        if (!identical(a[i], b[i])) return false;
-      }
-      return true;
-    });
+          return true;
+        });
   }
 
   Future<List<TradeRecord>> _hydrate(
@@ -922,11 +937,7 @@ class DriftTradeRepository implements TradeRepository {
           TradesCompanion(updatedAt: Value(now)),
         );
       }
-      return TagModel(
-        id: tag.id,
-        name: trimmedName,
-        colorHex: tag.colorHex,
-      );
+      return TagModel(id: tag.id, name: trimmedName, colorHex: tag.colorHex);
     });
   }
 

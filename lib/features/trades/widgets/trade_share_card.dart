@@ -12,6 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/trade_math.dart';
+import '../../../core/widgets/glass_pill_button.dart';
 import '../domain/trade_models.dart';
 
 /// Opens a preview sheet with a branded PipSlate trade card (no account balance
@@ -22,6 +23,8 @@ Future<void> showTradeShareCardSheet(
 ) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
+    useSafeArea: true,
     isScrollControlled: true,
     builder: (_) => _TradeShareCardSheet(trade: trade),
   );
@@ -49,11 +52,24 @@ class _TradeShareCardSheetState extends State<_TradeShareCardSheet> {
               as RenderRepaintBoundary?;
       if (boundary == null) return;
       final image = await boundary.toImage(pixelRatio: 3.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
+      final ByteData? byteData;
+      try {
+        byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
       if (byteData == null) return;
       final bytes = byteData.buffer.asUint8List();
       final tempDir = await getTemporaryDirectory();
+      try {
+        await for (final entity in tempDir.list()) {
+          if (entity is File &&
+              p.basename(entity.path).startsWith('pipslate_') &&
+              entity.path.endsWith('.png')) {
+            await entity.delete();
+          }
+        }
+      } catch (_) {}
       final safeSymbol = widget.trade.symbol.replaceAll(
         RegExp(r'[^a-zA-Z0-9_-]'),
         '_',
@@ -97,21 +113,27 @@ class _TradeShareCardSheetState extends State<_TradeShareCardSheet> {
     final retPct = t.returnPct;
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                Text(
-                  'Share Trade Card',
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    'Share Trade Card',
+                    style: Theme.of(context).textTheme.titleMedium,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const Spacer(),
-                Text(
-                  'Balance hidden',
-                  style: TextStyle(fontSize: 11, color: c.textMuted),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Balance hidden',
+                    style: TextStyle(fontSize: 11, color: c.textMuted),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -280,21 +302,17 @@ class _TradeShareCardSheetState extends State<_TradeShareCardSheet> {
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
+              child: GlassPillButton(
+                height: 48,
+                icon: Icons.share_rounded,
+                isLoading: _sharing,
+                label: _sharing ? 'Preparing image…' : 'Share PNG Card',
                 onPressed: _sharing
                     ? null
                     : () {
                         HapticFeedback.selectionClick();
                         _sharePng();
                       },
-                icon: _sharing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.share_rounded, size: 18),
-                label: Text(_sharing ? 'Preparing image…' : 'Share PNG Card'),
               ),
             ),
           ],

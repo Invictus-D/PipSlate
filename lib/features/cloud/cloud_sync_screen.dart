@@ -102,11 +102,11 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Account & Data?'),
+        title: const Text('Delete journal data?'),
         content: const Text(
           'This removes your cloud records (if signed in), wipes local journal '
           'data, and clears encrypted API keys from this device. Export a ZIP '
-          'backup first if you want a copy.',
+          'backup first. Your sign-in account remains active.',
         ),
         actions: [
           TextButton(
@@ -119,7 +119,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
               foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete Everything'),
+            child: const Text('Delete Journal Data'),
           ),
         ],
       ),
@@ -127,7 +127,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
     if (confirmed != true || !mounted) return;
     await _runAction(
       () => ref.read(cloudSessionProvider.notifier).deleteAccountAndWipeLocal(),
-      'Account data deleted and local database cleared.',
+      'Journal data cleared. Sign-in account retained.',
     );
   }
 
@@ -462,7 +462,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
                   ),
                   onPressed: _busy ? null : _confirmDeleteAccount,
                   icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                  label: const Text('Delete Account & Wipe Local Data'),
+                  label: const Text('Delete Journal & Wipe Local Data'),
                 ),
               ),
             ],
@@ -713,7 +713,7 @@ class _BrokerApiTab extends ConsumerWidget {
   }
 }
 
-class _BrokerAdapterCard extends ConsumerWidget {
+class _BrokerAdapterCard extends ConsumerStatefulWidget {
   const _BrokerAdapterCard({
     required this.adapter,
     required this.config,
@@ -724,10 +724,18 @@ class _BrokerAdapterCard extends ConsumerWidget {
   final BrokerConnectionConfig? config;
   final String? targetAccountId;
 
-  Future<void> _openCredentialsDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  @override
+  ConsumerState<_BrokerAdapterCard> createState() => _BrokerAdapterCardState();
+}
+
+class _BrokerAdapterCardState extends ConsumerState<_BrokerAdapterCard> {
+  bool _syncing = false;
+
+  BrokerAdapter get adapter => widget.adapter;
+  BrokerConnectionConfig? get config => widget.config;
+  String? get targetAccountId => widget.targetAccountId;
+
+  Future<void> _openCredentialsDialog(BuildContext context) async {
     final ctrls = {
       for (final f in adapter.requiredFields)
         f.key: TextEditingController(text: config?.credentials[f.key] ?? ''),
@@ -748,10 +756,7 @@ class _BrokerAdapterCard extends ConsumerWidget {
               children: [
                 Text(
                   adapter.authMethodLabel,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: ctx.colors.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: ctx.colors.textMuted),
                 ),
                 const SizedBox(height: 12),
                 for (final f in adapter.requiredFields) ...[
@@ -778,7 +783,9 @@ class _BrokerAdapterCard extends ConsumerWidget {
           ),
           actions: [
             TextButton(
-              onPressed: saving ? null : () => Navigator.of(dialogCtx).pop(false),
+              onPressed: saving
+                  ? null
+                  : () => Navigator.of(dialogCtx).pop(false),
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -790,7 +797,8 @@ class _BrokerAdapterCard extends ConsumerWidget {
                         dialogError = null;
                       });
                       final creds = {
-                        for (final e in ctrls.entries) e.key: e.value.text.trim(),
+                        for (final e in ctrls.entries)
+                          e.key: e.value.text.trim(),
                       };
                       try {
                         await ref
@@ -836,7 +844,7 @@ class _BrokerAdapterCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.colors;
     final connected = config?.connected == true;
 
@@ -893,16 +901,17 @@ class _BrokerAdapterCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => _openCredentialsDialog(context, ref),
+                  onPressed: () => _openCredentialsDialog(context),
                   child: Text(connected ? 'Update Keys' : 'Setup Keys'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: (!connected || targetAccountId == null)
+                  onPressed: (!connected || targetAccountId == null || _syncing)
                       ? null
                       : () async {
+                          setState(() => _syncing = true);
                           try {
                             await ref
                                 .read(brokerConnectionsProvider.notifier)
@@ -915,10 +924,18 @@ class _BrokerAdapterCard extends ConsumerWidget {
                             ScaffoldMessenger.of(
                               context,
                             ).showSnackBar(SnackBar(content: Text('$err')));
+                          } finally {
+                            if (mounted) setState(() => _syncing = false);
                           }
                         },
-                  icon: const Icon(Icons.sync_rounded, size: 16),
-                  label: const Text('Sync Now'),
+                  icon: _syncing
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync_rounded, size: 16),
+                  label: Text(_syncing ? 'Syncing...' : 'Sync Now'),
                 ),
               ),
               if (connected) ...[

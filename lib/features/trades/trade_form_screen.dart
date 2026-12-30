@@ -76,6 +76,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   bool _psychologyTouched = false;
   bool _showCharges = false;
   bool _isSaving = false;
+  final List<String> _addedAttachmentPaths = [];
+  final List<String> _removedAttachmentPaths = [];
 
   late List<TradeExecutionModel> _legs;
   late List<TradeAttachmentModel> _attachments;
@@ -198,7 +200,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     _baseline = _snapshot();
   }
 
-  late final List<Object?> _baseline;
+  late List<Object?> _baseline;
   List<Object?> _snapshot() => [
     _accountId,
     _market,
@@ -264,6 +266,12 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       );
       if (!mounted || discard != true) return;
     }
+    final storage = ref.read(screenshotStorageProvider);
+    for (final path in _addedAttachmentPaths) {
+      await storage.deleteIfExists(path);
+    }
+    _addedAttachmentPaths.clear();
+    if (!mounted) return;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -881,6 +889,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
   Future<void> _addScreenshot(AttachmentKind kind) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -899,24 +908,29 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
         ),
       ),
     );
-    if (source == null) return;
+    if (source == null || !mounted) return;
 
-    final path = await ref
-        .read(screenshotStorageProvider)
-        .pickAndSave(source: source);
-    if (path == null || !mounted) return;
+    try {
+      final path = await ref
+          .read(screenshotStorageProvider)
+          .pickAndSave(source: source);
+      if (path == null || !mounted) return;
 
-    setState(() {
-      _attachments.add(
-        TradeAttachmentModel(
-          id: _uuid.v4(),
-          tradeId: _tradeId,
-          kind: kind,
-          filePath: path,
-          createdAt: DateTime.now(),
-        ),
-      );
-    });
+      _addedAttachmentPaths.add(path);
+      setState(() {
+        _attachments.add(
+          TradeAttachmentModel(
+            id: _uuid.v4(),
+            tradeId: _tradeId,
+            kind: kind,
+            filePath: path,
+            createdAt: DateTime.now(),
+          ),
+        );
+      });
+    } catch (e) {
+      if (mounted) _message('Could not attach screenshot. $e');
+    }
   }
 
   Future<void> _save() async {
@@ -1943,9 +1957,23 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                     top: 4,
                                     right: 4,
                                     child: InkWell(
-                                      onTap: () => setState(
-                                        () => _attachments.removeAt(idx),
-                                      ),
+                                      onTap: () {
+                                        final removed = _attachments[idx];
+                                        setState(
+                                          () => _attachments.removeAt(idx),
+                                        );
+                                        if (_addedAttachmentPaths.remove(
+                                          removed.filePath,
+                                        )) {
+                                          ref
+                                              .read(screenshotStorageProvider)
+                                              .deleteIfExists(removed.filePath);
+                                        } else {
+                                          _removedAttachmentPaths.add(
+                                            removed.filePath,
+                                          );
+                                        }
+                                      },
                                       child: Container(
                                         padding: const EdgeInsets.all(3),
                                         decoration: const BoxDecoration(
@@ -2070,6 +2098,12 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           ? templates.first
                           : null;
                       if (defaultTpl != null) {
+                        final beforeSeed = _snapshot();
+                        final wasUntouched =
+                            beforeSeed.length == _baseline.length &&
+                            beforeSeed.asMap().entries.every(
+                              (e) => _baseline[e.key] == e.value,
+                            );
                         _checklistItems = [
                           for (var i = 0; i < defaultTpl.items.length; i++)
                             TradeChecklistItemModel(
@@ -2080,6 +2114,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                               sortOrder: i,
                             ),
                         ];
+                        if (wasUntouched) {
+                          _baseline = _snapshot();
+                        }
                       }
                       _checklistSeeded = true;
                     }
@@ -2457,9 +2494,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       ),
     );
     return PopScope<Object?>(
-      canPop: !_isEditing && !_isSaving,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _isEditing) _leaveEditor();
+        if (!didPop) _leaveEditor();
       },
       child: page,
     );

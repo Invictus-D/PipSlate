@@ -117,8 +117,8 @@ void main() {
   test('Large overview matches full analytics after worker transfer', () async {
     final trades = List.generate(501, _trade);
     final container = ProviderContainer(overrides: [
-      filteredDashboardTradesProvider.overrideWithValue(trades),
-      activeAccountSummariesProvider.overrideWithValue(const []),
+      filteredExitSlicesProvider.overrideWithValue(trades),
+      accountTransactionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
       accountsStreamProvider.overrideWith((ref) => Stream.value(const [])),
     ]);
     addTearDown(container.dispose);
