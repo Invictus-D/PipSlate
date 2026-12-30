@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/glass_pill_button.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../trades/domain/trade_models.dart';
 import 'application/calendar_controller.dart';
@@ -171,20 +172,12 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
         child: SizedBox(
-          height: 50,
-          child: FilledButton.icon(
+          width: double.infinity,
+          child: GlassPillButton(
+            height: 50,
+            isLoading: _saving,
+            label: _saving ? 'Saving...' : 'Save Daily Review',
             onPressed: _saving ? null : _save,
-            icon: _saving
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Theme.of(context).colorScheme.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.check_rounded, size: 18),
-            label: Text(_saving ? 'Saving...' : 'Save Daily Review'),
           ),
         ),
       ),

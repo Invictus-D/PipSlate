@@ -13,6 +13,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/glass_pill_button.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
@@ -126,12 +127,17 @@ class PlaybooksScreen extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          TextButton(
+                          GlassPillButton.secondary(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            label: 'Cancel',
                             onPressed: () => Navigator.of(sheetCtx).pop(false),
-                            child: const Text('Cancel'),
                           ),
-                          const SizedBox(width: 4),
-                          FilledButton(
+                          const SizedBox(width: 8),
+                          GlassPillButton(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            label: 'Save',
                             onPressed: () {
                               if (nameCtrl.text.trim().isEmpty) {
                                 setSheetState(
@@ -141,7 +147,6 @@ class PlaybooksScreen extends ConsumerWidget {
                               }
                               Navigator.of(sheetCtx).pop(true);
                             },
-                            child: const Text('Save'),
                           ),
                         ],
                       ),

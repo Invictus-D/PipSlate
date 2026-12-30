@@ -13,7 +13,10 @@ import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_glass_dropdown.dart';
+import '../../core/widgets/blur_pill.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/glass_pill_button.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../psychology/application/psychology_controller.dart';
 import '../psychology/domain/psychology_models.dart';
@@ -525,9 +528,9 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton(
+                    child: GlassPillButton(
+                      label: _isEditing ? 'Update' : 'Save',
                       onPressed: () => Navigator.pop(sheet, true),
-                      child: Text(_isEditing ? 'Update trade' : 'Save trade'),
                     ),
                   ),
                 ],
@@ -1085,15 +1088,30 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
           if (!_useScalingLegs)
             Padding(
               padding: const EdgeInsets.only(right: 12),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.surfaceElevated,
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  tooltip: 'Price keypad',
-                  icon: Icon(Icons.dialpad_rounded, color: c.textPrimary),
-                  onPressed: _isSaving ? null : () => _openPad(_entryPriceCtrl),
+              child: Tooltip(
+                message: 'Price keypad',
+                child: BlurPill(
+                  elevated: true,
+                  showBorder: true,
+                  padding: EdgeInsets.zero,
+                  backgroundColor: Theme.of(context).brightness == Brightness.dark
+                      ? (c.background == Colors.black
+                            ? c.surface
+                            : const Color(0xFF171A21))
+                      : c.surface,
+                  borderColor: Theme.of(context).brightness == Brightness.dark
+                      ? c.border.withValues(alpha: 0.9)
+                      : c.border,
+                  onTap: _isSaving ? null : () => _openPad(_entryPriceCtrl),
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Icon(
+                      Icons.dialpad_rounded,
+                      color: c.textPrimary,
+                      size: 20,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1102,26 +1120,29 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(shape: const StadiumBorder()),
-            onPressed: _isSaving || (accounts.isEmpty && !_isEditing)
-                ? null
-                : _save,
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(
-                    _isEditing ? Icons.check_rounded : Icons.add_rounded,
-                    size: 20,
-                  ),
-            label: Text(_isEditing ? 'Update trade' : 'Save trade'),
-          ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 4,
+              child: GlassPillButton.secondary(
+                height: 50,
+                label: 'Cancel',
+                onPressed: _isSaving ? null : _leaveEditor,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 6,
+              child: GlassPillButton(
+                height: 50,
+                label: _isEditing ? 'Update' : 'Save',
+                isLoading: _isSaving,
+                onPressed: _isSaving || (accounts.isEmpty && !_isEditing)
+                    ? null
+                    : _save,
+              ),
+            ),
+          ],
         ),
       ),
       body: Form(
@@ -1157,6 +1178,8 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                 CompactCapsuleSwitcher<TradeMarket>(
                   height: 38,
                   useBlur: blur,
+                  elevated: true,
+                  showBorder: true,
                   segments: [
                     for (final market in TradeMarket.supported)
                       CapsuleSegment(value: market, label: market.label),
@@ -1416,7 +1439,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
               if (accounts.isNotEmpty)
                 LabeledField(
                   label: 'Account',
-                  child: DropdownButtonFormField<String>(
+                  child: AppGlassDropdown<String>(
                     key: ValueKey(_accountId),
                     initialValue: _accountId,
                     isExpanded: true,
@@ -2079,7 +2102,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                           // Playbook selector.
                           LabeledField(
                             label: 'Linked Playbook (optional)',
-                            child: DropdownButtonFormField<String?>(
+                            child: AppGlassDropdown<String?>(
                               isExpanded: true,
                               initialValue: validPlaybookValue,
                               items: [

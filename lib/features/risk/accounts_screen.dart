@@ -7,7 +7,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_glass_dropdown.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/glass_pill_button.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../settings/theme_controller.dart';
@@ -69,10 +71,11 @@ class AccountsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: GlassPillButton(
+        icon: Icons.add_rounded,
+        label: 'New Account',
+        height: 48,
         onPressed: () => _openAccountEditor(context, ref, null),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New Account'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
@@ -786,9 +789,11 @@ class AccountsScreen extends ConsumerWidget {
               onPressed: () => Navigator.of(dialogCtx).pop(false),
               child: const Text('Cancel'),
             ),
-            FilledButton(
+            GlassPillButton(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              label: 'Save',
               onPressed: () => Navigator.of(dialogCtx).pop(true),
-              child: const Text('Save'),
             ),
           ],
         ),
@@ -878,14 +883,18 @@ class AccountsScreen extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        TextButton(
+                        GlassPillButton.secondary(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          label: 'Cancel',
                           onPressed: () => Navigator.of(sheetCtx).pop(false),
-                          child: const Text('Cancel'),
                         ),
-                        const SizedBox(width: 4),
-                        FilledButton(
+                        const SizedBox(width: 8),
+                        GlassPillButton(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          label: 'Save',
                           onPressed: () => Navigator.of(sheetCtx).pop(true),
-                          child: const Text('Save'),
                         ),
                       ],
                     ),
@@ -922,7 +931,7 @@ class AccountsScreen extends ConsumerWidget {
                             Expanded(
                               child: LabeledField(
                                 label: 'Segment',
-                                child: DropdownButtonFormField<String>(
+                                child: AppGlassDropdown<String>(
                                   isExpanded: true,
                                   initialValue: marketType,
                                   items:
@@ -954,7 +963,7 @@ class AccountsScreen extends ConsumerWidget {
                             Expanded(
                               child: LabeledField(
                                 label: 'Currency',
-                                child: DropdownButtonFormField<String>(
+                                child: AppGlassDropdown<String>(
                                   isExpanded: true,
                                   initialValue: _currencies.contains(currency)
                                       ? currency

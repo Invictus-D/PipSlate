@@ -1,0 +1,107 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_colors.dart';
+import 'blur_pill.dart';
+
+/// Liquid-glass pill button without accent check badge (Option 5 clean style).
+/// Replaces solid-accent [FilledButton] on Save / Create / Update / New Account
+/// actions, with a softer [secondary] variant for Cancel buttons.
+class GlassPillButton extends StatelessWidget {
+  const GlassPillButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.isLoading = false,
+    this.height = 48,
+    this.padding = const EdgeInsets.symmetric(horizontal: 18),
+    this.secondary = false,
+  });
+
+  const GlassPillButton.secondary({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.isLoading = false,
+    this.height = 48,
+    this.padding = const EdgeInsets.symmetric(horizontal: 18),
+  }) : secondary = true;
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool isLoading;
+  final double height;
+  final EdgeInsetsGeometry padding;
+  final bool secondary;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null && !isLoading;
+
+    final bgColor = secondary
+        ? (isDark
+              ? c.surfaceElevated.withValues(alpha: 0.75)
+              : c.surface.withValues(alpha: 0.92))
+        : (isDark
+              ? (c.background == Colors.black
+                    ? c.surface
+                    : const Color(0xFF171A21))
+              : c.surface);
+    final borderColor = isDark ? c.border.withValues(alpha: 0.95) : c.border;
+    final fgColor = secondary ? c.textSecondary : c.textPrimary;
+
+    return Opacity(
+      opacity: enabled || isLoading ? 1.0 : 0.45,
+      child: BlurPill(
+        elevated: !secondary,
+        showBorder: true,
+        backgroundColor: bgColor,
+        borderColor: borderColor,
+        padding: EdgeInsets.zero,
+        onTap: enabled ? onPressed : null,
+        child: SizedBox(
+          height: height,
+          child: Padding(
+            padding: padding,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isLoading) ...[
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: fgColor,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else if (icon != null) ...[
+                  Icon(icon, size: 18, color: fgColor),
+                  const SizedBox(width: 7),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: fgColor,
+                      fontWeight: secondary ? FontWeight.w600 : FontWeight.w700,
+                      fontSize: height <= 40 ? 13.5 : 14.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

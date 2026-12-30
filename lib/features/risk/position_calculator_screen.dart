@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_glass_dropdown.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../trades/domain/trade_models.dart';
 import 'application/risk_controller.dart';
@@ -146,7 +147,7 @@ class _PositionCalculatorScreenState
                 if (summaries.isNotEmpty) ...[
                   LabeledField(
                     label: 'Account (auto-fills balance & risk %)',
-                    child: DropdownButtonFormField<String>(
+                    child: AppGlassDropdown<String>(
                       isExpanded: true,
                       initialValue:
                           summaries.any(

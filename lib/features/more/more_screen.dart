@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/glass_pill_button.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../settings/profile_controller.dart';
 import '../settings/reminders_controller.dart';
@@ -284,7 +285,9 @@ class MoreScreen extends ConsumerWidget {
                       const SizedBox(height: 20),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton(
+                        child: GlassPillButton(
+                          height: 48,
+                          label: 'Save Profile',
                           onPressed: () async {
                             String? savedAvatar = avatarPath;
                             if (!clearAvatar && pickedSourcePath != null) {
@@ -300,7 +303,6 @@ class MoreScreen extends ConsumerWidget {
                                 );
                             if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
                           },
-                          child: const Text('Save Profile'),
                         ),
                       ),
                     ],

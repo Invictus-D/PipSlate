@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/color_utils.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/glass_pill_button.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../trades/application/tags_controller.dart';
 import '../trades/domain/trade_models.dart';
@@ -93,12 +94,14 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
                 onPressed: () => Navigator.of(dialogCtx).pop(false),
                 child: const Text('Cancel'),
               ),
-              FilledButton(
+              GlassPillButton(
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                label: existing == null ? 'Create' : 'Save',
                 onPressed: () {
                   if (nameCtrl.text.trim().isEmpty) return;
                   Navigator.of(dialogCtx).pop(true);
                 },
-                child: Text(existing == null ? 'Create' : 'Save'),
               ),
             ],
           );

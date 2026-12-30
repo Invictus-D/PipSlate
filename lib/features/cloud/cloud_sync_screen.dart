@@ -6,8 +6,10 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_glass_dropdown.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/blur_pill.dart';
+import '../../core/widgets/glass_pill_button.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
@@ -179,7 +181,9 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton(
+                  child: GlassPillButton(
+                    height: 46,
+                    label: 'Save & Connect',
                     onPressed: _busy
                         ? null
                         : () => _runAction(
@@ -191,7 +195,6 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
                                 ),
                             'Supabase backend connected.',
                           ),
-                    child: const Text('Save & Connect'),
                   ),
                 ),
               ],
@@ -345,7 +348,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
                   Expanded(
                     child: LabeledField(
                       label: 'Base Currency',
-                      child: DropdownButtonFormField<String>(
+                      child: AppGlassDropdown<String>(
                         isExpanded: true,
                         initialValue: _currencies.contains(prefs.baseCurrency)
                             ? prefs.baseCurrency
@@ -369,7 +372,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
                   Expanded(
                     child: LabeledField(
                       label: 'Timezone',
-                      child: DropdownButtonFormField<String>(
+                      child: AppGlassDropdown<String>(
                         isExpanded: true,
                         initialValue: _timezones.contains(prefs.timezone)
                             ? prefs.timezone
@@ -681,7 +684,7 @@ class _BrokerApiTab extends ConsumerWidget {
         else
           LabeledField(
             label: 'Destination account',
-            child: DropdownButtonFormField<String>(
+            child: AppGlassDropdown<String>(
               isExpanded: true,
               initialValue: account.id,
               items: [

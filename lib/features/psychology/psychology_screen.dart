@@ -10,6 +10,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/widgets/glass_pill_button.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
@@ -551,7 +552,10 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                 onPressed: () => Navigator.of(dialogCtx).pop(false),
                 child: const Text('Cancel'),
               ),
-              FilledButton(
+              GlassPillButton(
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                label: existing == null ? 'Create' : 'Save',
                 onPressed: () {
                   final candidate = nameCtrl.text.trim();
                   if (candidate.isEmpty) {
@@ -566,7 +570,6 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                   }
                   Navigator.of(dialogCtx).pop(true);
                 },
-                child: Text(existing == null ? 'Create' : 'Save'),
               ),
             ],
           );
@@ -696,9 +699,11 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
               onPressed: () => Navigator.of(dialogCtx).pop(false),
               child: const Text('Cancel'),
             ),
-            FilledButton(
+            GlassPillButton(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              label: existing == null ? 'Create' : 'Save',
               onPressed: () => Navigator.of(dialogCtx).pop(true),
-              child: Text(existing == null ? 'Create' : 'Save'),
             ),
           ],
         ),

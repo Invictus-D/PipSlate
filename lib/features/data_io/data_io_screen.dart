@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_glass_dropdown.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../risk/application/risk_controller.dart';
@@ -262,7 +263,7 @@ class _ImportTabState extends ConsumerState<_ImportTab>
                   const SizedBox(height: 12),
                   LabeledField(
                     label: 'Target Account',
-                    child: DropdownButtonFormField<String>(
+                    child: AppGlassDropdown<String>(
                       isExpanded: true,
                       initialValue: effectiveAccountId,
                       items: accounts
@@ -511,10 +512,9 @@ class _ImportTabState extends ConsumerState<_ImportTab>
       padding: const EdgeInsets.only(bottom: 10),
       child: LabeledField(
         label: label,
-        child: DropdownButtonFormField<int?>(
+        child: AppGlassDropdown<int?>(
           isExpanded: true,
           initialValue: safeVal,
-          decoration: const InputDecoration(isDense: true),
         items: [
           const DropdownMenuItem<int?>(
             value: null,
