@@ -169,6 +169,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                               fit: BoxFit.cover,
                                               cacheWidth: 132,
                                               cacheHeight: 132,
+                                              errorBuilder: (_, _, _) => Icon(
+                                                Icons.person_rounded,
+                                                color: c.textPrimary,
+                                              ),
                                             )
                                           : Icon(
                                               Icons.person_rounded,

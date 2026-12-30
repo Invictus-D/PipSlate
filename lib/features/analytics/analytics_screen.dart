@@ -270,8 +270,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 Expanded(
                   child: _StatCard(
                     label: 'Max Drawdown',
-                    value: AppFormatters.amount(
+                    value: AppFormatters.money(
                       -report.maxDrawdown,
+                      currency: currency,
                       showSign: true,
                     ),
                     valueColor: report.maxDrawdown > 0 ? c.loss : c.textPrimary,
@@ -288,23 +289,28 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 Expanded(
                   child: _StatCard(
                     label: 'Avg Win / Loss',
-                    value: AppFormatters.amount(report.avgWin, showSign: true),
+                    value: AppFormatters.money(
+                      report.avgWin,
+                      currency: currency,
+                      showSign: true,
+                    ),
                     valueColor: c.profit,
                     subtext:
-                        'Avg Loss ${AppFormatters.amount(-report.avgLoss)}',
+                        'Avg Loss ${AppFormatters.money(-report.avgLoss, currency: currency)}',
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _StatCard(
                     label: 'Largest Win / Loss',
-                    value: AppFormatters.amount(
+                    value: AppFormatters.money(
                       report.largestWin,
+                      currency: currency,
                       showSign: true,
                     ),
                     valueColor: c.profit,
                     subtext:
-                        'Worst ${AppFormatters.amount(report.largestLoss, showSign: true)}',
+                        'Worst ${AppFormatters.money(report.largestLoss, currency: currency, showSign: true)}',
                   ),
                 ),
               ],
@@ -328,7 +334,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
-                            'DD ${AppFormatters.amount(-report.currentDrawdown)}'
+                            'DD ${AppFormatters.money(-report.currentDrawdown, currency: currency)}'
                             '${report.recoveryNeededPct > 0 ? ' (+${report.recoveryNeededPct.toStringAsFixed(1)}% to recover)' : ''}',
                             textAlign: TextAlign.right,
                             overflow: TextOverflow.ellipsis,
@@ -481,7 +487,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           style: TextStyle(fontSize: 13, color: c.textMuted),
                         )
                       else
-                        _BreakdownList(rows: breakdownRows, colors: c),
+                        _BreakdownList(
+                          rows: breakdownRows,
+                          colors: c,
+                          currency: currency,
+                        ),
                     ],
                   ),
                 );
@@ -798,10 +808,15 @@ class _RDistributionChart extends StatelessWidget {
 }
 
 class _BreakdownList extends StatelessWidget {
-  const _BreakdownList({required this.rows, required this.colors});
+  const _BreakdownList({
+    required this.rows,
+    required this.colors,
+    required this.currency,
+  });
 
   final List<BreakdownRow> rows;
   final AppColors colors;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
@@ -829,7 +844,11 @@ class _BreakdownList extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    AppFormatters.amount(row.netPnl, showSign: true),
+                    AppFormatters.money(
+                      row.netPnl,
+                      currency: currency,
+                      showSign: true,
+                    ),
                     style: tabularStyle(
                       TextStyle(
                         fontSize: 13,
@@ -903,6 +922,7 @@ class _DailyBars extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final days = ref.watch(_dailyResults);
     if (days.isEmpty) return const SizedBox.shrink();
+    final currency = ref.watch(activeCurrencyProvider);
     final c = context.colors;
     final peak = days.fold<double>(0, (v, d) => math.max(v, d.value.abs()));
     Widget bar(MapEntry<DateTime, double> day) {
@@ -947,7 +967,11 @@ class _DailyBars extends ConsumerWidget {
               ),
               if (days.length == 1)
                 Text(
-                  AppFormatters.amount(days.first.value, showSign: true),
+                  AppFormatters.money(
+                    days.first.value,
+                    currency: currency,
+                    showSign: true,
+                  ),
                   style: tabularStyle(
                     TextStyle(
                       fontSize: 13,

@@ -712,6 +712,7 @@ class AccountsScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(accountActionsProvider).deleteAccount(acc.id);
+      if (!sheetCtx.mounted) return;
       if (ref.read(activeAccountIdProvider) == acc.id) {
         ref.read(activeAccountIdProvider.notifier).select(null);
       }
@@ -737,6 +738,7 @@ class AccountsScreen extends ConsumerWidget {
     var type = AccountTransactionType.deposit;
     final amountCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
+    String? amountError;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -769,7 +771,15 @@ class AccountsScreen extends ConsumerWidget {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(hintText: '0.00'),
+                  onChanged: (_) {
+                    if (amountError != null) {
+                      setDialogState(() => amountError = null);
+                    }
+                  },
+                  decoration: InputDecoration(
+                    hintText: '0.00',
+                    errorText: amountError,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -793,7 +803,14 @@ class AccountsScreen extends ConsumerWidget {
               height: 38,
               padding: const EdgeInsets.symmetric(horizontal: 18),
               label: 'Save',
-              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              onPressed: () {
+                final parsed = double.tryParse(amountCtrl.text.trim()) ?? 0;
+                if (parsed <= 0) {
+                  setDialogState(() => amountError = 'Enter an amount > 0');
+                  return;
+                }
+                Navigator.of(dialogCtx).pop(true);
+              },
             ),
           ],
         ),
@@ -854,6 +871,7 @@ class AccountsScreen extends ConsumerWidget {
     );
     var marketType = existing?.marketType ?? 'cfd';
     var currency = existing?.currency ?? 'USD';
+    String? nameError;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -894,7 +912,15 @@ class AccountsScreen extends ConsumerWidget {
                           height: 36,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           label: 'Save',
-                          onPressed: () => Navigator.of(sheetCtx).pop(true),
+                          onPressed: () {
+                            if (nameCtrl.text.trim().isEmpty) {
+                              setSheetState(
+                                () => nameError = 'Enter an account name',
+                              );
+                              return;
+                            }
+                            Navigator.of(sheetCtx).pop(true);
+                          },
                         ),
                       ],
                     ),
@@ -909,8 +935,14 @@ class AccountsScreen extends ConsumerWidget {
                           label: 'Account Name',
                           child: TextField(
                             controller: nameCtrl,
-                            decoration: const InputDecoration(
+                            onChanged: (_) {
+                              if (nameError != null) {
+                                setSheetState(() => nameError = null);
+                              }
+                            },
+                            decoration: InputDecoration(
                               hintText: 'e.g. Gold CFD, Forex Demo',
+                              errorText: nameError,
                             ),
                           ),
                         ),

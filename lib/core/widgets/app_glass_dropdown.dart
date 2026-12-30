@@ -282,11 +282,11 @@ class _AnchoredGlassMenuOverlay<T> extends StatelessWidget {
             screenSize.height - menuHeight - media.bottom - 8,
           );
 
+    final width = fieldRect.width.clamp(140.0, screenSize.width - 24);
     final left = fieldRect.left.clamp(
       12.0,
-      (screenSize.width - fieldRect.width - 12).clamp(12.0, screenSize.width),
+      (screenSize.width - width - 12).clamp(12.0, screenSize.width),
     );
-    final width = fieldRect.width.clamp(140.0, screenSize.width - 24);
 
     final glassBg = isDark
         ? (c.background == Colors.black ? c.surface : const Color(0xFF171A21))
@@ -385,8 +385,8 @@ class _MenuRow<T> extends StatelessWidget {
         onTap: item.enabled ? onTap : null,
         borderRadius: BorderRadius.circular(11),
         child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           alignment: Alignment.centerLeft,
           child: Row(
             children: [

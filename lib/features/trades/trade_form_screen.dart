@@ -1072,9 +1072,15 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     if (!_isEditing &&
         accounts.isNotEmpty &&
         !accounts.any((a) => a.id == _accountId)) {
+      final wasUntouched = _snapshot().asMap().entries.every(
+        (e) => e.key == 0 || _baseline[e.key] == e.value,
+      );
       _accountId =
           accounts.where((a) => a.marketType == _market.key).firstOrNull?.id ??
           accounts.first.id;
+      if (wasUntouched && _baseline.isNotEmpty) {
+        _baseline[0] = _accountId;
+      }
     }
     final riskStatus = ref.watch(riskStatusForAccountProvider(_accountId));
     final preview = _buildPreviewRecord();
