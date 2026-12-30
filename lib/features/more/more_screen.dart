@@ -119,6 +119,7 @@ class MoreScreen extends ConsumerWidget {
     var style = profile.style;
     var avatarPath = profile.avatarPath;
     var clearAvatar = false;
+    var hasAvatar = profile.hasAvatarFile;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -127,11 +128,7 @@ class MoreScreen extends ConsumerWidget {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             final c = ctx.colors;
-            final hasPhoto =
-                !clearAvatar &&
-                avatarPath != null &&
-                avatarPath!.isNotEmpty &&
-                File(avatarPath!).existsSync();
+            final hasPhoto = !clearAvatar && hasAvatar && avatarPath != null;
             return SafeArea(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
@@ -167,6 +164,7 @@ class MoreScreen extends ConsumerWidget {
                               setSheetState(() {
                                 avatarPath = saved;
                                 clearAvatar = false;
+                                hasAvatar = true;
                               });
                             } catch (_) {}
                           },
@@ -300,6 +298,7 @@ class MoreScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Tools & Settings')),
       body: ListView(
+        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
           // Profile Card (synced with Setup Wizard & Dashboard header)

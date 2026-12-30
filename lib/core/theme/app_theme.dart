@@ -12,39 +12,46 @@ TextStyle tabularStyle(TextStyle base) {
 class AppTheme {
   const AppTheme._();
 
+  static final Map<AppAccent, ThemeData> _lightCache = {};
+  static final Map<(AppAccent, bool), ThemeData> _darkCache = {};
+
   static ThemeData dark([
     AppAccent accent = AppAccent.lime,
     bool amoled = false,
   ]) {
-    final color = accent.colorFor(Brightness.dark);
-    final soft = accent.softFor(Brightness.dark);
-    final base = amoled ? AppColors.amoledDark : AppColors.dark;
-    final colors = base.copyWith(
-      accent: color,
-      accentSoft: soft,
-      capsuleActiveFill: soft,
-      capsuleActiveText: color,
-    );
-    return _build(
-      Brightness.dark,
-      colors,
-      onAccent: accent.onColorFor(Brightness.dark),
-    );
+    return _darkCache.putIfAbsent((accent, amoled), () {
+      final color = accent.colorFor(Brightness.dark);
+      final soft = accent.softFor(Brightness.dark);
+      final base = amoled ? AppColors.amoledDark : AppColors.dark;
+      final colors = base.copyWith(
+        accent: color,
+        accentSoft: soft,
+        capsuleActiveFill: soft,
+        capsuleActiveText: color,
+      );
+      return _build(
+        Brightness.dark,
+        colors,
+        onAccent: accent.onColorFor(Brightness.dark),
+      );
+    });
   }
 
   static ThemeData light([AppAccent accent = AppAccent.lime]) {
-    final color = accent.colorFor(Brightness.light);
-    final soft = accent.softFor(Brightness.light);
-    final colors = AppColors.light.copyWith(
-      accent: color,
-      accentSoft: soft,
-      capsuleActiveText: color,
-    );
-    return _build(
-      Brightness.light,
-      colors,
-      onAccent: accent.onColorFor(Brightness.light),
-    );
+    return _lightCache.putIfAbsent(accent, () {
+      final color = accent.colorFor(Brightness.light);
+      final soft = accent.softFor(Brightness.light);
+      final colors = AppColors.light.copyWith(
+        accent: color,
+        accentSoft: soft,
+        capsuleActiveText: color,
+      );
+      return _build(
+        Brightness.light,
+        colors,
+        onAccent: accent.onColorFor(Brightness.light),
+      );
+    });
   }
 
   static ThemeData _build(

@@ -80,6 +80,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         ],
       ),
       body: ListView(
+        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         padding: EdgeInsets.fromLTRB(16, 8, 16, dockInset(context)),
         children: [
           const GlobalAnalyticsFilterBar(),
@@ -334,9 +335,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   const SizedBox(height: 14),
                   SizedBox(
                     height: 150,
-                    child: _CumulativeEquityChart(
-                      points: report.chartPoints,
-                      colors: c,
+                    child: RepaintBoundary(
+                      child: _CumulativeEquityChart(
+                        points: report.chartPoints,
+                        colors: c,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -688,8 +691,9 @@ class _RDistributionChart extends StatelessWidget {
       );
     }
 
-    return BarChart(
-      BarChartData(
+    return RepaintBoundary(
+      child: BarChart(
+        BarChartData(
         maxY: maxCount.toDouble() + 1,
         gridData: FlGridData(
           show: true,
@@ -767,6 +771,7 @@ class _RDistributionChart extends StatelessWidget {
               ],
             ),
         ],
+        ),
       ),
     );
   }

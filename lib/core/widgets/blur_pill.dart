@@ -41,26 +41,32 @@ class BlurPill extends StatelessWidget {
               : (elevated && !isDark ? c.border.withValues(alpha: 0.75) : null));
     final baseColor =
         backgroundColor ?? (elevated ? c.surface : c.surfaceElevated);
-    Widget content = ClipRRect(
-      borderRadius: radius,
-      child: DecoratedBox(
+    final borderSide = effectiveBorder == null || effectiveBorder.a == 0
+        ? BorderSide.none
+        : BorderSide(color: effectiveBorder, width: 0.8);
+    final paddedChild = Padding(padding: padding, child: child);
+
+    Widget content;
+    if (onTap != null) {
+      content = Material(
+        color: baseColor,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: borderSide),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(borderRadius: radius, onTap: onTap, child: paddedChild),
+      );
+    } else {
+      content = DecoratedBox(
         decoration: BoxDecoration(
           color: baseColor,
           borderRadius: radius,
-          border: effectiveBorder == null || effectiveBorder.a == 0
+          border: borderSide == BorderSide.none
               ? null
-              : Border.all(color: effectiveBorder, width: 0.8),
+              : Border.all(color: borderSide.color, width: borderSide.width),
         ),
-        child: Padding(padding: padding, child: child),
-      ),
-    );
-    if (onTap != null) {
-      content = Material(
-        color: Colors.transparent,
-        borderRadius: radius,
-        child: InkWell(borderRadius: radius, onTap: onTap, child: content),
+        child: paddedChild,
       );
     }
+
     if (elevated) {
       content = DecoratedBox(
         decoration: BoxDecoration(
@@ -68,10 +74,10 @@ class BlurPill extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: isDark
-                  ? Colors.black.withValues(alpha: 0.42)
-                  : const Color(0xFF0F172A).withValues(alpha: 0.08),
-              blurRadius: isDark ? 16 : 14,
-              offset: const Offset(0, 5),
+                  ? Colors.black.withValues(alpha: 0.34)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.07),
+              blurRadius: isDark ? 8 : 6,
+              offset: const Offset(0, 2),
             ),
           ],
         ),

@@ -316,6 +316,7 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
               : realizedTrades.fold<double>(0, (sum, t) => sum + t.netPnl);
 
           return CustomScrollView(
+            scrollCacheExtent: const ScrollCacheExtent.pixels(600),
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

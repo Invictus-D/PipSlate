@@ -36,7 +36,13 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  bool _showAddTrade = true;
+  final ValueNotifier<bool> _showAddTrade = ValueNotifier<bool>(true);
+
+  @override
+  void dispose() {
+    _showAddTrade.dispose();
+    super.dispose();
+  }
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
@@ -44,11 +50,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       final pixels = notification.metrics.pixels;
       final delta = notification.scrollDelta ?? 0;
       if (pixels <= 8) {
-        if (!_showAddTrade) setState(() => _showAddTrade = true);
-      } else if (delta > 2 && _showAddTrade) {
-        setState(() => _showAddTrade = false);
-      } else if (delta < -2 && !_showAddTrade) {
-        setState(() => _showAddTrade = true);
+        if (!_showAddTrade.value) _showAddTrade.value = true;
+      } else if (delta > 2 && _showAddTrade.value) {
+        _showAddTrade.value = false;
+      } else if (delta < -2 && !_showAddTrade.value) {
+        _showAddTrade.value = true;
       }
     }
     return false;
@@ -136,6 +142,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             child: SafeArea(
               bottom: false,
               child: CustomScrollView(
+                scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                 slivers: [
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
@@ -819,48 +826,52 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           Positioned(
             right: 16,
             bottom: MediaQuery.viewPaddingOf(context).bottom + 66 + labelHeight,
-            child: IgnorePointer(
-              ignoring: !_showAddTrade,
-              child: AnimatedSlide(
-                offset: _showAddTrade ? Offset.zero : const Offset(0, 0.35),
-                duration: reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                child: AnimatedScale(
-                  scale: _showAddTrade ? 1 : 0,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _showAddTrade,
+              builder: (context, showAddTrade, child) => IgnorePointer(
+                ignoring: !showAddTrade,
+                child: AnimatedSlide(
+                  offset: showAddTrade ? Offset.zero : const Offset(0, 0.35),
                   duration: reduceMotion
                       ? Duration.zero
-                      : const Duration(milliseconds: 180),
+                      : const Duration(milliseconds: 200),
                   curve: Curves.easeOutCubic,
-                  child: RepaintBoundary(
-                    child: Semantics(
-                      label: 'Add Trade',
-                      button: true,
-                      child: Tooltip(
-                        message: 'Add Trade',
-                        child: BlurPill(
-                          sigma: 0,
-                          elevated: true,
-                          showBorder: true,
-                          backgroundColor: isDark
-                              ? const Color(0xFF171A21)
-                              : c.surface,
-                          borderColor: isDark
-                              ? c.border.withValues(alpha: 0.9)
-                              : c.border,
-                          padding: EdgeInsets.zero,
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            context.push('/trades/new');
-                          },
-                          child: SizedBox(
-                            width: 50,
-                            height: 50,
-                            child: Center(
-                              child: _CustomPlusIcon(color: c.accent, size: 22),
-                            ),
-                          ),
+                  child: AnimatedScale(
+                    scale: showAddTrade ? 1 : 0,
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    child: child,
+                  ),
+                ),
+              ),
+              child: RepaintBoundary(
+                child: Semantics(
+                  label: 'Add Trade',
+                  button: true,
+                  child: Tooltip(
+                    message: 'Add Trade',
+                    child: BlurPill(
+                      sigma: 0,
+                      elevated: true,
+                      showBorder: true,
+                      backgroundColor: isDark
+                          ? const Color(0xFF171A21)
+                          : c.surface,
+                      borderColor: isDark
+                          ? c.border.withValues(alpha: 0.9)
+                          : c.border,
+                      padding: EdgeInsets.zero,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        context.push('/trades/new');
+                      },
+                      child: SizedBox(
+                        width: 50,
+                        height: 50,
+                        child: Center(
+                          child: _CustomPlusIcon(color: c.accent, size: 22),
                         ),
                       ),
                     ),

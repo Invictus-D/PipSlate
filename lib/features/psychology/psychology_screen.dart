@@ -69,6 +69,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Psychology')),
       body: ListView(
+        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           const GlobalAnalyticsFilterBar(),
@@ -770,8 +771,9 @@ class _DisciplineTrendChart extends StatelessWidget {
 
     return SizedBox(
       height: 190,
-      child: LineChart(
-        LineChartData(
+      child: RepaintBoundary(
+        child: LineChart(
+          LineChartData(
           minY: 0,
           maxY: 100,
           gridData: FlGridData(
@@ -880,6 +882,7 @@ class _DisciplineTrendChart extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

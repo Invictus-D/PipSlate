@@ -56,51 +56,45 @@ class AccentSwatchRow extends StatelessWidget {
           children: AppAccent.values.map((preset) {
             final isActive = preset == selected;
             final swatchColor = preset.colorFor(brightness);
-            return Semantics(
-              button: true,
-              selected: isActive,
-              label: preset.label,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: () => onChanged(preset),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: AnimatedScale(
-                      scale: isActive ? 1.12 : 1.0,
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: swatchColor,
-                          border: Border.all(
-                            color: isActive
-                                ? c.textPrimary
-                                : Colors.transparent,
-                            width: isActive ? 2.5 : 0,
+            return RepaintBoundary(
+              child: Semantics(
+                button: true,
+                selected: isActive,
+                label: preset.label,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => onChanged(preset),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: AnimatedScale(
+                        scale: isActive ? 1.12 : 1.0,
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: swatchColor,
+                            border: Border.all(
+                              color: isActive
+                                  ? c.textPrimary
+                                  : Colors.transparent,
+                              width: isActive ? 2.5 : 0,
+                            ),
                           ),
-                          boxShadow: isActive
-                              ? [
-                                  BoxShadow(
-                                    color: swatchColor.withValues(alpha: 0.35),
-                                    blurRadius: 12,
-                                  ),
-                                ]
+                          child: isActive
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: preset.onColorFor(brightness),
+                                )
                               : null,
                         ),
-                        child: isActive
-                            ? Icon(
-                                Icons.check_rounded,
-                                size: 16,
-                                color: preset.onColorFor(brightness),
-                              )
-                            : null,
                       ),
                     ),
                   ),
