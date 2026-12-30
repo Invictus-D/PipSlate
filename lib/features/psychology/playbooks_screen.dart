@@ -12,6 +12,7 @@ import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
@@ -44,15 +45,9 @@ class PlaybooksScreen extends ConsumerWidget {
               ),
             ),
           ],
-          bottom: TabBar(
-            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-            isScrollable:
-                MediaQuery.sizeOf(context).width < 360 ||
-                MediaQuery.textScalerOf(context).scale(14) > 16,
-            tabs: const [
-              Tab(text: 'Playbooks'),
-              Tab(text: 'Comparison'),
-            ],
+          bottom: const CapsuleTabBar(
+            tabs: ['Playbooks', 'Comparison'],
+            maxWidth: 260,
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(

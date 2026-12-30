@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../risk/application/risk_controller.dart';
@@ -28,16 +29,9 @@ class CloudSyncScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Cloud Sync & Broker APIs'),
-          bottom: TabBar(
-            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-            isScrollable:
-                MediaQuery.sizeOf(context).width < 360 ||
-                MediaQuery.textScalerOf(context).scale(14) > 16,
-            tabs: const [
-              Tab(text: 'Account'),
-              Tab(text: 'Cloud Sync'),
-              Tab(text: 'Broker API'),
-            ],
+          bottom: const CapsuleTabBar(
+            tabs: ['Account', 'Cloud Sync', 'Broker API'],
+            maxWidth: 320,
           ),
         ),
         body: const TabBarView(

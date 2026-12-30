@@ -29,25 +29,14 @@ class DataIoScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Data & Backup'),
-          bottom: TabBar(
-            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-            isScrollable:
-                MediaQuery.sizeOf(context).width < 360 ||
-                MediaQuery.textScalerOf(context).scale(14) > 16,
-            indicatorColor: c.accent,
-            labelColor: c.accent,
-            unselectedLabelColor: c.textMuted,
-            tabs: const [
-              Tab(text: 'Import'),
-              Tab(text: 'Export'),
-              Tab(text: 'Backup'),
-            ],
+          bottom: const CapsuleTabBar(
+            tabs: ['Import', 'Export', 'Backup'],
+            maxWidth: 320,
           ),
         ),
         body: const TabBarView(

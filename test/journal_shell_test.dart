@@ -175,7 +175,7 @@ void main() {
           expect(tester.takeException(), isNull, reason: path);
           if (path == '/cloud' || path == '/data-io' || path == '/playbooks') {
             final controller = DefaultTabController.of(
-              tester.element(find.byType(TabBar)),
+              tester.element(find.byType(TabBarView)),
             );
             for (var i = 1; i < controller.length; i++) {
               controller.animateTo(i);

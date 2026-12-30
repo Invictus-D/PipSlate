@@ -331,3 +331,76 @@ class GlassActionPill extends StatelessWidget {
     );
   }
 }
+
+/// Capsule-styled [AppBar.bottom] tab switcher synced with [DefaultTabController].
+/// Matches [JournalSwitch] (`Trades | Calendar`) across multi-tab screens.
+class CapsuleTabBar extends StatefulWidget implements PreferredSizeWidget {
+  const CapsuleTabBar({
+    super.key,
+    required this.tabs,
+    this.maxWidth = 300,
+  });
+
+  final List<String> tabs;
+  final double maxWidth;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(48);
+
+  @override
+  State<CapsuleTabBar> createState() => _CapsuleTabBarState();
+}
+
+class _CapsuleTabBarState extends State<CapsuleTabBar> {
+  TabController? _controller;
+  int _index = 0;
+
+  void _onControllerTick() {
+    final next = _controller?.index ?? 0;
+    if (next != _index && mounted) {
+      setState(() => _index = next);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = DefaultTabController.maybeOf(context);
+    if (next != _controller) {
+      _controller?.removeListener(_onControllerTick);
+      _controller = next;
+      _controller?.addListener(_onControllerTick);
+      _index = _controller?.index ?? 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_onControllerTick);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+      child: CompactCapsuleSwitcher<int>(
+        maxWidth: widget.maxWidth,
+        height: 36,
+        elevated: true,
+        showBorder: true,
+        fontSize: 13,
+        segments: [
+          for (var i = 0; i < widget.tabs.length; i++)
+            CapsuleSegment(value: i, label: widget.tabs[i]),
+        ],
+        selected: _index.clamp(0, widget.tabs.isEmpty ? 0 : widget.tabs.length - 1),
+        onChanged: (i) {
+          if (i != _index) {
+            _controller?.animateTo(i);
+          }
+        },
+      ),
+    );
+  }
+}
