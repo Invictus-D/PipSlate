@@ -21,10 +21,30 @@ android {
         versionName = flutter.versionName
     }
 
+    val testApk = providers.environmentVariable("PIPSLATE_TEST_APK").orNull == "1"
+    val uploadKey = providers.environmentVariable("PIPSLATE_KEYSTORE").orNull
+    signingConfigs {
+        if (!testApk && uploadKey != null) {
+            create("upload") {
+                storeFile = file(uploadKey)
+                storePassword = providers.environmentVariable("PIPSLATE_STORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("PIPSLATE_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("PIPSLATE_KEY_PASSWORD").get()
+            }
+        }
+    }
+    if (!testApk && uploadKey == null) {
+        tasks.configureEach {
+            if (name == "preReleaseBuild") {
+                doFirst { error("Production signing requires PIPSLATE_KEYSTORE and upload credentials.") }
+            }
+        }
+    }
     buildTypes {
         release {
-            // Configure release signing before publishing to Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (testApk) signingConfigs.getByName("debug")
+                else signingConfigs.findByName("upload")
+            if (testApk) versionNameSuffix = "-test"
         }
     }
 }

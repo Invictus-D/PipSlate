@@ -38,13 +38,13 @@ jobs:
             cp -r "$temp/gradle" "$temp/gradlew" android/
           fi
           chmod +x android/gradlew
-          flutter build apk --release --target tool/frame_probe.dart --target-platform android-x64
+          PIPSLATE_TEST_APK=1 flutter build apk --release --target tool/frame_probe.dart --target-platform android-x64
       - name: Build pre-optimization control with the same SDK and probe
         if: contains(github.event.head_commit.message, '[paired]')
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk /tmp/candidate.apk
           git restore --source=e6dfe80ae78d2eef6a56028dcee9a877ffe0bff6 -- lib
-          flutter build apk --release --target tool/frame_probe.dart --target-platform android-x64
+          PIPSLATE_TEST_APK=1 flutter build apk --release --target tool/frame_probe.dart --target-platform android-x64
           cp build/app/outputs/flutter-apk/app-release.apk /tmp/control.apk
           git restore --source=HEAD -- lib
           cp /tmp/candidate.apk build/app/outputs/flutter-apk/app-release.apk

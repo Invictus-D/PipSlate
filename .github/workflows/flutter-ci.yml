@@ -61,7 +61,7 @@ jobs:
 
       - name: Build Android release APK
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')
-        run: flutter build apk --release
+        run: PIPSLATE_TEST_APK=1 flutter build apk --release
 
       - name: Upload release APK artifact
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')
