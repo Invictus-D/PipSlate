@@ -122,7 +122,12 @@ void main() {
       accountsStreamProvider.overrideWith((ref) => Stream.value(const [])),
     ]);
     addTearDown(container.dispose);
+    // A standalone container has no mounted Consumer to keep streams active.
+    final accounts = container.listen(accountsStreamProvider, (_, _) {});
+    addTearDown(accounts.close);
     await container.read(accountsStreamProvider.future);
+    final overview = container.listen(overviewReportProvider, (_, _) {});
+    addTearDown(overview.close);
     final report = await container.read(overviewReportProvider.future);
     final full = AnalyticsEngine.buildReport(trades);
     expect(report.netPnl, full.netPnl);
