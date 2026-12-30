@@ -89,9 +89,10 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                 ),
                 _CapsuleBarAction(
                   icon: Icons.tune_rounded,
+                  tooltip: 'More filters',
                   label: filter.extraFilterCount > 0
-                      ? 'More (${filter.extraFilterCount})'
-                      : 'More',
+                      ? '${filter.extraFilterCount}'
+                      : null,
                   backgroundColor: filter.extraFilterCount > 0
                       ? activeChipBg
                       : Colors.transparent,
@@ -106,7 +107,8 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
                 if (filter.hasAnyFilter) ...[
                   const SizedBox(width: 2),
                   _CapsuleBarAction(
-                    label: 'Reset',
+                    icon: Icons.restart_alt_rounded,
+                    tooltip: 'Reset filters',
                     backgroundColor: c.lossSoft,
                     foregroundColor: c.loss,
                     onTap: () {
@@ -127,55 +129,58 @@ class GlobalAnalyticsFilterBar extends ConsumerWidget {
 
 class _CapsuleBarAction extends StatelessWidget {
   const _CapsuleBarAction({
-    required this.label,
+    required this.icon,
+    required this.tooltip,
     required this.backgroundColor,
     required this.foregroundColor,
     required this.onTap,
-    this.icon,
+    this.label,
   });
 
-  final IconData? icon;
-  final String label;
+  final IconData icon;
+  final String tooltip;
+  final String? label;
   final Color backgroundColor;
   final Color foregroundColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
+    final hasLabel = label != null && label!.isNotEmpty;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(999),
-        splashFactory: NoSplash.splashFactory,
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        focusColor: Colors.transparent,
-        onTap: onTap,
-        child: SizedBox(
-          height: 32,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          onTap: onTap,
+          child: SizedBox(
+            height: 32,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: hasLabel ? 7 : 8),
+              child: Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 13, color: foregroundColor),
+                    Icon(icon, size: 15, color: foregroundColor),
+                    if (hasLabel) ...[
                       const SizedBox(width: 3),
-                    ],
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: foregroundColor,
+                      Text(
+                        label!,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: foregroundColor,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
