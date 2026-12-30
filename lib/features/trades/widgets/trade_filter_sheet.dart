@@ -12,6 +12,7 @@ import '../application/tags_controller.dart';
 import '../application/trades_controller.dart';
 import '../domain/trade_filters.dart';
 import '../domain/trade_models.dart';
+import '../../../core/widgets/glass_pill_button.dart';
 
 /// Comprehensive Phase 2 Filter & Sort bottom sheet covering Date Range,
 /// Account, Market/Segment, Direction, Outcome, Status, Setup, Tags, and Sort.
@@ -23,6 +24,7 @@ class TradeFilterSheet extends ConsumerWidget {
     return showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(
@@ -346,12 +348,11 @@ class _SheetContent extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: GlassPillButton(
+                height: 48,
+                label:
+                    'Show $resultCount ${resultCount == 1 ? 'Trade' : 'Trades'}',
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'Show $resultCount ${resultCount == 1 ? 'Trade' : 'Trades'}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
               ),
             ),
           ),

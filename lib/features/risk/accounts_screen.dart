@@ -80,30 +80,76 @@ class AccountsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
         children: [
-          if (activeSummaries.map((s) => s.account.currency).toSet().length > 1)
-            for (final currency
-                in activeSummaries.map((s) => s.account.currency).toSet())
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('Live equity · $currency'),
-                    trailing: Text(
-                      AppFormatters.money(
-                        activeSummaries
-                            .where((s) => s.account.currency == currency)
-                            .fold<double>(0, (v, s) => v + s.liveEquity),
-                        currency: currency,
+          if (activeSummaries.map((s) => s.account.currency).toSet().length > 1) ...[
+            Builder(
+              builder: (context) {
+                final hideBalances = ref.watch(hideBalancesProvider);
+                final currencies = activeSummaries
+                    .map((s) => s.account.currency)
+                    .toSet()
+                    .toList();
+                return Column(
+                  children: [
+                    for (var i = 0; i < currencies.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: AppCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('Live equity · ${currencies[i]}'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  hideBalances
+                                      ? '••••••'
+                                      : AppFormatters.money(
+                                          activeSummaries
+                                              .where(
+                                                (s) =>
+                                                    s.account.currency ==
+                                                    currencies[i],
+                                              )
+                                              .fold<double>(
+                                                0,
+                                                (v, s) => v + s.liveEquity,
+                                              ),
+                                          currency: currencies[i],
+                                        ),
+                                ),
+                                if (i == 0) ...[
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: hideBalances
+                                        ? 'Show balances'
+                                        : 'Hide balances',
+                                    onPressed: () => ref
+                                        .read(hideBalancesProvider.notifier)
+                                        .toggle(),
+                                    icon: Icon(
+                                      hideBalances
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      size: 18,
+                                      color: c.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-              )
+                  ],
+                );
+              },
+            ),
+          ]
           else
             AppCard(
               padding: const EdgeInsets.all(18),
@@ -181,39 +227,6 @@ class AccountsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (ref.watch(hasMixedCurrenciesProvider)) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.warningSoft,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 15,
-                            color: c.warning,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Mixed currencies across accounts — view individual cards below.',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: c.warning,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -712,12 +725,13 @@ class AccountsScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(accountActionsProvider).deleteAccount(acc.id);
-      if (!sheetCtx.mounted) return;
-      if (ref.read(activeAccountIdProvider) == acc.id) {
-        ref.read(activeAccountIdProvider.notifier).select(null);
-      }
-      if (ref.read(dashboardFilterProvider).accountId == acc.id) {
-        ref.read(dashboardFilterProvider.notifier).setAccount(null);
+      if (context.mounted) {
+        if (ref.read(activeAccountIdProvider) == acc.id) {
+          ref.read(activeAccountIdProvider.notifier).select(null);
+        }
+        if (ref.read(dashboardFilterProvider).accountId == acc.id) {
+          ref.read(dashboardFilterProvider.notifier).setAccount(null);
+        }
       }
       if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
       messenger.showSnackBar(
@@ -999,7 +1013,7 @@ class AccountsScreen extends ConsumerWidget {
                                   isExpanded: true,
                                   initialValue: _currencies.contains(currency)
                                       ? currency
-                                      : 'INR',
+                                      : 'USD',
                                   items: _currencies
                                       .map(
                                         (cur) => DropdownMenuItem(

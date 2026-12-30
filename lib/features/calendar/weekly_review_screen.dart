@@ -74,6 +74,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
       _mistakesCtrl.clear();
       _lessonsCtrl.clear();
       _nextFocusCtrl.clear();
+      _checkedCarryForward.clear();
     }
   }
 
@@ -151,8 +152,12 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
     );
     final reviewsAsync = ref.watch(reviewsStreamProvider);
     final reviews = reviewsAsync.value ?? const [];
-    if (reviewsAsync.hasValue) {
-      _hydrateOnce(reviews);
+    if (reviewsAsync.hasValue && !_hydrated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_hydrated) {
+          setState(() => _hydrateOnce(reviews));
+        }
+      });
     }
 
     final prevWeekKey = CalendarEngine.dateKey(

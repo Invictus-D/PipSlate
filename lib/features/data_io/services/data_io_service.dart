@@ -193,7 +193,7 @@ class DataIoService {
       equity.add(run);
       final seenMonths = <String>{};
       for (final slice in t.byExitDay) {
-        final dt = slice.exitAt ?? slice.entryAt;
+        final dt = (slice.exitAt ?? slice.entryAt).toLocal();
         final ym = '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
         monthlyPnl[ym] = (monthlyPnl[ym] ?? 0) + slice.netPnl;
         if (seenMonths.add(ym)) {
@@ -448,7 +448,7 @@ class DataIoService {
             data: [
               for (final t in trades)
                 [
-                  _isoDate(t.entryAt),
+                  _isoDate(t.entryAt.toLocal()),
                   t.symbol,
                   t.direction == TradeDirection.long ? 'L' : 'S',
                   t.totalEntryQty.toStringAsFixed(

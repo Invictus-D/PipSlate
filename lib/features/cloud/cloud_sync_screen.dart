@@ -713,7 +713,7 @@ class _BrokerApiTab extends ConsumerWidget {
   }
 }
 
-class _BrokerAdapterCard extends ConsumerWidget {
+class _BrokerAdapterCard extends ConsumerStatefulWidget {
   const _BrokerAdapterCard({
     required this.adapter,
     required this.config,
@@ -724,9 +724,19 @@ class _BrokerAdapterCard extends ConsumerWidget {
   final BrokerConnectionConfig? config;
   final String? targetAccountId;
 
+  @override
+  ConsumerState<_BrokerAdapterCard> createState() => _BrokerAdapterCardState();
+}
+
+class _BrokerAdapterCardState extends ConsumerState<_BrokerAdapterCard> {
+  bool _syncing = false;
+
+  BrokerAdapter get adapter => widget.adapter;
+  BrokerConnectionConfig? get config => widget.config;
+  String? get targetAccountId => widget.targetAccountId;
+
   Future<void> _openCredentialsDialog(
     BuildContext context,
-    WidgetRef ref,
   ) async {
     final ctrls = {
       for (final f in adapter.requiredFields)
@@ -836,7 +846,7 @@ class _BrokerAdapterCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.colors;
     final connected = config?.connected == true;
 
@@ -893,16 +903,17 @@ class _BrokerAdapterCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => _openCredentialsDialog(context, ref),
+                  onPressed: () => _openCredentialsDialog(context),
                   child: Text(connected ? 'Update Keys' : 'Setup Keys'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: (!connected || targetAccountId == null)
+                  onPressed: (!connected || targetAccountId == null || _syncing)
                       ? null
                       : () async {
+                          setState(() => _syncing = true);
                           try {
                             await ref
                                 .read(brokerConnectionsProvider.notifier)
@@ -915,10 +926,18 @@ class _BrokerAdapterCard extends ConsumerWidget {
                             ScaffoldMessenger.of(
                               context,
                             ).showSnackBar(SnackBar(content: Text('$err')));
+                          } finally {
+                            if (mounted) setState(() => _syncing = false);
                           }
                         },
-                  icon: const Icon(Icons.sync_rounded, size: 16),
-                  label: const Text('Sync Now'),
+                  icon: _syncing
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync_rounded, size: 16),
+                  label: Text(_syncing ? 'Syncing...' : 'Sync Now'),
                 ),
               ),
               if (connected) ...[

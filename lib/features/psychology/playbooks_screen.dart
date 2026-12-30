@@ -102,60 +102,60 @@ class PlaybooksScreen extends ConsumerWidget {
       builder: (sheetCtx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final c = ctx.colors;
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom,
-            ),
-            child: DraggableScrollableSheet(
-              expand: false,
-              initialChildSize: 0.85,
-              minChildSize: 0.5,
-              maxChildSize: 0.95,
-              builder: (_, scrollCtrl) => SafeArea(
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              existing == null
-                                  ? 'New Playbook'
-                                  : 'Edit Playbook',
-                              style: Theme.of(ctx).textTheme.titleMedium,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.85,
+            minChildSize: 0.5,
+            maxChildSize: 0.95,
+            builder: (_, scrollCtrl) => SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            existing == null ? 'New Playbook' : 'Edit Playbook',
+                            style: Theme.of(ctx).textTheme.titleMedium,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          GlassPillButton.secondary(
-                            height: 36,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            label: 'Cancel',
-                            onPressed: () => Navigator.of(sheetCtx).pop(false),
-                          ),
-                          const SizedBox(width: 8),
-                          GlassPillButton(
-                            height: 36,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            label: 'Save',
-                            onPressed: () {
-                              if (nameCtrl.text.trim().isEmpty) {
-                                setSheetState(
-                                  () => nameError = 'Enter a playbook name',
-                                );
-                                return;
-                              }
-                              Navigator.of(sheetCtx).pop(true);
-                            },
-                          ),
-                        ],
-                      ),
+                        ),
+                        GlassPillButton.secondary(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          label: 'Cancel',
+                          onPressed: () => Navigator.of(sheetCtx).pop(false),
+                        ),
+                        const SizedBox(width: 8),
+                        GlassPillButton(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          label: 'Save',
+                          onPressed: () {
+                            if (nameCtrl.text.trim().isEmpty) {
+                              setSheetState(
+                                () => nameError = 'Enter a playbook name',
+                              );
+                              return;
+                            }
+                            Navigator.of(sheetCtx).pop(true);
+                          },
+                        ),
+                      ],
                     ),
-                    const Divider(height: 1),
-                    Expanded(
-                      child: ListView(
-                        controller: scrollCtrl,
-                        padding: const EdgeInsets.all(16),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollCtrl,
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        16,
+                        16,
+                        16 + MediaQuery.viewInsetsOf(ctx).bottom,
+                      ),
                         children: [
                           LabeledField(
                             label: 'Playbook Name',
@@ -272,21 +272,33 @@ class PlaybooksScreen extends ConsumerWidget {
                               const SizedBox(width: 8),
                               OutlinedButton.icon(
                                 onPressed: () async {
-                                  final path = await ref
-                                      .read(screenshotStorageProvider)
-                                      .pickAndSave(source: ImageSource.gallery);
-                                  if (path == null || !ctx.mounted) return;
-                                  addedPaths.add(path);
-                                  setSheetState(() {
-                                    examples.add(
-                                      PlaybookExampleModel(
-                                        id: uuid.v4(),
-                                        playbookId: playbookId,
-                                        filePath: path,
-                                        createdAt: DateTime.now(),
-                                      ),
-                                    );
-                                  });
+                                  try {
+                                    final path = await ref
+                                        .read(screenshotStorageProvider)
+                                        .pickAndSave(source: ImageSource.gallery);
+                                    if (path == null || !ctx.mounted) return;
+                                    addedPaths.add(path);
+                                    setSheetState(() {
+                                      examples.add(
+                                        PlaybookExampleModel(
+                                          id: uuid.v4(),
+                                          playbookId: playbookId,
+                                          filePath: path,
+                                          createdAt: DateTime.now(),
+                                        ),
+                                      );
+                                    });
+                                  } catch (e) {
+                                    if (ctx.mounted) {
+                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Could not add image: $e',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
                                 },
                                 icon: const Icon(
                                   Icons.add_photo_alternate_outlined,
@@ -362,8 +374,7 @@ class PlaybooksScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-            ),
-          );
+            );
         },
       ),
     );
@@ -527,8 +538,9 @@ class _PlaybookLinkedTradesSheet extends ConsumerWidget {
                             vertical: 10,
                           ),
                           onTap: () {
+                            final router = GoRouter.of(context);
                             Navigator.of(context).pop();
-                            ctx.push('/trades/${t.id}');
+                            router.push('/trades/${t.id}');
                           },
                           child: Row(
                             children: [
@@ -831,8 +843,11 @@ class _PlaybooksListTab extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed == true) {
-      await ref.read(psychologyActionsProvider).deletePlaybook(pb.id);
+    if (confirmed != true || !context.mounted) return;
+    final storage = ref.read(screenshotStorageProvider);
+    await ref.read(psychologyActionsProvider).deletePlaybook(pb.id);
+    for (final ex in pb.examples) {
+      await storage.deleteIfExists(ex.filePath);
     }
   }
 }

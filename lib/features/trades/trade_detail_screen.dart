@@ -62,7 +62,17 @@ class TradeDetailScreen extends ConsumerWidget {
         content: Text('${trade.symbol} deleted'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => actions.restore(trade.id),
+          onPressed: () async {
+            try {
+              await actions.restore(trade.id);
+            } catch (e) {
+              if (context.mounted) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Could not restore trade: $e')),
+                );
+              }
+            }
+          },
         ),
       ),
     );
@@ -176,17 +186,27 @@ class TradeDetailScreen extends ConsumerWidget {
             ),
           );
         }
-      } else {
-        await ref
-            .read(tradesActionsProvider)
-            .addExitLeg(
-              trade: trade,
-              price: p,
-              quantity: q,
-              executedAt: DateTime.now(),
-              charges: fee,
-              note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
+      } else if (context.mounted) {
+        try {
+          await ref
+              .read(tradesActionsProvider)
+              .addExitLeg(
+                trade: trade,
+                price: p,
+                quantity: q,
+                executedAt: DateTime.now(),
+                charges: fee,
+                note: noteCtrl.text.trim().isEmpty
+                    ? null
+                    : noteCtrl.text.trim(),
+              );
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not add exit leg: $e')),
             );
+          }
+        }
       }
     }
 
@@ -223,14 +243,22 @@ class TradeDetailScreen extends ConsumerWidget {
           IconButton(
             tooltip: 'Duplicate Trade',
             onPressed: () async {
-              final copy = await ref
-                  .read(tradesActionsProvider)
-                  .duplicate(trade);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Duplicated ${copy.symbol}')),
-              );
-              context.push('/trades/${copy.id}/edit', extra: copy);
+              try {
+                final copy = await ref
+                    .read(tradesActionsProvider)
+                    .duplicate(trade);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Duplicated ${copy.symbol}')),
+                );
+                context.push('/trades/${copy.id}/edit', extra: copy);
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Could not duplicate trade: $e')),
+                  );
+                }
+              }
             },
             icon: const Icon(Icons.copy_rounded, size: 20),
           ),

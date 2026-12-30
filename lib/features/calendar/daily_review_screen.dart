@@ -144,8 +144,13 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
       date,
     );
     final reviewsAsync = ref.watch(reviewsStreamProvider);
-    if (reviewsAsync.hasValue) {
-      _hydrateOnce(reviewsAsync.value!);
+    if (reviewsAsync.hasValue && !_hydrated) {
+      final list = reviewsAsync.value!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_hydrated) {
+          setState(() => _hydrateOnce(list));
+        }
+      });
     }
 
     final realized = trades

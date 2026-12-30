@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/glass_pill_button.dart';
 
 /// Play Store-ready About, Developer Info, Privacy Policy, Terms & Disclaimer,
 /// Data Safety summary, Tech Stack & Open Source Licenses page.
@@ -45,18 +46,20 @@ class AboutScreen extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
       builder: (ctx) {
         final c = ctx.colors;
-        return SafeArea(
-          child: DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.72,
-            minChildSize: 0.45,
-            maxChildSize: 0.92,
-            builder: (_, scrollCtrl) => ListView(
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.72,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          builder: (_, scrollCtrl) => SafeArea(
+            top: false,
+            child: ListView(
               controller: scrollCtrl,
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
                 Text(title, style: Theme.of(ctx).textTheme.titleLarge),
                 const SizedBox(height: 14),
@@ -80,9 +83,10 @@ class AboutScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                 ],
-                FilledButton(
+                GlassPillButton(
+                  height: 46,
+                  label: 'Close',
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Close'),
                 ),
               ],
             ),
@@ -410,12 +414,17 @@ class _InfoRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: c.textSecondary,
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: c.textSecondary,
+                ),
               ),
             ),
             const SizedBox(width: 4),

@@ -19,6 +19,8 @@ class SupabaseSyncService {
 
   final AppDatabase _db;
   bool _initialized = false;
+  String? _activeUrl;
+  String? _activeKey;
 
   bool get isInitialized => _initialized;
 
@@ -40,8 +42,14 @@ class SupabaseSyncService {
         'Enter a valid Supabase HTTPS URL and anon/publishable key.',
       );
     }
-    if (_initialized) return;
+    if (_initialized) {
+      if (_activeUrl == trimmedUrl && _activeKey == trimmedKey) return;
+      await Supabase.instance.dispose();
+      _initialized = false;
+    }
     await Supabase.initialize(url: trimmedUrl, publishableKey: trimmedKey);
+    _activeUrl = trimmedUrl;
+    _activeKey = trimmedKey;
     _initialized = true;
   }
 

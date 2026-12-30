@@ -95,9 +95,17 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
         content: Text('Deleted $count trade${count == 1 ? '' : 's'}'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () {
-            for (final id in targetIds) {
-              actions.restore(id);
+          onPressed: () async {
+            try {
+              for (final id in targetIds) {
+                await actions.restore(id);
+              }
+            } catch (e) {
+              if (mounted) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Could not restore trades: $e')),
+                );
+              }
             }
           },
         ),
@@ -114,6 +122,8 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     final pickedId = await showModalBottomSheet<String>(
       context: context,
       useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -141,12 +151,19 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
       for (final t in targets)
         t.copyWith(accountId: pickedId, updatedAt: DateTime.now()),
     ];
-    await repo.saveAll(updated);
-    if (!mounted) return;
-    _exitSelection();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Moved ${updated.length} trade${updated.length == 1 ? '' : 's'}')),
-    );
+    try {
+      await repo.saveAll(updated);
+      if (!mounted) return;
+      _exitSelection();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Moved ${updated.length} trade${updated.length == 1 ? '' : 's'}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not move trades: $e')),
+      );
+    }
   }
   void _search(String value) {
     _searchTimer?.cancel();
@@ -192,11 +209,19 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
         content: Text('${trade.symbol} deleted'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () {
+          onPressed: () async {
             if (mounted) {
               setState(() => _pendingDeleteIds.remove(trade.id));
             }
-            actions.restore(trade.id);
+            try {
+              await actions.restore(trade.id);
+            } catch (e) {
+              if (mounted) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Could not restore trade: $e')),
+                );
+              }
+            }
           },
         ),
       ),
@@ -229,7 +254,8 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     final currencies = <String>{};
     for (final trade in trades) {
       if (trade.status == TradeStatus.open) openCount++;
-      currencies.add(units[trade.accountId] ?? trade.accountId);
+      final cur = units[trade.accountId];
+      if (cur != null) currencies.add(cur);
       if (openOnly || trade.status == TradeStatus.closed || trade.totalExitQty > 0) {
         netTotal += trade.netPnl;
       }
@@ -613,14 +639,17 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                       ),
                       child: Row(
                         children: [
-                          Text(
-                            '${_selectedIds.length} selected',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
+                          Expanded(
+                            child: Text(
+                              '${_selectedIds.length} selected',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
-                          const Spacer(),
                           TextButton(
                             onPressed: () {
                               setState(() {

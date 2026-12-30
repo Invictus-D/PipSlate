@@ -151,10 +151,10 @@ class _CapsuleBarAction extends StatelessWidget {
         backgroundColor: backgroundColor,
         padding: EdgeInsets.zero,
         onTap: onTap,
-        child: SizedBox(
-          height: 36,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: hasLabel ? 10 : 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -196,6 +196,8 @@ class GlobalAccountPill extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -211,7 +213,7 @@ class GlobalAccountPill extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
                 child: Text(
                   'Select Account',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(ctx).textTheme.titleMedium,
                 ),
               ),
               ListTile(
@@ -234,7 +236,11 @@ class GlobalAccountPill extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.account_balance_wallet_outlined),
                   title: Text(acc.name),
-                  subtitle: acc.broker != null ? Text(acc.broker!) : null,
+                  subtitle: Text(
+                    acc.broker != null && acc.broker!.isNotEmpty
+                        ? '${acc.broker!} · ${acc.currency}'
+                        : '${acc.marketType.toUpperCase()} · ${acc.currency}',
+                  ),
                   trailing: activeId == acc.id
                       ? Icon(Icons.check_rounded, color: c.accent)
                       : null,

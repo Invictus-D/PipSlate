@@ -140,7 +140,8 @@ class _ImportTabState extends ConsumerState<_ImportTab>
 
   Future<void> _runImport() async {
     final accounts =
-        ref.read(accountsStreamProvider).value ?? const <AccountModel>[];
+        ref.read(allAccountsIncludingArchivedProvider).value ??
+        const <AccountModel>[];
     final targetId = accounts.any((a) => a.id == _targetAccountId)
         ? _targetAccountId
         : accounts.firstOrNull?.id;
