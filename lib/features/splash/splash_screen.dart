@@ -27,7 +27,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     _introController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 650),
     );
     _logoScale = Tween<double>(begin: 0.86, end: 1.0).animate(
       CurvedAnimation(parent: _introController, curve: Curves.easeOutCubic),
