@@ -54,3 +54,26 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Prepare hosted emulator acceleration
+        if: contains(github.event.head_commit.message, '[apk]')
+        run: sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+      - name: Release APK smoke test
+        if: contains(github.event.head_commit.message, '[apk]')
+        timeout-minutes: 18
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: |
+            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            python3 tool/release_smoke.py
+      - name: Retain release smoke evidence
+        if: always() && contains(github.event.head_commit.message, '[apk]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipslate-release-smoke-evidence
+          path: perf-smoke-evidence/
+          if-no-files-found: ignore
+          retention-days: 7

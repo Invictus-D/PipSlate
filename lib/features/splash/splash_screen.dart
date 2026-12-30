@@ -1,19 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../trades/application/trades_controller.dart';
 
 const kSetupCompleteKey = 'pipslate_setup_complete';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
+class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
   late final AnimationController _curveController;
   late final AnimationController _morphController;
@@ -68,6 +70,12 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _runSequence() async {
     final prefsFuture = SharedPreferences.getInstance();
+    // Open the existing local database while the same splash animation runs.
+    prefsFuture.then((prefs) {
+      if (mounted && (prefs.getBool(kSetupCompleteKey) ?? false)) {
+        ref.read(bootstrapProvider.future).ignore();
+      }
+    }).ignore();
     await _curveController.forward();
     if (!mounted) return;
     setState(() => _statusText = 'Preparing local vault...');
@@ -82,7 +90,9 @@ class _SplashScreenState extends State<SplashScreen>
     } catch (_) {
       setupDone = false;
     }
-    await Future<void>.delayed(const Duration(milliseconds: 420));
+    if (!setupDone) {
+      await Future<void>.delayed(const Duration(milliseconds: 420));
+    }
     if (!mounted) return;
 
     if (setupDone) {

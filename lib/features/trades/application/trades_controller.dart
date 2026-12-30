@@ -139,7 +139,11 @@ final filteredTradesProvider = Provider<List<TradeRecord>>((ref) {
       filter.accountId == null && activeAccountId != null
       ? filter.copyWith(accountId: activeAccountId)
       : filter;
-  return TradeFilterEngine.apply(allTrades, effectiveFilter);
+  return TradeFilterEngine.apply(
+    allTrades,
+    effectiveFilter,
+    alreadyNewestFirst: true,
+  );
 });
 
 final availableSetupsProvider = Provider<List<String>>((ref) {
@@ -147,14 +151,15 @@ final availableSetupsProvider = Provider<List<String>>((ref) {
   return TradeFilterEngine.uniqueSetups(allTrades);
 });
 
-/// Single trade lookup by ID from all loaded trades.
-final tradeByIdProvider = Provider.family<TradeRecord?, String>((ref, id) {
+/// One index per history revision, rather than one linear scan per detail page.
+final tradesByIdProvider = Provider<Map<String, TradeRecord>>((ref) {
   final trades = ref.watch(allTradesStreamProvider).value ?? const [];
-  for (final t in trades) {
-    if (t.id == id) return t;
-  }
-  return null;
+  return {for (final trade in trades) trade.id: trade};
 });
+
+final tradeByIdProvider = Provider.autoDispose.family<TradeRecord?, String>(
+  (ref, id) => ref.watch(tradesByIdProvider.select((index) => index[id])),
+);
 
 /// Aggregated metrics across closed / partially exited trades.
 final dashboardMetricsProvider = Provider<PerformanceMetrics>((ref) {

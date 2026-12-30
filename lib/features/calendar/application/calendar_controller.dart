@@ -58,9 +58,30 @@ final calendarScopedTradesProvider = Provider<List<TradeRecord>>((ref) {
       .toList();
 });
 
+/// Group immutable trade slices once per account/history revision.
+final calendarTradesByDayProvider = Provider<Map<String, List<TradeRecord>>>((ref) {
+  final byDay = <String, List<TradeRecord>>{};
+  for (final trade in ref.watch(calendarScopedTradesProvider)) {
+    final key = CalendarEngine.dateKey(trade.exitAt ?? trade.entryAt);
+    (byDay[key] ??= []).add(trade);
+  }
+  return byDay;
+});
+
+final calendarDayTradesProvider = Provider.autoDispose.family<List<TradeRecord>, String>(
+  (ref, key) => ref.watch(calendarTradesByDayProvider.select((days) => days[key] ?? const <TradeRecord>[])),
+);
+
 final monthCalendarSummaryProvider = Provider<MonthCalendarSummary>((ref) {
   final activeMonth = ref.watch(calendarMonthProvider);
-  final trades = ref.watch(calendarScopedTradesProvider);
+  final byDay = ref.watch(calendarTradesByDayProvider);
+  final first = CalendarEngine.weekStart(DateTime(activeMonth.year, activeMonth.month, 1));
+  final last = CalendarEngine.weekStart(DateTime(activeMonth.year, activeMonth.month + 1, 0));
+  final trades = <TradeRecord>[];
+  for (var day = first; !day.isAfter(DateTime(last.year, last.month, last.day + 6));
+      day = DateTime(day.year, day.month, day.day + 1)) {
+    trades.addAll(byDay[CalendarEngine.dateKey(day)] ?? const []);
+  }
   final reviews = ref.watch(reviewsStreamProvider).value ?? const [];
 
   return CalendarEngine.buildMonthGrid(

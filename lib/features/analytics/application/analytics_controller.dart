@@ -1,3 +1,5 @@
+import 'dart:isolate';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../risk/application/risk_controller.dart';
@@ -99,8 +101,7 @@ final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
   return AnalyticsEngine.filterTrades(scoped.toList(), normalized);
 });
 
-final analyticsReportProvider = Provider<AnalyticsReport>((ref) {
-  final trades = ref.watch(filteredDashboardTradesProvider);
+final _analyticsCapitalProvider = Provider<double>((ref) {
   final accountId = ref.watch(reportingAccountProvider);
   final accounts =
       ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
@@ -127,5 +128,35 @@ final analyticsReportProvider = Provider<AnalyticsReport>((ref) {
     }
   }
 
-  return AnalyticsEngine.buildReport(trades, startingCapital: startingCapital);
+  return startingCapital;
+});
+
+// The Dashboard never needs the expensive breakdown tables.
+final overviewReportProvider = Provider<AnalyticsReport>((ref) {
+  final trades = ref.watch(filteredDashboardTradesProvider);
+  final startingCapital = ref.watch(_analyticsCapitalProvider);
+  return AnalyticsEngine.buildReport(
+    trades,
+    startingCapital: startingCapital,
+    includeBreakdowns: false,
+  );
+});
+
+// Keep small histories synchronous; large Insights reports run off the UI isolate.
+// The closure is created outside the Riverpod callback so it cannot capture ref.
+Future<AnalyticsReport> _computeReport(
+  List<TradeRecord> trades,
+  double startingCapital,
+) => Isolate.run(() => AnalyticsEngine.buildReport(
+  trades,
+  startingCapital: startingCapital,
+));
+
+final analyticsReportProvider = FutureProvider.autoDispose<AnalyticsReport>((ref) {
+  final trades = ref.watch(filteredDashboardTradesProvider);
+  final capital = ref.watch(_analyticsCapitalProvider);
+  if (trades.length < 500) {
+    return AnalyticsEngine.buildReport(trades, startingCapital: capital);
+  }
+  return _computeReport(trades, capital);
 });

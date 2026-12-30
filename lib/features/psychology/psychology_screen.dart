@@ -69,7 +69,6 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Psychology')),
       body: ListView(
-        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           const GlobalAnalyticsFilterBar(),

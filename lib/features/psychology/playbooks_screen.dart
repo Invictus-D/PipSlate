@@ -308,21 +308,14 @@ class PlaybooksScreen extends ConsumerWidget {
                                           width: 120,
                                           height: 90,
                                           color: c.surfaceElevated,
-                                          child: file.existsSync()
-                                              ? Image.file(
-                                                  file,
-                                                  cacheWidth: 480,
-                                                  errorBuilder: (_, _, _) =>
-                                                      const Icon(
-                                                        Icons
-                                                            .broken_image_outlined,
-                                                      ),
-                                                  fit: BoxFit.cover,
-                                                )
-                                              : const Icon(
-                                                  Icons.image_outlined,
-                                                  size: 28,
-                                                ),
+                                          child: Image.file(
+                                            file,
+                                            cacheWidth: 480,
+                                            errorBuilder: (_, error, _) => error is FileSystemException
+                                                ? const Icon(Icons.image_outlined, size: 28)
+                                                : const Icon(Icons.broken_image_outlined),
+                                            fit: BoxFit.cover,
+                                          ),
                                         ),
                                       ),
                                       Positioned(
@@ -385,7 +378,7 @@ class PlaybooksScreen extends ConsumerWidget {
       for (final p in addedPaths) {
         try {
           final f = File(p);
-          if (f.existsSync()) f.deleteSync();
+          if (await f.exists()) await f.delete();
         } catch (_) {}
       }
       return;
@@ -412,7 +405,7 @@ class PlaybooksScreen extends ConsumerWidget {
       if (keptPaths.contains(p)) continue;
       try {
         final f = File(p);
-        if (f.existsSync()) f.deleteSync();
+        if (await f.exists()) await f.delete();
       } catch (_) {}
     }
   }
@@ -750,15 +743,14 @@ class _PlaybooksListTab extends ConsumerWidget {
                         child: Container(
                           width: 104,
                           color: c.surfaceElevated,
-                          child: f.existsSync()
-                              ? Image.file(
-                                  f,
-                                  cacheWidth: 480,
-                                  errorBuilder: (_, _, _) =>
-                                      const Icon(Icons.broken_image_outlined),
-                                  fit: BoxFit.cover,
-                                )
-                              : const Icon(Icons.image_outlined, size: 22),
+                          child: Image.file(
+                            f,
+                            cacheWidth: 480,
+                            errorBuilder: (_, error, _) => error is FileSystemException
+                                ? const Icon(Icons.image_outlined, size: 22)
+                                : const Icon(Icons.broken_image_outlined),
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       );
                     },

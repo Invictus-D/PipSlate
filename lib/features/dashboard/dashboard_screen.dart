@@ -68,7 +68,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       context,
     ).scale(10.5).clamp(10.5, 19.0);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final report = ref.watch(analyticsReportProvider);
+    final report = ref.watch(overviewReportProvider);
     final recent = ref.watch(filteredDashboardTradesProvider).take(4);
     final id = ref.watch(reportingAccountProvider);
     final scope = ref.watch(activeAccountSummariesProvider);
@@ -88,24 +88,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         : null;
     final now = ref.watch(journalDayProvider);
     final yesterday = DateTime(now.year, now.month, now.day - 1);
-    final rows = ref.watch(calendarScopedTradesProvider);
-    final todayRows =
-        rows
-            .where(
-              (t) =>
-                  DateUtils.isSameDay((t.exitAt ?? t.entryAt).toLocal(), now),
-            )
-            .toList()
-          ..sort(
-            (a, b) => (b.exitAt ?? b.entryAt).compareTo(a.exitAt ?? a.entryAt),
-          );
-    final previous = rows
-        .where(
-          (t) =>
-              t.status == TradeStatus.closed &&
-              DateUtils.isSameDay((t.exitAt ?? t.entryAt).toLocal(), yesterday),
-        )
-        .toList();
+    final todayRows = ref.watch(calendarDayTradesProvider(CalendarEngine.dateKey(now))).toList()
+      ..sort((a, b) => (b.exitAt ?? b.entryAt).compareTo(a.exitAt ?? a.entryAt));
+    final previous = ref.watch(calendarDayTradesProvider(CalendarEngine.dateKey(yesterday)))
+      .where((t) => t.status == TradeStatus.closed).toList();
     String money(double amount, {bool sign = true}) {
       final isZero = amount.abs() < 0.005;
       final unit = currency == 'USD'
@@ -142,7 +128,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             child: SafeArea(
               bottom: false,
               child: CustomScrollView(
-                scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                 slivers: [
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
@@ -156,8 +141,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Builder(
-                              builder: (context) {
+                            Consumer(
+                              builder: (context, ref, _) {
                                 final profile = ref.watch(traderProfileProvider);
                                 return Tooltip(
                                   message: profile.displayName,

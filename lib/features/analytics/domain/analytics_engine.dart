@@ -124,7 +124,7 @@ class BreakdownRow {
 }
 
 class AnalyticsReport {
-  const AnalyticsReport({
+  AnalyticsReport({
     required this.tradeCount,
     required this.openCount,
     required this.winCount,
@@ -145,7 +145,7 @@ class AnalyticsReport {
     required this.maxDrawdownPct,
     required this.currentDrawdown,
     required this.recoveryNeededPct,
-    required this.equityCurve,
+    required List<EquityPoint> equityCurve,
     required this.rDistribution,
     required this.byWeekday,
     required this.byHour,
@@ -154,7 +154,7 @@ class AnalyticsReport {
     required this.byHoldingTime,
     required this.byMarket,
     required this.byDirection,
-  });
+  }) : equityCurve = List.unmodifiable(equityCurve);
 
   final int tradeCount;
   final int openCount;
@@ -179,7 +179,9 @@ class AnalyticsReport {
   final List<EquityPoint> equityCurve;
   // Keep the full resolution series for metrics. Sample min/max points
   // in order for charts, including the worst drawdown in every bucket.
-  List<EquityPoint> get chartPoints {
+  late final List<EquityPoint> chartPoints = List.unmodifiable(_sampleChartPoints());
+
+  List<EquityPoint> _sampleChartPoints() {
     if (equityCurve.length <= 240) return equityCurve;
     final out = <EquityPoint>[equityCurve.first];
     final step = ((equityCurve.length - 2) / 78).ceil();
@@ -268,6 +270,7 @@ class AnalyticsEngine {
   static AnalyticsReport buildReport(
     List<TradeRecord> trades, {
     double startingCapital = 0,
+    bool includeBreakdowns = true,
   }) {
     final openCount = trades
         .where((t) => t.status == TradeStatus.open && t.totalExitQty <= 0)
@@ -365,19 +368,19 @@ class AnalyticsEngine {
       currentDrawdown: currentDd,
       recoveryNeededPct: recoveryNeededPct,
       equityCurve: curve,
-      rDistribution: _buildRDistribution(realized),
-      byWeekday: _buildWeekdayBreakdown(realized),
-      byHour: _buildHourBreakdown(realized),
-      bySetup: _buildBreakdown(
+      rDistribution: includeBreakdowns ? _buildRDistribution(realized) : const [],
+      byWeekday: includeBreakdowns ? _buildWeekdayBreakdown(realized) : const [],
+      byHour: includeBreakdowns ? _buildHourBreakdown(realized) : const [],
+      bySetup: !includeBreakdowns ? const [] : _buildBreakdown(
         realized,
         (t) => (t.setup != null && t.setup!.trim().isNotEmpty)
             ? t.setup!.trim()
             : 'Untagged Setup',
       ),
-      bySymbol: _buildBreakdown(realized, (t) => t.symbol),
-      byHoldingTime: _buildHoldingTimeBreakdown(realized),
-      byMarket: _buildBreakdown(realized, (t) => t.market.label),
-      byDirection: _buildBreakdown(
+      bySymbol: includeBreakdowns ? _buildBreakdown(realized, (t) => t.symbol) : const [],
+      byHoldingTime: includeBreakdowns ? _buildHoldingTimeBreakdown(realized) : const [],
+      byMarket: includeBreakdowns ? _buildBreakdown(realized, (t) => t.market.label) : const [],
+      byDirection: !includeBreakdowns ? const [] : _buildBreakdown(
         realized,
         (t) => t.direction == TradeDirection.long ? 'Long' : 'Short',
       ),

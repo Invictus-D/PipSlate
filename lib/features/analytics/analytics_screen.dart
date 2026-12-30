@@ -59,10 +59,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final report = ref.watch(analyticsReportProvider);
+    final reportAsync = ref.watch(analyticsReportProvider);
+    final report = reportAsync.isLoading ? null : reportAsync.value;
     final currency = ref.watch(activeCurrencyProvider);
-    final totalTrades = ref.watch(allTradesStreamProvider).value?.length ?? 0;
-    final breakdownRows = _rowsForTab(report);
+    final totalTrades = ref.watch(allTradesStreamProvider.select((trades) => trades.value?.length ?? 0));
+    final breakdownRows = report == null ? const <BreakdownRow>[] : _rowsForTab(report);
 
     return Scaffold(
       appBar: AppBar(
@@ -80,13 +81,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         ],
       ),
       body: ListView(
-        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         padding: EdgeInsets.fromLTRB(16, 8, 16, dockInset(context)),
         children: [
           const GlobalAnalyticsFilterBar(),
           const SizedBox(height: 16),
 
-          if (report.tradeCount == 0)
+          if (reportAsync.hasError && !reportAsync.isLoading)
+            const Center(child: Text('Could not calculate analytics.'))
+          else if (report == null)
+            const Center(child: CircularProgressIndicator())
+          else if (report.tradeCount == 0)
             AppCard(
               padding: const EdgeInsets.all(28),
               child: Column(
@@ -541,8 +545,7 @@ class _CumulativeEquityChart extends StatelessWidget {
     final lineColor = points.last.cumulativePnl >= 0
         ? colors.profit
         : colors.loss;
-    return RepaintBoundary(
-      child: LineChart(
+    return LineChart(
         LineChartData(
         gridData: FlGridData(
           show: true,
@@ -601,7 +604,6 @@ class _CumulativeEquityChart extends StatelessWidget {
             ),
           ),
         ],
-      ),
       ),
     );
   }
@@ -691,8 +693,7 @@ class _RDistributionChart extends StatelessWidget {
       );
     }
 
-    return RepaintBoundary(
-      child: BarChart(
+    return BarChart(
         BarChartData(
         maxY: maxCount.toDouble() + 1,
         gridData: FlGridData(
@@ -772,7 +773,6 @@ class _RDistributionChart extends StatelessWidget {
             ),
         ],
         ),
-      ),
     );
   }
 }

@@ -182,6 +182,8 @@ class MoreScreen extends ConsumerWidget {
                                 child: hasPhoto
                                     ? Image.file(
                                         File(avatarPath!),
+                                        cacheWidth: 192,
+                                        cacheHeight: 192,
                                         fit: BoxFit.cover,
                                       )
                                     : Icon(
@@ -298,7 +300,6 @@ class MoreScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Tools & Settings')),
       body: ListView(
-        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
           // Profile Card (synced with Setup Wizard & Dashboard header)

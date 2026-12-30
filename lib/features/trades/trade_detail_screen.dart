@@ -594,17 +594,14 @@ class TradeDetailScreen extends ConsumerWidget {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  if (file.existsSync())
-                                    Image.file(
-                                      file,
-                                      cacheWidth: 480,
-                                      errorBuilder: (_, _, _) => const Icon(
-                                        Icons.broken_image_outlined,
-                                      ),
-                                      fit: BoxFit.cover,
-                                    )
-                                  else
-                                    const Icon(Icons.image_outlined, size: 32),
+                                  Image.file(
+                                    file,
+                                    cacheWidth: 480,
+                                    errorBuilder: (_, error, _) => error is FileSystemException
+                                        ? const Icon(Icons.image_outlined, size: 32)
+                                        : const Icon(Icons.broken_image_outlined),
+                                    fit: BoxFit.cover,
+                                  ),
                                   Positioned(
                                     bottom: 6,
                                     left: 6,

@@ -193,6 +193,40 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     ref.read(dashboardFilterProvider.notifier).setAccount(null);
   }
 
+  List<TradeRecord>? _statsTrades;
+  Map<String, String> _statsUnits = const {};
+  bool? _statsOpenOnly;
+  ({int openCount, int closedCount, Set<String> currencies, double netTotal})? _cachedStats;
+
+  ({int openCount, int closedCount, Set<String> currencies, double netTotal}) _statsFor(
+    List<TradeRecord> trades, Map<String, String> units, bool openOnly,
+  ) {
+    if (identical(_statsTrades, trades) && _statsOpenOnly == openOnly &&
+        _statsUnits.length == units.length &&
+        units.entries.every((e) => _statsUnits[e.key] == e.value)) {
+      return _cachedStats!;
+    }
+    var openCount = 0;
+    var netTotal = 0.0;
+    final currencies = <String>{};
+    for (final trade in trades) {
+      if (trade.status == TradeStatus.open) openCount++;
+      currencies.add(units[trade.accountId] ?? trade.accountId);
+      if (openOnly || trade.status == TradeStatus.closed || trade.totalExitQty > 0) {
+        netTotal += trade.netPnl;
+      }
+    }
+    _statsTrades = trades;
+    _statsUnits = units;
+    _statsOpenOnly = openOnly;
+    return _cachedStats = (
+      openCount: openCount,
+      closedCount: trades.length - openCount,
+      currencies: currencies,
+      netTotal: netTotal,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -300,23 +334,14 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
             );
           }
 
-          final openCount = filteredTrades
-              .where((t) => t.status == TradeStatus.open)
-              .length;
-          final closedCount = filteredTrades.length - openCount;
-          final currencies = filteredTrades
-              .map((t) => units[t.accountId] ?? t.accountId)
-              .toSet();
+          final stats = _statsFor(filteredTrades, units, filter.status == TradeStatus.open);
+          final openCount = stats.openCount;
+          final closedCount = stats.closedCount;
+          final currencies = stats.currencies;
           final isOpenOnly = filter.status == TradeStatus.open;
-          final realizedTrades = filteredTrades.where(
-            (t) => t.status == TradeStatus.closed || t.totalExitQty > 0,
-          );
-          final netTotal = isOpenOnly
-              ? filteredTrades.fold<double>(0, (sum, t) => sum + t.netPnl)
-              : realizedTrades.fold<double>(0, (sum, t) => sum + t.netPnl);
+          final netTotal = stats.netTotal;
 
           return CustomScrollView(
-            scrollCacheExtent: const ScrollCacheExtent.pixels(600),
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

@@ -92,30 +92,9 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
               onPageChanged: (idx) => setState(() => _currentIndex = idx),
               itemBuilder: (context, index) {
                 final att = attachments[index];
-                final file = File(att.filePath);
-                return InteractiveViewer(
-                  minScale: 1.0,
-                  maxScale: 4.0,
-                  child: Center(
-                    child: file.existsSync()
-                        ? Image.file(file, fit: BoxFit.contain)
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.broken_image_outlined,
-                                color: Colors.white54,
-                                size: 48,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Image not found on device\n${att.kind.label}',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white70),
-                              ),
-                            ],
-                          ),
-                  ),
+                return _AdaptiveScreenshot(
+                  key: ValueKey(att.filePath),
+                  attachment: att,
                 );
               },
             ),
@@ -339,6 +318,73 @@ class _ScreenshotViewerPageState extends ConsumerState<ScreenshotViewerPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// Decode no more than the physical viewport initially. Upgrade to the original
+// resolution after pinch zoom, retaining the existing 4x viewer and original file.
+class _AdaptiveScreenshot extends StatefulWidget {
+  const _AdaptiveScreenshot({required this.attachment, super.key});
+  final TradeAttachmentModel attachment;
+
+  @override
+  State<_AdaptiveScreenshot> createState() => _AdaptiveScreenshotState();
+}
+
+class _AdaptiveScreenshotState extends State<_AdaptiveScreenshot> {
+  final _transform = TransformationController();
+  bool _fullResolution = false;
+
+  @override
+  void dispose() {
+    _transform.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final file = File(widget.attachment.filePath);
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final original = FileImage(file);
+        final width = (constraints.maxWidth * ratio).ceil().clamp(1, 4096);
+        final height = (constraints.maxHeight * ratio).ceil().clamp(1, 4096);
+        final ImageProvider provider = _fullResolution
+            ? original
+            : ResizeImage(original, width: width, height: height, policy: ResizeImagePolicy.fit);
+        return InteractiveViewer(
+          transformationController: _transform,
+          minScale: 1.0,
+          maxScale: 4.0,
+          onInteractionEnd: (_) {
+            final zoomed = _transform.value.getMaxScaleOnAxis() > 1.05;
+            if (zoomed != _fullResolution) {
+              setState(() => _fullResolution = zoomed);
+            }
+          },
+          child: Center(
+            child: Image(
+              image: provider,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Image not found on device\n${widget.attachment.kind.label}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

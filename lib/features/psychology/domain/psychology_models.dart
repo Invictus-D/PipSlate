@@ -408,22 +408,25 @@ class PsychologyEngine {
   ) {
     final rows = <PlaybookComparisonRow>[];
 
+    final byId = <String, List<TradeRecord>>{};
+    final byName = <String, List<TradeRecord>>{};
+    for (final trade in trades) {
+      if (trade.status != TradeStatus.closed && trade.totalExitQty <= 0) continue;
+      final id = trade.playbookId;
+      if (id != null) {
+        (byId[id] ??= []).add(trade);
+      } else {
+        (byName[(trade.setup ?? '').toLowerCase()] ??= []).add(trade);
+      }
+    }
+    // Preserve original ordering before sorting, including ties.
+    final positions = {for (var i = 0; i < trades.length; i++) trades[i]: i};
     for (final pb in playbooks) {
-      final matching =
-          trades
-              .where(
-                (t) =>
-                    (t.playbookId == pb.id ||
-                        (t.playbookId == null &&
-                            (t.setup ?? '').toLowerCase() ==
-                                pb.name.toLowerCase())) &&
-                    (t.status == TradeStatus.closed || t.totalExitQty > 0),
-              )
-              .toList()
-            ..sort(
-              (a, b) =>
-                  (a.exitAt ?? a.entryAt).compareTo(b.exitAt ?? b.entryAt),
-            );
+      final matching = [
+        ...?byId[pb.id],
+        ...?byName[pb.name.toLowerCase()],
+      ]..sort((a, b) => positions[a]!.compareTo(positions[b]!));
+      matching.sort((a, b) => (a.exitAt ?? a.entryAt).compareTo(b.exitAt ?? b.entryAt));
 
       final m = TradeMath.summarize(
         matching

@@ -141,7 +141,7 @@ class _DailyReviewScreenState extends ConsumerState<DailyReviewScreen> {
     final c = context.colors;
     final date = CalendarEngine.parseDateKey(widget.dateKey);
     final trades = CalendarEngine.tradesOnDate(
-      ref.watch(calendarScopedTradesProvider),
+      ref.watch(calendarDayTradesProvider(widget.dateKey)),
       date,
     );
     final reviewsAsync = ref.watch(reviewsStreamProvider);

@@ -209,7 +209,7 @@ class TagModel {
 /// Computes weighted averages for scaled entries/partial exits, gross/net P&L,
 /// % return, R-multiple, and planned SL/TP outcome automatically.
 class TradeRecord {
-  const TradeRecord({
+  TradeRecord({
     required this.id,
     required this.accountId,
     required this.symbol,
@@ -235,16 +235,20 @@ class TradeRecord {
     this.rationale,
     this.notes,
     this.setup,
-    this.executions = const [],
-    this.attachments = const [],
-    this.tags = const [],
+    List<TradeExecutionModel> executions = const [],
+    List<TradeAttachmentModel> attachments = const [],
+    List<TagModel> tags = const [],
     this.playbookId,
     this.preMood,
     this.postMood,
     this.disciplineScore,
-    this.mistakes = const [],
-    this.checklistItems = const [],
-  });
+    List<TradeMistakeLink> mistakes = const [],
+    List<TradeChecklistItemModel> checklistItems = const [],
+  }) : executions = executions.isEmpty ? const [] : List.unmodifiable(executions),
+       attachments = attachments.isEmpty ? const [] : List.unmodifiable(attachments),
+       tags = tags.isEmpty ? const [] : List.unmodifiable(tags),
+       mistakes = mistakes.isEmpty ? const [] : List.unmodifiable(mistakes),
+       checklistItems = checklistItems.isEmpty ? const [] : List.unmodifiable(checklistItems);
 
   final String id;
   final String accountId;
@@ -281,19 +285,33 @@ class TradeRecord {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  Set<String> get tagIds => tags.map((t) => t.id).toSet();
-  Set<String> get mistakeIds => mistakes.map((m) => m.mistakeId).toSet();
+  late final Set<String> tagIds = Set.unmodifiable(tags.map((t) => t.id));
+  late final Set<String> mistakeIds = Set.unmodifiable(mistakes.map((m) => m.mistakeId));
 
-  List<TradeExecutionModel> get entryLegs =>
-      executions.where((e) => e.legType == ExecutionLegType.entry).toList();
+  late final List<TradeExecutionModel> entryLegs = List.unmodifiable(
+    executions.where((e) => e.legType == ExecutionLegType.entry),
+  );
 
-  List<TradeExecutionModel> get exitLegs =>
-      executions.where((e) => e.legType == ExecutionLegType.exit).toList();
+  late final List<TradeExecutionModel> exitLegs = List.unmodifiable(
+    executions.where((e) => e.legType == ExecutionLegType.exit),
+  );
+
+  /// Search fields are normalized once per immutable trade revision.
+  late final List<String> searchFields = List.unmodifiable([
+    symbol.toLowerCase(),
+    (notes ?? '').toLowerCase(),
+    (rationale ?? '').toLowerCase(),
+    (setup ?? '').toLowerCase(),
+    market.label.toLowerCase(),
+    for (final tag in tags) tag.name.toLowerCase(),
+  ]);
 
   bool get hasScalingLegs => executions.isNotEmpty;
 
   /// Weighted average entry price derived from entry legs if present.
-  double get avgEntryPrice {
+  late final double avgEntryPrice = _computeAvgEntryPrice();
+
+  double _computeAvgEntryPrice() {
     if (executions.isEmpty) return entryPrice;
     final legs = entryLegs;
     if (legs.isEmpty) return entryPrice;
@@ -304,7 +322,9 @@ class TradeRecord {
   }
 
   /// Weighted average exit price derived from exit legs if present.
-  double? get avgExitPrice {
+  late final double? avgExitPrice = _computeAvgExitPrice();
+
+  double? _computeAvgExitPrice() {
     if (executions.isEmpty) return exitPrice;
     final legs = exitLegs;
     if (legs.isEmpty) return exitPrice;
@@ -315,7 +335,9 @@ class TradeRecord {
   }
 
   /// Total entered quantity across entry legs (falls back to [quantity]).
-  double get totalEntryQty {
+  late final double totalEntryQty = _computeTotalEntryQty();
+
+  double _computeTotalEntryQty() {
     if (executions.isEmpty) return quantity;
     final legs = entryLegs;
     if (legs.isEmpty) return quantity;
@@ -323,7 +345,9 @@ class TradeRecord {
   }
 
   /// Total exited quantity across exit legs (or full qty when closed without legs).
-  double get totalExitQty {
+  late final double totalExitQty = _computeTotalExitQty();
+
+  double _computeTotalExitQty() {
     if (executions.isEmpty) {
       return status == TradeStatus.closed && exitPrice != null ? quantity : 0;
     }
@@ -349,7 +373,9 @@ class TradeRecord {
   );
 
   /// Sum of itemized charges + any per-leg execution fees.
-  double get totalCharges {
+  late final double totalCharges = _computeTotalCharges();
+
+  double _computeTotalCharges() {
     var legFees = 0.0;
     for (final leg in executions) {
       legFees += leg.charges;
@@ -358,7 +384,9 @@ class TradeRecord {
   }
 
   /// Realized Gross P&L on exited quantity (0 if nothing has been exited yet).
-  double get grossPnl {
+  late final double grossPnl = _computeGrossPnl();
+
+  double _computeGrossPnl() {
     final exited = totalExitQty;
     final avgExit = avgExitPrice;
     if (exited <= 0 || avgExit == null) return 0;
@@ -372,7 +400,7 @@ class TradeRecord {
   }
 
   /// Realized Net P&L after all charges.
-  double get netPnl => grossPnl - totalCharges;
+  late final double netPnl = grossPnl - totalCharges;
 
   /// Position notional value at entry (`avgEntryPrice * totalEntryQty`).
   double get entryNotional => avgEntryPrice * totalEntryQty * quoteRate;
@@ -415,7 +443,9 @@ class TradeRecord {
   }
 
   /// Realized R-multiple on net P&L vs planned SL risk.
-  double? get rMultiple {
+  late final double? rMultiple = _computeRMultiple();
+
+  double? _computeRMultiple() {
     if (totalExitQty <= 0 || avgExitPrice == null) return null;
     return TradeMath.calculateRMultiple(
       direction: direction,
@@ -452,7 +482,11 @@ class TradeRecord {
 
   /// One realized contribution per exit day. Allocate shared costs by size
   /// and keep each exit's own commission on the date it was charged.
-  Iterable<TradeRecord> get byExitDay sync* {
+  late final List<TradeRecord> _exitDaySlices = List.unmodifiable(_buildExitDaySlices());
+
+  Iterable<TradeRecord> get byExitDay => _exitDaySlices;
+
+  Iterable<TradeRecord> _buildExitDaySlices() sync* {
     final exits = exitLegs;
     if (exits.isEmpty) {
       yield this;

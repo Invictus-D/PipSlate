@@ -1881,25 +1881,15 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
                                       width: 120,
                                       height: 92,
                                       color: c.surfaceElevated,
-                                      child: file.existsSync()
-                                          ? Image.file(
-                                              file,
-                                              cacheWidth: 480,
-                                              errorBuilder: (_, _, _) =>
-                                                  const Icon(
-                                                    Icons.broken_image_outlined,
-                                                  ),
-                                              fit: BoxFit.cover,
-                                            )
-                                          : Center(
-                                              child: Text(
-                                                att.kind.label,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: c.textMuted,
-                                                ),
-                                              ),
-                                            ),
+                                      child: Image.file(
+                                        file,
+                                        cacheWidth: 480,
+                                        errorBuilder: (_, error, _) => error is FileSystemException
+                                            ? Center(child: Text(att.kind.label,
+                                                style: TextStyle(fontSize: 11, color: c.textMuted)))
+                                            : const Icon(Icons.broken_image_outlined),
+                                        fit: BoxFit.cover,
+                                      ),
                                     ),
                                   ),
                                   Positioned(

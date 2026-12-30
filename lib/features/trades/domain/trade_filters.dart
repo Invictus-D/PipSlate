@@ -114,8 +114,9 @@ class TradeFilterEngine {
 
   static List<TradeRecord> apply(
     List<TradeRecord> trades,
-    TradeFilterState filter,
-  ) {
+    TradeFilterState filter, {
+    bool alreadyNewestFirst = false,
+  }) {
     final normalizedQuery = filter.query.trim().toLowerCase();
     final startDay = filter.startDate == null
         ? null
@@ -187,16 +188,8 @@ class TradeFilterEngine {
       }
 
       if (normalizedQuery.isNotEmpty) {
-        final haystacks = <String>[
-          t.symbol,
-          t.notes ?? '',
-          t.rationale ?? '',
-          t.setup ?? '',
-          t.market.label,
-          for (final tag in t.tags) tag.name,
-        ];
-        final matches = haystacks.any(
-          (field) => field.toLowerCase().contains(normalizedQuery),
+        final matches = t.searchFields.any(
+          (field) => field.contains(normalizedQuery),
         );
         if (!matches) return false;
       }
@@ -204,6 +197,16 @@ class TradeFilterEngine {
       return true;
     }).toList();
 
+    if (alreadyNewestFirst && filter.sortBy == TradeSortBy.dateDesc) {
+      var ordered = true;
+      for (var i = 1; i < result.length; i++) {
+        if (result[i - 1].entryAt.isBefore(result[i].entryAt)) {
+          ordered = false;
+          break;
+        }
+      }
+      if (ordered) return result;
+    }
     result.sort((a, b) {
       switch (filter.sortBy) {
         case TradeSortBy.dateDesc:

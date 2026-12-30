@@ -444,7 +444,11 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
   }
 
   Widget _avatarWidget(AppColors c, {double size = 68}) {
-    final hasFile = _avatarPath != null && File(_avatarPath!).existsSync();
+    final fallback = Icon(
+      Icons.person_outline_rounded,
+      size: size * 0.44,
+      color: c.textMuted,
+    );
     return Container(
       width: size,
       height: size,
@@ -453,13 +457,15 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
         color: c.surfaceElevated,
       ),
       clipBehavior: Clip.antiAlias,
-      child: hasFile
-          ? Image.file(File(_avatarPath!), fit: BoxFit.cover)
-          : Icon(
-              Icons.person_outline_rounded,
-              size: size * 0.44,
-              color: c.textMuted,
-            ),
+      child: _avatarPath != null
+          ? Image.file(
+              File(_avatarPath!),
+              fit: BoxFit.cover,
+              cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+              cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+              errorBuilder: (_, _, _) => fallback,
+            )
+          : fallback,
     );
   }
 

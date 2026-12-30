@@ -436,7 +436,8 @@ class DriftTradeRepository implements TradeRepository {
 
   @override
   Stream<List<TradeRecord>> watchTrades({String? accountId}) {
-    final cache = <String, (int, TradeRecord)>{};
+    final cache = <String, (int, TradeRecord?)>{};
+    List<TradeRecord> previous = const [];
     final query = _db.selectOnly(_db.trades)
       ..addColumns([_db.trades.id, _db.trades.revision])
       ..where(_db.trades.deletedAt.isNull())
@@ -451,24 +452,54 @@ class DriftTradeRepository implements TradeRepository {
       final dirty = versions.keys
           .where((id) => cache[id]?.$1 != versions[id])
           .toList();
-      for (var i = 0; i < dirty.length; i += 500) {
+      if (dirty.isNotEmpty) {
+        final activeTagRows = await (_db.select(_db.tags)
+          ..where((t) => t.deletedAt.isNull())).get();
+        final tagById = {
+          for (final t in activeTagRows)
+            t.id: TagModel(id: t.id, name: t.name, colorHex: t.colorHex ?? '#3B82F6'),
+        };
+        final activeMistakeRows = await (_db.select(_db.mistakes)
+          ..where((m) => m.deletedAt.isNull())).get();
+        final mistakeById = {for (final m in activeMistakeRows) m.id: m};
+        for (var i = 0; i < dirty.length; i += 500) {
         final ids = dirty.skip(i).take(500).toList();
         final rows = await (_db.select(
           _db.trades,
         )..where((t) => t.id.isIn(ids))).get();
-        final hydrated = await _hydrate(rows);
+        final hydrated = await _hydrate(rows, tagById, mistakeById);
+        // Remember known filtered legacy demo rows too, avoiding repeated hydration.
+        for (final row in rows) {
+          cache[row.id] = (versions[row.id]!, null);
+        }
         for (final trade in hydrated) {
           cache[trade.id] = (versions[trade.id]!, trade);
         }
       }
-      return [
+      }
+      final next = [
         for (final id in versions.keys)
-          if (cache.containsKey(id)) cache[id]!.$2,
+          if (cache[id]?.$2 != null) cache[id]!.$2!,
       ];
+      if (next.length == previous.length) {
+        var unchanged = true;
+        for (var i = 0; i < next.length; i++) {
+          if (!identical(next[i], previous[i])) {
+            unchanged = false;
+            break;
+          }
+        }
+        if (unchanged) return previous;
+      }
+      return previous = List.unmodifiable(next);
     });
   }
 
-  Future<List<TradeRecord>> _hydrate(List<Trade> rows) async {
+  Future<List<TradeRecord>> _hydrate(
+    List<Trade> rows,
+    Map<String, TagModel> tagById,
+    Map<String, Mistake> mistakeById,
+  ) async {
     final ids = rows.map((r) => r.id).toList();
     final execRows =
         await (_db.select(_db.tradeExecutions)
@@ -483,20 +514,6 @@ class DriftTradeRepository implements TradeRepository {
     final tagLinkRows = await (_db.select(
       _db.tradeTags,
     )..where((tt) => tt.tradeId.isIn(ids))).get();
-    final activeTagRows =
-        await (_db.select(_db.tags)
-              ..where((t) => t.deletedAt.isNull())
-              ..orderBy([(t) => OrderingTerm.asc(t.name)]))
-            .get();
-
-    final tagById = <String, TagModel>{
-      for (final t in activeTagRows)
-        t.id: TagModel(
-          id: t.id,
-          name: t.name,
-          colorHex: t.colorHex ?? '#3B82F6',
-        ),
-    };
     final tagsByTrade = <String, List<TagModel>>{};
     for (final link in tagLinkRows) {
       final tag = tagById[link.tagId];
@@ -508,14 +525,6 @@ class DriftTradeRepository implements TradeRepository {
     final mistakeLinkRows = await (_db.select(
       _db.tradeMistakes,
     )..where((tm) => tm.tradeId.isIn(ids))).get();
-    final activeMistakeRows =
-        await (_db.select(_db.mistakes)
-              ..where((m) => m.deletedAt.isNull())
-              ..orderBy([(m) => OrderingTerm.asc(m.name)]))
-            .get();
-    final mistakeById = <String, Mistake>{
-      for (final m in activeMistakeRows) m.id: m,
-    };
     final mistakesByTrade = <String, List<TradeMistakeLink>>{};
     for (final link in mistakeLinkRows) {
       final m = mistakeById[link.mistakeId];
