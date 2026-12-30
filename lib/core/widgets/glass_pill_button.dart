@@ -44,15 +44,15 @@ class GlassPillButton extends StatelessWidget {
 
     final bgColor = secondary
         ? (isDark
-              ? c.surfaceElevated.withValues(alpha: 0.75)
-              : c.surface.withValues(alpha: 0.92))
-        : (isDark
               ? (c.background == Colors.black
                     ? c.surface
                     : const Color(0xFF171A21))
-              : c.surface);
-    final borderColor = isDark ? c.border.withValues(alpha: 0.95) : c.border;
-    final fgColor = secondary ? c.textSecondary : c.textPrimary;
+              : c.surface)
+        : c.accent.withValues(alpha: isDark ? 0.20 : 0.14);
+    final borderColor = secondary
+        ? (isDark ? c.border.withValues(alpha: 0.95) : c.border)
+        : c.accent.withValues(alpha: isDark ? 0.55 : 0.45);
+    final fgColor = secondary ? c.textSecondary : c.accent;
 
     final effectiveBg = enabled || isLoading
         ? bgColor
@@ -69,6 +69,7 @@ class GlassPillButton extends StatelessWidget {
       showBorder: true,
       backgroundColor: effectiveBg,
       borderColor: effectiveBorder,
+      borderWidth: 0.4,
       padding: EdgeInsets.zero,
       onTap: enabled ? onPressed : null,
       child: SizedBox(

@@ -1081,7 +1081,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     final blur = ref.watch(dockBlurProvider);
 
     final page = Scaffold(
-      extendBody: true,
+      extendBody: false,
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Trade' : 'Log Trade'),
         actions: [
@@ -1117,39 +1117,45 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: GlassPillButton.secondary(
-                height: 50,
-                label: 'Cancel',
-                onPressed: _isSaving ? null : _leaveEditor,
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.background,
+          border: Border(
+            top: BorderSide(color: c.border.withValues(alpha: 0.7), width: 0.6),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: GlassPillButton.secondary(
+                  height: 48,
+                  label: 'Cancel',
+                  onPressed: _isSaving ? null : _leaveEditor,
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 6,
-              child: GlassPillButton(
-                height: 50,
-                label: _isEditing ? 'Update' : 'Save',
-                isLoading: _isSaving,
-                onPressed: _isSaving || (accounts.isEmpty && !_isEditing)
-                    ? null
-                    : _save,
+              const SizedBox(width: 10),
+              Expanded(
+                child: GlassPillButton(
+                  height: 48,
+                  label: _isEditing ? 'Update' : 'Save',
+                  isLoading: _isSaving,
+                  onPressed: _isSaving || (accounts.isEmpty && !_isEditing)
+                      ? null
+                      : _save,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

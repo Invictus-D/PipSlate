@@ -13,6 +13,7 @@ class BlurPill extends StatelessWidget {
     this.sigma = 0,
     this.backgroundColor,
     this.borderColor,
+    this.borderWidth = 0.8,
     this.elevated = false,
     this.showBorder = false,
     this.onTap,
@@ -24,6 +25,7 @@ class BlurPill extends StatelessWidget {
   final double sigma;
   final Color? backgroundColor;
   final Color? borderColor;
+  final double borderWidth;
   final bool elevated;
   final bool showBorder;
   final VoidCallback? onTap;
@@ -43,7 +45,7 @@ class BlurPill extends StatelessWidget {
         backgroundColor ?? (elevated ? c.surface : c.surfaceElevated);
     final borderSide = effectiveBorder == null || effectiveBorder.a == 0
         ? BorderSide.none
-        : BorderSide(color: effectiveBorder, width: 0.8);
+        : BorderSide(color: effectiveBorder, width: borderWidth);
     final paddedChild = Padding(padding: padding, child: child);
 
     Widget content;
