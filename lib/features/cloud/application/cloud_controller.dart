@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../trades/application/trades_controller.dart';
@@ -260,7 +263,19 @@ class CloudSessionNotifier extends Notifier<CloudSessionState> {
     }
     await svc.wipeLocalDatabase();
     await ref.read(secureCredentialsStoreProvider).wipeAll();
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final shots = Directory(p.join(docs.path, 'screenshots'));
+      if (await shots.exists()) {
+        await shots.delete(recursive: true);
+      }
+    } catch (_) {}
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.clear();
+    } catch (_) {}
     if (!ref.mounted) return;
+    ref.invalidate(bootstrapProvider);
     state = const CloudSessionState(
       statusMessage: 'Cloud & local data deleted.',
     );
@@ -360,14 +375,23 @@ class BrokerConnectionsNotifier
       );
       if (!ref.mounted) return;
       final db = ref.read(appDatabaseProvider);
-      final saved = await db.select(db.trades).get();
-      final ids = saved.map((t) => t.id).toSet();
-      final rec = ReconciliationResult(
-        newTrades: fetched.trades.where((t) => !ids.contains(t.id)).toList(),
-        matchedExisting: fetched.trades
-            .where((t) => ids.contains(t.id))
-            .toList(),
-        conflicts: const [],
+      final savedRows = await db.select(db.trades).get();
+      final existingRefs = <String, String>{
+        for (final row in savedRows)
+          if (row.deletedAt == null &&
+              row.externalRef != null &&
+              row.externalRef!.isNotEmpty)
+            row.id: row.externalRef!,
+      };
+      final savedTrades = await ref
+          .read(tradeRepositoryProvider)
+          .watchTrades()
+          .first;
+      final rec = SyncReconciliationEngine.reconcile(
+        incoming: fetched.trades,
+        existing: savedTrades,
+        incomingRefs: fetched.externalRefs,
+        existingRefs: existingRefs,
       );
       if (!ref.mounted) return;
       await ref.read(tradeRepositoryProvider).saveAll(rec.newTrades);

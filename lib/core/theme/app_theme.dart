@@ -12,12 +12,17 @@ TextStyle tabularStyle(TextStyle base) {
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData dark([AppAccent accent = AppAccent.lime]) {
+  static ThemeData dark([
+    AppAccent accent = AppAccent.lime,
+    bool amoled = false,
+  ]) {
     final color = accent.colorFor(Brightness.dark);
     final soft = accent.softFor(Brightness.dark);
-    final colors = AppColors.dark.copyWith(
+    final base = amoled ? AppColors.amoledDark : AppColors.dark;
+    final colors = base.copyWith(
       accent: color,
       accentSoft: soft,
+      capsuleActiveFill: soft,
       capsuleActiveText: color,
     );
     return _build(
@@ -54,19 +59,21 @@ class AppTheme {
       secondary: c.profit,
       onSecondary: brightness == Brightness.dark ? Colors.black : Colors.white,
       error: c.loss,
-      onError: Colors.white,
+      onError: brightness == Brightness.dark ? Colors.black : Colors.white,
       surface: c.surface,
       onSurface: c.textPrimary,
       outline: c.border,
     );
 
-    final baseText = brightness == Brightness.dark
-        ? Typography.material2021().white
-        : Typography.material2021().black;
+    final baseText = (brightness == Brightness.dark
+            ? Typography.material2021().white
+            : Typography.material2021().black)
+        .apply(fontFamily: 'DM Sans');
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: 'DM Sans',
       colorScheme: colorScheme,
       scaffoldBackgroundColor: c.background,
       canvasColor: c.background,
@@ -88,6 +95,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: 'DM Sans',
           fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
@@ -118,7 +126,7 @@ class AppTheme {
         color: c.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       textTheme: baseText.copyWith(
         headlineMedium: baseText.headlineMedium?.copyWith(
@@ -140,7 +148,7 @@ class AppTheme {
       ),
       dividerTheme: DividerThemeData(
         color: c.border,
-        thickness: 0.6,
+        thickness: 0.8,
         space: 1,
       ),
       dialogTheme: DialogThemeData(

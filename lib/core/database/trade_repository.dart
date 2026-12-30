@@ -35,7 +35,7 @@ abstract class TradeRepository {
   Future<void> softDeleteTrade(String tradeId);
   Future<void> restoreTrade(String tradeId);
   Stream<List<TagModel>> watchTags();
-  Future<void> saveTag(TagModel tag);
+  Future<TagModel> saveTag(TagModel tag);
   Future<void> deleteTag(String tagId);
 }
 
@@ -823,14 +823,14 @@ class DriftTradeRepository implements TradeRepository {
   }
 
   @override
-  Future<void> saveTag(TagModel tag) async {
+  Future<TagModel> saveTag(TagModel tag) async {
     final now = DateTime.now().toUtc();
     final trimmedName = tag.name.trim();
     if (trimmedName.isEmpty) {
       throw StateError('Tag name cannot be empty.');
     }
 
-    await _db.transaction(() async {
+    return _db.transaction(() async {
       final allTags = await _db.select(_db.tags).get();
       Tag? nameConflict;
       for (final row in allTags) {
@@ -856,7 +856,11 @@ class DriftTradeRepository implements TradeRepository {
             deletedAt: const Value(null),
           ),
         );
-        return;
+        return TagModel(
+          id: nameConflict.id,
+          name: trimmedName,
+          colorHex: tag.colorHex,
+        );
       }
 
       await _db
@@ -871,7 +875,6 @@ class DriftTradeRepository implements TradeRepository {
               deletedAt: const Value(null),
             ),
           );
-
       // Touch linked trades so active trade streams refresh renamed/recolored tags.
       final links = await (_db.select(
         _db.tradeTags,
@@ -882,6 +885,11 @@ class DriftTradeRepository implements TradeRepository {
           TradesCompanion(updatedAt: Value(now)),
         );
       }
+      return TagModel(
+        id: tag.id,
+        name: trimmedName,
+        colorHex: tag.colorHex,
+      );
     });
   }
 

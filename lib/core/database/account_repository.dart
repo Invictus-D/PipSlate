@@ -86,19 +86,21 @@ class DriftAccountRepository implements AccountRepository {
   @override
   Future<void> setArchived(String accountId, bool archived) async {
     final now = DateTime.now().toUtc();
-    if (archived) {
-      final activeRows = await (_db.select(
-        _db.accounts,
-      )..where((a) => a.deletedAt.isNull() & a.isArchived.equals(false))).get();
-      if (activeRows.length <= 1 && activeRows.any((a) => a.id == accountId)) {
-        throw StateError('Keep at least one active account.');
+    await _db.transaction(() async {
+      if (archived) {
+        final activeRows = await (_db.select(
+          _db.accounts,
+        )..where((a) => a.deletedAt.isNull() & a.isArchived.equals(false))).get();
+        if (activeRows.length <= 1 && activeRows.any((a) => a.id == accountId)) {
+          throw StateError('Keep at least one active account.');
+        }
       }
-    }
-    await (_db.update(
-      _db.accounts,
-    )..where((a) => a.id.equals(accountId))).write(
-      AccountsCompanion(isArchived: Value(archived), updatedAt: Value(now)),
-    );
+      await (_db.update(
+        _db.accounts,
+      )..where((a) => a.id.equals(accountId))).write(
+        AccountsCompanion(isArchived: Value(archived), updatedAt: Value(now)),
+      );
+    });
   }
 
   @override
@@ -115,6 +117,21 @@ class DriftAccountRepository implements AccountRepository {
         _db.accounts,
       )..where((a) => a.id.equals(accountId))).write(
         AccountsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
+      await (_db.update(
+        _db.trades,
+      )..where((t) => t.accountId.equals(accountId) & t.deletedAt.isNull()))
+          .write(
+        TradesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
+      await (_db.update(
+        _db.accountTransactions,
+      )..where((tx) => tx.accountId.equals(accountId) & tx.deletedAt.isNull()))
+          .write(
+        AccountTransactionsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ),
       );
     });
   }
@@ -149,7 +166,7 @@ class DriftAccountRepository implements AccountRepository {
 
   @override
   Future<void> saveTransaction(AccountTransactionModel transaction) async {
-    if (transaction.amount <= 0) {
+    if (!transaction.amount.isFinite || transaction.amount <= 0) {
       throw StateError('Amount must be greater than 0.');
     }
     final now = DateTime.now().toUtc();

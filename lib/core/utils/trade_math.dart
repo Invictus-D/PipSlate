@@ -116,7 +116,12 @@ class TradeMath {
     required double exitPrice,
     required double quantity,
   }) {
-    if (quantity <= 0) return 0;
+    if (!quantity.isFinite ||
+        !entryPrice.isFinite ||
+        !exitPrice.isFinite ||
+        quantity <= 0) {
+      return 0;
+    }
     final priceDelta = direction == TradeDirection.long
         ? (exitPrice - entryPrice)
         : (entryPrice - exitPrice);

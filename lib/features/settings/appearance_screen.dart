@@ -15,7 +15,7 @@ class AppearanceScreen extends ConsumerWidget {
     final c = context.colors;
     final themeMode = ref.watch(themeModeProvider);
     final accent = ref.watch(accentColorProvider);
-    final dockBlur = ref.watch(dockBlurProvider);
+    final amoledDark = ref.watch(amoledDarkProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Appearance')),
@@ -47,7 +47,8 @@ class AppearanceScreen extends ConsumerWidget {
                           ),
                           Text(
                             switch (themeMode) {
-                              ThemeMode.dark => 'AMOLED dark',
+                              ThemeMode.dark =>
+                                amoledDark ? 'AMOLED dark' : 'Dark',
                               ThemeMode.light => 'Light',
                               ThemeMode.system => 'Follow device',
                             },
@@ -61,7 +62,7 @@ class AppearanceScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 CompactCapsuleSwitcher<ThemeMode>(
                   height: 38,
-                  useBlur: dockBlur,
+                  useBlur: false,
                   segments: const [
                     CapsuleSegment(
                       value: ThemeMode.dark,
@@ -100,10 +101,10 @@ class AppearanceScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Floating bar blur'),
-              subtitle: const Text('Turn off for a solid background'),
-              value: dockBlur,
-              onChanged: ref.read(dockBlurProvider.notifier).setEnabled,
+              title: const Text('AMOLED dark'),
+              subtitle: const Text('Pure black background for OLED screens'),
+              value: amoledDark,
+              onChanged: ref.read(amoledDarkProvider.notifier).setEnabled,
             ),
           ),
         ],

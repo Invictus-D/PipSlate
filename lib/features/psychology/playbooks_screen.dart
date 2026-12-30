@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
@@ -9,10 +10,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/color_utils.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/labeled_field.dart';
+import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../trades/application/trades_controller.dart';
+import '../trades/domain/trade_models.dart';
 import 'application/psychology_controller.dart';
 import 'domain/psychology_models.dart';
 
@@ -84,6 +88,9 @@ class PlaybooksScreen extends ConsumerWidget {
     final examples = [
       ...(existing?.examples ?? const <PlaybookExampleModel>[]),
     ];
+    final addedPaths = <String>[];
+    final removedPaths = <String>[];
+    String? nameError;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -122,7 +129,15 @@ class PlaybooksScreen extends ConsumerWidget {
                           ),
                           const SizedBox(width: 4),
                           FilledButton(
-                            onPressed: () => Navigator.of(sheetCtx).pop(true),
+                            onPressed: () {
+                              if (nameCtrl.text.trim().isEmpty) {
+                                setSheetState(
+                                  () => nameError = 'Enter a playbook name',
+                                );
+                                return;
+                              }
+                              Navigator.of(sheetCtx).pop(true);
+                            },
                             child: const Text('Save'),
                           ),
                         ],
@@ -138,8 +153,14 @@ class PlaybooksScreen extends ConsumerWidget {
                             label: 'Playbook Name',
                             child: TextField(
                               controller: nameCtrl,
-                              decoration: const InputDecoration(
+                              onChanged: (_) {
+                                if (nameError != null) {
+                                  setSheetState(() => nameError = null);
+                                }
+                              },
+                              decoration: InputDecoration(
                                 hintText: 'e.g. ORB Breakout, VWAP Pullback',
+                                errorText: nameError,
                               ),
                             ),
                           ),
@@ -247,6 +268,7 @@ class PlaybooksScreen extends ConsumerWidget {
                                       .read(screenshotStorageProvider)
                                       .pickAndSave(source: ImageSource.gallery);
                                   if (path == null || !ctx.mounted) return;
+                                  addedPaths.add(path);
                                   setSheetState(() {
                                     examples.add(
                                       PlaybookExampleModel(
@@ -307,9 +329,12 @@ class PlaybooksScreen extends ConsumerWidget {
                                         top: 4,
                                         right: 4,
                                         child: InkWell(
-                                          onTap: () => setSheetState(
-                                            () => examples.removeAt(idx),
-                                          ),
+                                          onTap: () => setSheetState(() {
+                                            final removed = examples.removeAt(
+                                              idx,
+                                            );
+                                            removedPaths.add(removed.filePath);
+                                          }),
                                           child: Container(
                                             padding: const EdgeInsets.all(3),
                                             decoration: const BoxDecoration(
@@ -356,7 +381,15 @@ class PlaybooksScreen extends ConsumerWidget {
       condCtrl.dispose();
     });
 
-    if (saved != true || name.isEmpty || !context.mounted) return;
+    if (saved != true || name.isEmpty || !context.mounted) {
+      for (final p in addedPaths) {
+        try {
+          final f = File(p);
+          if (f.existsSync()) f.deleteSync();
+        } catch (_) {}
+      }
+      return;
+    }
     final now = DateTime.now();
     await ref
         .read(psychologyActionsProvider)
@@ -374,6 +407,180 @@ class PlaybooksScreen extends ConsumerWidget {
             updatedAt: now,
           ),
         );
+    final keptPaths = examples.map((e) => e.filePath).toSet();
+    for (final p in removedPaths) {
+      if (keptPaths.contains(p)) continue;
+      try {
+        final f = File(p);
+        if (f.existsSync()) f.deleteSync();
+      } catch (_) {}
+    }
+  }
+}
+
+class _PlaybookLinkedTradesSheet extends ConsumerWidget {
+  const _PlaybookLinkedTradesSheet({
+    required this.playbookId,
+    required this.title,
+    required this.accent,
+  });
+
+  final String playbookId;
+  final String title;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final allTrades =
+        ref.watch(allTradesStreamProvider).value ?? const <TradeRecord>[];
+    final currency = ref.watch(activeCurrencyProvider);
+    final linked =
+        allTrades.where((t) => t.playbookId == playbookId).toList()
+          ..sort((a, b) => b.entryAt.compareTo(a.entryAt));
+    final closed = linked.where((t) => t.status == TradeStatus.closed).toList();
+    final netPnl = closed.fold<double>(0, (s, t) => s + t.netPnl);
+    final wins = closed.where((t) => t.netPnl > 0).length;
+    final winRate = closed.isEmpty ? 0.0 : (wins / closed.length) * 100.0;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.65,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      builder: (_, scrollCtrl) => SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    AppFormatters.money(
+                      netPnl,
+                      currency: currency,
+                      showSign: true,
+                    ),
+                    style: tabularStyle(
+                      TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: c.pnlColor(netPnl),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Row(
+                children: [
+                  Text(
+                    '${linked.length} trade${linked.length == 1 ? '' : 's'}'
+                    '  •  ${closed.length} closed'
+                    '  •  Win ${AppFormatters.pct(winRate, decimals: 0)}',
+                    style: TextStyle(fontSize: 12, color: c.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: linked.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'No trades linked to this playbook yet.',
+                          style: TextStyle(color: c.textMuted),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: linked.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (ctx, i) {
+                        final t = linked[i];
+                        return AppCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            ctx.push('/trades/${t.id}');
+                          },
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      t.symbol,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${AppFormatters.shortDate(t.entryAt)} • ${t.direction == TradeDirection.long ? 'Long' : 'Short'}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: c.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                t.status == TradeStatus.open &&
+                                        t.totalExitQty <= 0
+                                    ? 'Open'
+                                    : AppFormatters.money(
+                                        t.netPnl,
+                                        currency: currency,
+                                        showSign: true,
+                                      ),
+                                style: tabularStyle(
+                                  TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: t.status == TradeStatus.open &&
+                                            t.totalExitQty <= 0
+                                        ? c.accent
+                                        : c.pnlColor(t.netPnl),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -407,6 +614,7 @@ class _PlaybooksListTab extends ConsumerWidget {
         final pb = playbooks[idx];
         final accent = parseHexColor(pb.colorHex);
         return AppCard(
+          onTap: () => _openLinkedTradesSheet(context, ref, pb),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -430,20 +638,29 @@ class _PlaybooksListTab extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () =>
-                        PlaybooksScreen._openPlaybookEditor(context, ref, pb),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _confirmDelete(context, ref, pb),
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 18,
-                      color: c.loss,
-                    ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Playbook options',
+                    icon: Icon(Icons.more_vert_rounded, color: c.textMuted),
+                    onSelected: (action) {
+                      if (action == 'edit') {
+                        PlaybooksScreen._openPlaybookEditor(context, ref, pb);
+                      } else if (action == 'delete') {
+                        _confirmDelete(context, ref, pb);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Edit playbook'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Delete',
+                          style: TextStyle(color: c.loss),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -555,6 +772,36 @@ class _PlaybooksListTab extends ConsumerWidget {
     );
   }
 
+  static void _openLinkedTradesSheet(
+    BuildContext context,
+    WidgetRef ref,
+    PlaybookModel pb,
+  ) {
+    _openLinkedTradesSheetById(
+      context,
+      pb.id,
+      pb.name,
+      parseHexColor(pb.colorHex),
+    );
+  }
+
+  static void _openLinkedTradesSheetById(
+    BuildContext context,
+    String playbookId,
+    String title,
+    Color accent,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _PlaybookLinkedTradesSheet(
+        playbookId: playbookId,
+        title: title,
+        accent: accent,
+      ),
+    );
+  }
+
   Future<void> _confirmDelete(
     BuildContext context,
     WidgetRef ref,
@@ -593,6 +840,7 @@ class _StrategyComparisonTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final rows = ref.watch(playbookComparisonProvider);
+    final currency = ref.watch(activeCurrencyProvider);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -608,7 +856,7 @@ class _StrategyComparisonTab extends ConsumerWidget {
           )
         else
           for (final row in rows) ...[
-            _PlaybookCompareCard(row: row),
+            _PlaybookCompareCard(row: row, currency: currency),
             const SizedBox(height: 12),
           ],
       ],
@@ -617,9 +865,10 @@ class _StrategyComparisonTab extends ConsumerWidget {
 }
 
 class _PlaybookCompareCard extends StatelessWidget {
-  const _PlaybookCompareCard({required this.row});
+  const _PlaybookCompareCard({required this.row, this.currency});
 
   final PlaybookComparisonRow row;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
@@ -630,6 +879,12 @@ class _PlaybookCompareCard extends StatelessWidget {
         : row.profitFactor.toStringAsFixed(2);
 
     return AppCard(
+      onTap: () => _PlaybooksListTab._openLinkedTradesSheetById(
+        context,
+        row.playbookId,
+        row.name,
+        accent,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -654,7 +909,11 @@ class _PlaybookCompareCard extends StatelessWidget {
                 ),
               ),
               Text(
-                AppFormatters.amount(row.netPnl, showSign: true),
+                AppFormatters.money(
+                  row.netPnl,
+                  currency: currency,
+                  showSign: true,
+                ),
                 style: tabularStyle(
                   TextStyle(
                     fontSize: 16,
@@ -680,7 +939,11 @@ class _PlaybookCompareCard extends StatelessWidget {
               _MetricCell(label: 'Profit Factor', value: pfText),
               _MetricCell(
                 label: 'Expectancy',
-                value: AppFormatters.amount(row.expectancy, showSign: true),
+                value: AppFormatters.money(
+                  row.expectancy,
+                  currency: currency,
+                  showSign: true,
+                ),
                 color: c.pnlColor(row.expectancy),
               ),
             ],
@@ -698,8 +961,8 @@ class _PlaybookCompareCard extends StatelessWidget {
               _MetricCell(
                 label: 'Max DD',
                 value: row.maxDrawdown > 0
-                    ? AppFormatters.amount(-row.maxDrawdown)
-                    : AppFormatters.amount(0),
+                    ? AppFormatters.money(-row.maxDrawdown, currency: currency)
+                    : AppFormatters.money(0, currency: currency),
                 color: row.maxDrawdown > 0 ? c.loss : null,
               ),
               const Expanded(child: SizedBox()),

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/floating_nav_dock.dart';
-import '../features/settings/theme_controller.dart';
 import '../features/analytics/analytics_screen.dart';
 import '../features/calendar/calendar_screen.dart';
 import '../features/calendar/daily_review_screen.dart';
@@ -18,6 +17,7 @@ import '../features/psychology/psychology_screen.dart';
 import '../features/risk/accounts_screen.dart';
 import '../features/risk/domain/risk_models.dart';
 import '../features/risk/position_calculator_screen.dart';
+import '../features/settings/about_screen.dart';
 import '../features/settings/appearance_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/tags/tags_screen.dart';
@@ -82,6 +82,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/appearance',
         builder: (context, state) => const AppearanceScreen(),
+      ),
+      GoRoute(
+        path: '/about',
+        builder: (context, state) => const AboutScreen(),
       ),
       GoRoute(
         path: '/calendar/day/:dateKey',
@@ -153,7 +157,23 @@ class _EditTradeLoader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final trade = initialTrade ?? ref.watch(tradeByIdProvider(tradeId));
+    if (initialTrade != null) {
+      return TradeFormScreen(existingTrade: initialTrade);
+    }
+    final tradesAsync = ref.watch(allTradesStreamProvider);
+    if (tradesAsync.isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Edit Trade')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (tradesAsync.hasError) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Edit Trade')),
+        body: const Center(child: Text('Could not load trade.')),
+      );
+    }
+    final trade = ref.watch(tradeByIdProvider(tradeId));
     if (trade == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Edit Trade')),
@@ -171,14 +191,21 @@ class _AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      body: navigationShell,
-      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
-          ? null
-          : Consumer(
-              builder: (context, ref, _) => FloatingNavDock(
-                blur: ref.watch(dockBlurProvider),
+    return PopScope(
+      canPop: navigationShell.currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (navigationShell.currentIndex != 0) {
+          navigationShell.goBranch(0);
+        }
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: navigationShell,
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+            ? null
+            : FloatingNavDock(
+                blur: false,
                 currentIndex: const [0, 1, 1, 2][navigationShell.currentIndex],
                 onSelectTab: (tab) {
                   final index = tab == 2 ? 3 : tab;
@@ -188,7 +215,7 @@ class _AppShell extends StatelessWidget {
                   );
                 },
               ),
-            ),
+      ),
     );
   }
 }

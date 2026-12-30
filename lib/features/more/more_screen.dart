@@ -1,24 +1,361 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
+import '../settings/profile_controller.dart';
+import '../settings/reminders_controller.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
+  static const _styles = ['Scalper', 'Intraday', 'Swing', 'Positional'];
+
+  Future<void> _openRemindersSheet(BuildContext context, WidgetRef ref) async {
+    const weekdays = {
+      DateTime.friday: 'Fri',
+      DateTime.saturday: 'Sat',
+      DateTime.sunday: 'Sun',
+    };
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => Consumer(
+        builder: (ctx, sheetRef, _) {
+          final settings = sheetRef.watch(remindersProvider);
+          final notifier = sheetRef.read(remindersProvider.notifier);
+          final formattedTime = TimeOfDay(
+            hour: settings.dailyHour,
+            minute: settings.dailyMinute,
+          ).format(ctx);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Journal Reminders',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Shows gentle in-app reminders on Overview when due (100% offline).',
+                    style: TextStyle(fontSize: 12, color: ctx.colors.textMuted),
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Daily trade log reminder'),
+                    subtitle: Text('After $formattedTime if no trade logged today'),
+                    value: settings.dailyEnabled,
+                    onChanged: (v) =>
+                        notifier.update(settings.copyWith(dailyEnabled: v)),
+                  ),
+                  if (settings.dailyEnabled)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay(
+                              hour: settings.dailyHour,
+                              minute: settings.dailyMinute,
+                            ),
+                          );
+                          if (picked == null) return;
+                          await notifier.update(
+                            settings.copyWith(
+                              dailyHour: picked.hour,
+                              dailyMinute: picked.minute,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.schedule_rounded, size: 16),
+                        label: Text('Time: $formattedTime'),
+                      ),
+                    ),
+                  const Divider(height: 20),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Weekly review reminder'),
+                    value: settings.weeklyEnabled,
+                    onChanged: (v) =>
+                        notifier.update(settings.copyWith(weeklyEnabled: v)),
+                  ),
+                  if (settings.weeklyEnabled)
+                    Wrap(
+                      spacing: 8,
+                      children: weekdays.entries.map((entry) {
+                        return ChoiceChip(
+                          label: Text(entry.value),
+                          selected: settings.weeklyWeekday == entry.key,
+                          onSelected: (_) => notifier.update(
+                            settings.copyWith(weeklyWeekday: entry.key),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openEditProfileSheet(
+    BuildContext context,
+    WidgetRef ref,
+    TraderProfile profile,
+  ) async {
+    final nameCtrl = TextEditingController(text: profile.displayName);
+    var style = profile.style;
+    var avatarPath = profile.avatarPath;
+    var clearAvatar = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final c = ctx.colors;
+            final hasPhoto =
+                !clearAvatar &&
+                avatarPath != null &&
+                avatarPath!.isNotEmpty &&
+                File(avatarPath!).existsSync();
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  8,
+                  20,
+                  20 + MediaQuery.viewInsetsOf(ctx).bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Edit Profile',
+                      style: Theme.of(ctx).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () async {
+                            try {
+                              final picker = ImagePicker();
+                              final picked = await picker.pickImage(
+                                source: ImageSource.gallery,
+                                maxWidth: 512,
+                                maxHeight: 512,
+                                imageQuality: 85,
+                              );
+                              if (picked == null) return;
+                              final saved = await persistAvatarFile(picked.path);
+                              if (!ctx.mounted) return;
+                              setSheetState(() {
+                                avatarPath = saved;
+                                clearAvatar = false;
+                              });
+                            } catch (_) {}
+                          },
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: c.surfaceElevated,
+                                  shape: BoxShape.circle,
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: hasPhoto
+                                    ? Image.file(
+                                        File(avatarPath!),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : Icon(
+                                        Icons.person_rounded,
+                                        size: 30,
+                                        color: c.textMuted,
+                                      ),
+                              ),
+                              Positioned(
+                                right: -2,
+                                bottom: -2,
+                                child: Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: c.accent,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: c.surface,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.edit_rounded,
+                                    size: 13,
+                                    color: Theme.of(ctx).colorScheme.onPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: TextField(
+                            controller: nameCtrl,
+                            decoration: const InputDecoration(
+                              hintText: 'Your name',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (hasPhoto) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () => setSheetState(() {
+                            clearAvatar = true;
+                            avatarPath = null;
+                          }),
+                          child: Text(
+                            'Remove photo',
+                            style: TextStyle(color: c.loss, fontSize: 12.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Text(
+                      'Trading Style',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: c.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _styles.map((s) {
+                        final selected = style == s;
+                        return ChoiceChip(
+                          label: Text(s),
+                          selected: selected,
+                          onSelected: (_) => setSheetState(() => style = s),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () async {
+                          await ref.read(traderProfileProvider.notifier).save(
+                                name: nameCtrl.text,
+                                style: style,
+                                avatarPath: avatarPath,
+                                clearAvatar: clearAvatar,
+                              );
+                          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                        },
+                        child: const Text('Save Profile'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    nameCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-
-    const plannedTools = <(IconData, String, String)>[];
+    final profile = ref.watch(traderProfileProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tools & Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
+          // Profile Card (synced with Setup Wizard & Dashboard header)
+          AppCard(
+            onTap: () => _openEditProfileSheet(context, ref, profile),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: c.surfaceElevated,
+                    shape: BoxShape.circle,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: profile.hasAvatarFile
+                      ? Image.file(
+                          File(profile.avatarPath!),
+                          fit: BoxFit.cover,
+                          cacheWidth: 156,
+                          cacheHeight: 156,
+                        )
+                      : Icon(
+                          Icons.person_rounded,
+                          size: 26,
+                          color: c.textMuted,
+                        ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profile.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${profile.style} Trader • Tap to edit',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.edit_outlined, size: 19, color: c.textMuted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
           AppCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -36,6 +373,13 @@ class MoreScreen extends ConsumerWidget {
                   title: 'Setup Wizard',
                   onTap: () => context.push('/setup'),
                 ),
+                Divider(height: 1, indent: 58, color: c.border),
+                _TelegramSettingsRow(
+                  icon: Icons.notifications_outlined,
+                  badgeColor: const Color(0xFFF59E0B),
+                  title: 'Reminders',
+                  onTap: () => _openRemindersSheet(context, ref),
+                ),
               ],
             ),
           ),
@@ -44,13 +388,6 @@ class MoreScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
-                _TelegramSettingsRow(
-                  icon: Icons.analytics_outlined,
-                  badgeColor: const Color(0xFF3B82F6),
-                  title: 'Analytics & Breakdowns',
-                  onTap: () => context.go('/analytics'),
-                ),
-                Divider(height: 1, indent: 58, color: c.border),
                 _TelegramSettingsRow(
                   icon: Icons.cloud_sync_outlined,
                   badgeColor: const Color(0xFF0EA5E9),
@@ -109,47 +446,16 @@ class MoreScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-
-          for (final item in plannedTools) ...[
-            AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                children: [
-                  Icon(item.$1, size: 20, color: c.textSecondary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      item.$2,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.surfaceElevated,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      item.$3,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: c.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          const SizedBox(height: 14),
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: _TelegramSettingsRow(
+              icon: Icons.info_outline_rounded,
+              badgeColor: const Color(0xFF64748B),
+              title: 'About, Privacy & Licenses',
+              onTap: () => context.push('/about'),
             ),
-            const SizedBox(height: 10),
-          ],
+          ),
         ],
       ),
     );

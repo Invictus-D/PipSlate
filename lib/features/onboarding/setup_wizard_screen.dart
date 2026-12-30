@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,12 +12,15 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/compact_capsule_switcher.dart';
 import '../data_io/data_io_screen.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
+import '../settings/profile_controller.dart';
 import '../settings/theme_controller.dart';
 import '../settings/widgets/accent_swatch_row.dart';
 import '../splash/splash_screen.dart';
+import '../trades/application/trades_controller.dart';
 
 class SetupWizardScreen extends ConsumerStatefulWidget {
   const SetupWizardScreen({super.key});
@@ -27,6 +31,11 @@ class SetupWizardScreen extends ConsumerStatefulWidget {
 
 class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
   static const _styles = ['Scalper', 'Intraday', 'Swing', 'Positional'];
+  static const _marketTypes = <String, String>{
+    'cfd': 'CFD',
+    'forex': 'Forex',
+    'crypto': 'Crypto',
+  };
   static const _defaultBrokers = [
     'Binance',
     'Exness',
@@ -59,6 +68,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
 
   String? _avatarPath;
   String _style = 'Intraday';
+  String _marketType = 'cfd';
   String _currency = 'USD';
   double _capital = 10000;
   double _dailyLossPct = 2.0;
@@ -115,7 +125,9 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
         imageQuality: 85,
       );
       if (picked != null && mounted) {
-        setState(() => _avatarPath = picked.path);
+        final permanentPath = await persistAvatarFile(picked.path);
+        if (!mounted) return;
+        setState(() => _avatarPath = permanentPath);
         _showSnack('Profile photo updated');
       }
     } catch (_) {
@@ -176,14 +188,13 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(kSetupCompleteKey, true);
       if (!skipWithDefaults) {
-        await prefs.setString(
-          'pipslate_trader_name',
-          _nameCtrl.text.trim().isEmpty ? 'Trader' : _nameCtrl.text.trim(),
-        );
-        await prefs.setString('pipslate_trading_style', _style);
-        if (_avatarPath != null) {
-          await prefs.setString('pipslate_avatar_path', _avatarPath!);
-        }
+        await ref.read(traderProfileProvider.notifier).save(
+              name: _nameCtrl.text.trim().isEmpty
+                  ? 'Trader'
+                  : _nameCtrl.text.trim(),
+              style: _style,
+              avatarPath: _avatarPath,
+            );
         await prefs.setStringList(
           'pipslate_selected_brokers',
           _selectedBrokers.toList(),
@@ -193,7 +204,18 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
           _selectedTags.toList(),
         );
 
-        // Create the trader's real account in Drift DB so the main app uses it immediately.
+        // Ensure initial seeding completes before creating/updating account
+        // so bootstrap never races and adds extra accounts afterward.
+        await ref.read(bootstrapProvider.future);
+        final existingAccounts = await ref
+            .read(accountRepositoryProvider)
+            .watchAccounts()
+            .first;
+        final existingPrimary = existingAccounts.isEmpty
+            ? null
+            : existingAccounts.first;
+
+        // Create or update the trader's primary account in Drift DB.
         final now = DateTime.now().toUtc();
         final accountName = _accountCtrl.text.trim().isEmpty
             ? 'Main Trading Account'
@@ -203,27 +225,32 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
             : (_dailyLossPct / _tradeRiskPct).floor().clamp(1, 99);
         final dailyLossAmount = (_capital * _dailyLossPct) / 100.0;
         final account = AccountModel(
-          id: const Uuid().v4(),
+          id: existingPrimary?.id ?? const Uuid().v4(),
           name: accountName,
           broker: _selectedBrokers.isEmpty ? null : _selectedBrokers.first,
-          marketType: _style,
+          marketType: _marketType,
           currency: _currency,
-          startingBalance: _capital,
+          startingBalance: _capital < 0 ? 0 : _capital,
           dailyLossLimit: dailyLossAmount,
           dailyLossLimitPct: _dailyLossPct,
           maxTradesPerDay: maxTrades,
           defaultRiskPct: _tradeRiskPct,
-          createdAt: now,
+          createdAt: existingPrimary?.createdAt ?? now,
           updatedAt: now,
         );
         await ref.read(accountRepositoryProvider).saveAccount(account);
       }
-    } catch (_) {
-      // Never trap the user inside onboarding if DB save fails.
+      if (!mounted) return;
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/home');
+      }
+    } catch (e) {
+      if (mounted) _showSnack('Could not save setup: $e');
     } finally {
       if (mounted) {
         setState(() => _saving = false);
-        context.go('/home');
       }
     }
   }
@@ -241,7 +268,14 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
     final accent = ref.watch(accentColorProvider);
     final onAccent = accent.onColorFor(brightness);
 
-    return Scaffold(
+    return PopScope(
+      canPop: _step == 1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _step > 1) {
+          setState(() => _step--);
+        }
+      },
+      child: Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
         child: Column(
@@ -253,23 +287,14 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   SizedBox(
-                    width: 38,
-                    height: 38,
+                    width: 40,
+                    height: 40,
                     child: _step > 1
-                        ? InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => setState(() => _step--),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: c.surface,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: c.border),
-                              ),
-                              child: Icon(
-                                Icons.arrow_back_rounded,
-                                size: 18,
-                                color: c.textPrimary,
-                              ),
+                        ? IconButton(
+                            onPressed: () => setState(() => _step--),
+                            icon: Icon(
+                              Icons.arrow_back_rounded,
+                              color: c.textPrimary,
                             ),
                           )
                         : null,
@@ -350,10 +375,8 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                       style: FilledButton.styleFrom(
                         backgroundColor: c.accent,
                         foregroundColor: onAccent,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                        minimumSize: const Size.fromHeight(50),
+                        shape: const StadiumBorder(),
                       ),
                       child: _saving
                           ? SizedBox(
@@ -397,6 +420,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -425,9 +449,8 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.32),
+        borderRadius: BorderRadius.circular(size * 0.34),
         color: c.surfaceElevated,
-        border: Border.all(color: c.border, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: hasFile
@@ -551,32 +574,25 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
         ),
         const SizedBox(height: 12),
 
-        // Restore Backup (Step 1 only)
-        Container(
+        // Restore Backup (Step 1 only — borderless matte AppCard matching app theme)
+        AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: const Color(0x1F38BDF8),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: const Color(0xFF38BDF8).withValues(alpha: 0.3),
-            ),
-          ),
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0x1F38BDF8),
-                  borderRadius: BorderRadius.circular(12),
+                  color: c.accentSoft,
+                  shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.cloud_download_outlined,
                   size: 19,
-                  color: Color(0xFF38BDF8),
+                  color: c.accent,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,7 +600,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                     Text(
                       'Have a PipSlate backup?',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: c.textPrimary,
                       ),
@@ -592,7 +608,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                     Text(
                       _backupFileName ?? 'Restore .zip or .json file',
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: c.textMuted),
+                      style: TextStyle(fontSize: 11.5, color: c.textMuted),
                     ),
                   ],
                 ),
@@ -601,16 +617,16 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
               OutlinedButton(
                 onPressed: _saving ? null : _restoreBackup,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF38BDF8),
-                  backgroundColor: c.surface,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
+                  foregroundColor: c.accent,
+                  backgroundColor: c.accentSoft,
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  shape: const StadiumBorder(),
+                  side: BorderSide.none,
                 ),
                 child: const Text(
                   'Restore',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -674,6 +690,26 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                   hintText: 'e.g. Main Account',
                 ),
               ),
+              const SizedBox(height: 14),
+              Text(
+                'Primary Market',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: c.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              CompactCapsuleSwitcher<String>(
+                height: 40,
+                useBlur: ref.watch(dockBlurProvider),
+                segments: [
+                  for (final entry in _marketTypes.entries)
+                    CapsuleSegment(value: entry.key, label: entry.value),
+                ],
+                selected: _marketType,
+                onChanged: (m) => setState(() => _marketType = m),
+              ),
             ],
           ),
         ),
@@ -698,44 +734,15 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: c.surfaceElevated,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: ['USD', 'INR'].map((cur) {
-                              final active = _currency == cur;
-                              return Expanded(
-                                child: GestureDetector(
-                                  onTap: () => setState(() => _currency = cur),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 9,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: active
-                                          ? c.surface
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      cur == 'USD' ? '\$ USD' : '₹ INR',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: active
-                                            ? c.textPrimary
-                                            : c.textMuted,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
+                        CompactCapsuleSwitcher<String>(
+                          height: 44,
+                          useBlur: ref.watch(dockBlurProvider),
+                          segments: const [
+                            CapsuleSegment(value: 'USD', label: '\$ USD'),
+                            CapsuleSegment(value: 'INR', label: '₹ INR'),
+                          ],
+                          selected: _currency,
+                          onChanged: (cur) => setState(() => _currency = cur),
                         ),
                       ],
                     ),
@@ -756,9 +763,23 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                         const SizedBox(height: 8),
                         TextField(
                           controller: _capitalCtrl,
-                          keyboardType: TextInputType.number,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.,]'),
+                            ),
+                          ],
                           onChanged: (v) {
-                            setState(() => _capital = double.tryParse(v) ?? 0);
+                            final clean = v.replaceAll(',', '');
+                            final parsed = double.tryParse(clean);
+                            setState(
+                              () => _capital =
+                                  (parsed != null && parsed.isFinite && parsed >= 0)
+                                      ? parsed
+                                      : 0,
+                            );
                           },
                         ),
                       ],
@@ -834,57 +855,70 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: c.lossSoft,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.loss.withValues(alpha: 0.28)),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'LIVE DAILY LOSS LIMIT',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.textMuted,
-                      letterSpacing: 0.5,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'LIVE DAILY LOSS LIMIT',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.textMuted,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatMoney(dailyLoss),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: c.loss,
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _formatMoney(dailyLoss),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: c.loss,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'RISK / TRADE',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.textMuted,
-                      letterSpacing: 0.5,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'RISK / TRADE',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.textMuted,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatMoney(tradeRisk),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: c.accent,
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        _formatMoney(tradeRisk),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: c.accent,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -997,13 +1031,9 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
                     style: FilledButton.styleFrom(
                       backgroundColor: c.accent,
                       foregroundColor: onAccent,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      shape: const StadiumBorder(),
                     ),
                     child: const Text(
                       '+ Add',
@@ -1062,22 +1092,29 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
 
         AppCard(
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Selected defaults',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: c.textMuted,
+              Expanded(
+                child: Text(
+                  'Selected defaults',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: c.textMuted,
+                  ),
                 ),
               ),
-              Text(
-                '${_selectedBrokers.length} broker${_selectedBrokers.length == 1 ? '' : 's'} • ${_selectedTags.length} tag${_selectedTags.length == 1 ? '' : 's'}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: c.accent,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '${_selectedBrokers.length} broker${_selectedBrokers.length == 1 ? '' : 's'} • ${_selectedTags.length} tag${_selectedTags.length == 1 ? '' : 's'}',
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: c.accent,
+                  ),
                 ),
               ),
             ],
@@ -1315,13 +1352,10 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
           color: selected ? c.accentSoft : c.surfaceElevated,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? c.accent : Colors.transparent,
-          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1335,13 +1369,17 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
               ),
             ),
             if (onRemove != null) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: 2),
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: onRemove,
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 14,
-                  color: selected ? c.accent : c.textMuted,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: selected ? c.accent : c.textMuted,
+                  ),
                 ),
               ),
             ],

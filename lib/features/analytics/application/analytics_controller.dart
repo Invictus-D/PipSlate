@@ -62,6 +62,28 @@ final reportingAccountProvider = Provider<String?>((ref) {
       : null;
 });
 
+/// True when active accounts use more than one distinct currency.
+final hasMixedCurrenciesProvider = Provider<bool>((ref) {
+  final accounts =
+      ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
+  return accounts.map((a) => a.currency.toUpperCase()).toSet().length > 1;
+});
+
+/// Active reporting currency code (e.g. `'USD'`, `'INR'`), or `null` when
+/// no account exists yet.
+final activeCurrencyProvider = Provider<String?>((ref) {
+  final accounts =
+      ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
+  if (accounts.isEmpty) return 'USD';
+  final reportingId = ref.watch(reportingAccountProvider);
+  if (reportingId != null) {
+    final match = accounts.where((a) => a.id == reportingId);
+    if (match.isNotEmpty) return match.first.currency.toUpperCase();
+  }
+  final distinct = accounts.map((a) => a.currency.toUpperCase()).toSet();
+  return distinct.length == 1 ? distinct.first : accounts.first.currency.toUpperCase();
+});
+
 final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
   final trades = ref.watch(allTradesStreamProvider).value ?? const [];
   final filter = ref.watch(dashboardFilterProvider);
@@ -74,10 +96,7 @@ final filteredDashboardTradesProvider = Provider<List<TradeRecord>>((ref) {
     (t) => id == null ? ids.contains(t.accountId) : t.accountId == id,
   );
   final normalized = filter.copyWith(accountId: id, clearAccountId: id == null);
-  final rows = filter.timeframe == DashboardTimeframe.all
-      ? scoped
-      : scoped.expand((t) => t.byExitDay);
-  return AnalyticsEngine.filterTrades(rows.toList(), normalized);
+  return AnalyticsEngine.filterTrades(scoped.toList(), normalized);
 });
 
 final analyticsReportProvider = Provider<AnalyticsReport>((ref) {
@@ -85,9 +104,17 @@ final analyticsReportProvider = Provider<AnalyticsReport>((ref) {
   final accountId = ref.watch(reportingAccountProvider);
   final accounts =
       ref.watch(accountsStreamProvider).value ?? const <AccountModel>[];
+  final summaries = ref.watch(activeAccountSummariesProvider);
 
   var startingCapital = 0.0;
-  if (accountId == null) {
+  if (summaries.isNotEmpty) {
+    final relevant = accountId == null
+        ? summaries
+        : summaries.where((s) => s.account.id == accountId);
+    for (final s in relevant) {
+      startingCapital += s.account.startingBalance + s.netTransfers;
+    }
+  } else if (accountId == null) {
     for (final acc in accounts) {
       startingCapital += acc.startingBalance;
     }

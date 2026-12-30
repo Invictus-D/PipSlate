@@ -28,7 +28,7 @@ class CloudSyncScreen extends ConsumerWidget {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Profile & sync'),
+          title: const Text('Cloud Sync & Broker APIs'),
           bottom: TabBar(
             labelPadding: const EdgeInsets.symmetric(horizontal: 8),
             isScrollable:
@@ -272,16 +272,19 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                       ),
                     ),
                     const Spacer(),
-                    TextButton(
-                      onPressed: _busy || _emailCtrl.text.trim().isEmpty
-                          ? null
-                          : () => _runAction(
-                              () => ref
-                                  .read(cloudSessionProvider.notifier)
-                                  .resetPassword(_emailCtrl.text),
-                              'Password reset email sent.',
-                            ),
-                      child: const Text('Reset Password'),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _emailCtrl,
+                      builder: (_, value, _) => TextButton(
+                        onPressed: _busy || value.text.trim().isEmpty
+                            ? null
+                            : () => _runAction(
+                                () => ref
+                                    .read(cloudSessionProvider.notifier)
+                                    .resetPassword(value.text),
+                                'Password reset email sent.',
+                              ),
+                        child: const Text('Reset Password'),
+                      ),
                     ),
                   ],
                 ),
@@ -348,7 +351,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                         isExpanded: true,
                         initialValue: _currencies.contains(prefs.baseCurrency)
                             ? prefs.baseCurrency
-                            : 'INR',
+                            : 'USD',
                         items: _currencies
                             .map(
                               (v) => DropdownMenuItem(value: v, child: Text(v)),
@@ -372,7 +375,7 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab> {
                         isExpanded: true,
                         initialValue: _timezones.contains(prefs.timezone)
                             ? prefs.timezone
-                            : 'Asia/Kolkata',
+                            : 'UTC',
                         items: _timezones
                             .map(
                               (v) => DropdownMenuItem(value: v, child: Text(v)),
@@ -729,70 +732,101 @@ class _BrokerAdapterCard extends ConsumerWidget {
         f.key: TextEditingController(text: config?.credentials[f.key] ?? ''),
     };
 
-    final save = await showDialog<bool>(
+    var saving = false;
+    String? dialogError;
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text('Connect ${adapter.displayName}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                adapter.authMethodLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: dialogCtx.colors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (final f in adapter.requiredFields) ...[
-                LabeledField(
-                  label: f.label,
-                  child: TextField(
-                    controller: ctrls[f.key],
-                    obscureText: f.isSecret,
+      barrierDismissible: false,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text('Connect ${adapter.displayName}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  adapter.authMethodLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: ctx.colors.textMuted,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
+                for (final f in adapter.requiredFields) ...[
+                  LabeledField(
+                    label: f.label,
+                    child: TextField(
+                      controller: ctrls[f.key],
+                      obscureText: f.isSecret,
+                      enabled: !saving,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (dialogError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      dialogError!,
+                      style: TextStyle(fontSize: 12, color: ctx.colors.loss),
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        saving = true;
+                        dialogError = null;
+                      });
+                      final creds = {
+                        for (final e in ctrls.entries) e.key: e.value.text.trim(),
+                      };
+                      try {
+                        await ref
+                            .read(brokerConnectionsProvider.notifier)
+                            .saveCredentials(adapter, creds);
+                        if (dialogCtx.mounted) {
+                          Navigator.of(dialogCtx).pop(true);
+                        }
+                      } catch (e) {
+                        if (dialogCtx.mounted) {
+                          setDialogState(() {
+                            saving = false;
+                            dialogError = '$e';
+                          });
+                        }
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save Encrypted'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Save Encrypted'),
-          ),
-        ],
       ),
     );
 
-    final creds = {for (final e in ctrls.entries) e.key: e.value.text.trim()};
     Future<void>.delayed(const Duration(milliseconds: 300), () {
       for (final ctrl in ctrls.values) {
         ctrl.dispose();
       }
     });
 
-    if (save != true || !context.mounted) return;
-    try {
-      await ref
-          .read(brokerConnectionsProvider.notifier)
-          .saveCredentials(adapter, creds);
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
-      }
-      return;
-    }
-    if (!context.mounted) return;
+    if (saved != true || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${adapter.displayName} credentials saved securely.'),

@@ -11,6 +11,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/trade_math.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
+import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../settings/theme_controller.dart';
 import 'application/trades_controller.dart';
@@ -32,7 +33,103 @@ class TradesScreen extends ConsumerStatefulWidget {
 
 class _TradesScreenState extends ConsumerState<TradesScreen> {
   late final TextEditingController _searchCtrl;
+  final Set<String> _pendingDeleteIds = {};
+  final Set<String> _selectedIds = {};
+  bool _selectionMode = false;
   Timer? _searchTimer;
+
+  void _toggleSelect(String tradeId) {
+    setState(() {
+      if (!_selectionMode) _selectionMode = true;
+      if (!_selectedIds.add(tradeId)) {
+        _selectedIds.remove(tradeId);
+      }
+      if (_selectedIds.isEmpty) _selectionMode = false;
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  Future<void> _bulkDelete(List<TradeRecord> trades) async {
+    final targets = trades.where((t) => _selectedIds.contains(t.id)).toList();
+    if (targets.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${targets.length} trade${targets.length == 1 ? '' : 's'}?'),
+        content: const Text('You can restore them from Recycle/Undo only individually.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final actions = ref.read(tradesActionsProvider);
+    for (final t in targets) {
+      await actions.delete(t.id);
+    }
+    if (!mounted) return;
+    final count = targets.length;
+    _exitSelection();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Deleted $count trade${count == 1 ? '' : 's'}')),
+    );
+  }
+
+  Future<void> _bulkMoveAccount(List<TradeRecord> trades) async {
+    final targets = trades.where((t) => _selectedIds.contains(t.id)).toList();
+    if (targets.isEmpty) return;
+    final accounts =
+        ref.read(accountsStreamProvider).value ?? const <AccountModel>[];
+    if (accounts.isEmpty) return;
+    final pickedId = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Text(
+                'Move ${targets.length} trade${targets.length == 1 ? '' : 's'} to account',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+            ),
+            for (final acc in accounts)
+              ListTile(
+                title: Text(acc.name),
+                subtitle: Text('${acc.marketType.toUpperCase()} • ${acc.currency}'),
+                onTap: () => Navigator.of(ctx).pop(acc.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (pickedId == null || !mounted) return;
+    final repo = ref.read(tradeRepositoryProvider);
+    final updated = [
+      for (final t in targets)
+        t.copyWith(accountId: pickedId, updatedAt: DateTime.now()),
+    ];
+    await repo.saveAll(updated);
+    if (!mounted) return;
+    _exitSelection();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Moved ${updated.length} trade${updated.length == 1 ? '' : 's'}')),
+    );
+  }
   void _search(String value) {
     _searchTimer?.cancel();
     if (value.isEmpty) {
@@ -60,16 +157,29 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
   }
 
   Future<void> _deleteWithUndo(TradeRecord trade) async {
+    setState(() => _pendingDeleteIds.add(trade.id));
     final actions = ref.read(tradesActionsProvider);
     final messenger = ScaffoldMessenger.of(context);
-    await actions.delete(trade.id);
+    try {
+      await actions.delete(trade.id);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _pendingDeleteIds.remove(trade.id));
+      }
+      return;
+    }
     if (!mounted) return;
     messenger.showSnackBar(
       SnackBar(
         content: Text('${trade.symbol} deleted'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => actions.restore(trade.id),
+          onPressed: () {
+            if (mounted) {
+              setState(() => _pendingDeleteIds.remove(trade.id));
+            }
+            actions.restore(trade.id);
+          },
         ),
       ),
     );
@@ -79,6 +189,8 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     _searchTimer?.cancel();
     _searchCtrl.clear();
     ref.read(tradeFilterProvider.notifier).reset();
+    ref.read(activeAccountIdProvider.notifier).select(null);
+    ref.read(dashboardFilterProvider.notifier).setAccount(null);
   }
 
   @override
@@ -95,7 +207,12 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
     final hasAnyTrades = tradesAsync.value?.isNotEmpty ?? false;
     final filter = ref.watch(tradeFilterProvider);
     final notifier = ref.read(tradeFilterProvider.notifier);
-    final filteredTrades = ref.watch(filteredTradesProvider);
+    final rawFiltered = ref.watch(filteredTradesProvider);
+    final filteredTrades = _pendingDeleteIds.isEmpty
+        ? rawFiltered
+        : rawFiltered
+              .where((t) => !_pendingDeleteIds.contains(t.id))
+              .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -396,8 +513,11 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                               Text(
                                 currencies.length > 1
                                     ? 'Mixed FX'
-                                    : AppFormatters.amount(
+                                    : AppFormatters.money(
                                         netTotal,
+                                        currency: currencies.length == 1
+                                            ? currencies.first
+                                            : null,
                                         showSign: true,
                                       ),
                                 style: tabularStyle(
@@ -427,6 +547,71 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                   ),
                 ),
               ),
+              if (_selectionMode)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                    child: AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '${_selectedIds.length} selected',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                if (_selectedIds.length ==
+                                    filteredTrades.length) {
+                                  _selectedIds.clear();
+                                } else {
+                                  _selectedIds
+                                    ..clear()
+                                    ..addAll(filteredTrades.map((t) => t.id));
+                                }
+                              });
+                            },
+                            child: Text(
+                              _selectedIds.length == filteredTrades.length
+                                  ? 'None'
+                                  : 'All',
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Move account',
+                            onPressed: () => _bulkMoveAccount(filteredTrades),
+                            icon: const Icon(
+                              Icons.drive_file_move_outlined,
+                              size: 20,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete selected',
+                            onPressed: () => _bulkDelete(filteredTrades),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                              color: c.loss,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Cancel',
+                            onPressed: _exitSelection,
+                            icon: const Icon(Icons.close_rounded, size: 20),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               if (filteredTrades.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -499,39 +684,80 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                             ),
-                          Dismissible(
-                            key: ValueKey(trade.id),
-                            direction: DismissDirection.endToStart,
-                            background: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 20),
-                              decoration: BoxDecoration(
-                                color: c.lossSoft,
-                                borderRadius: BorderRadius.circular(14),
+                          GestureDetector(
+                            onLongPress: () => _toggleSelect(trade.id),
+                            child: Dismissible(
+                              key: ValueKey(trade.id),
+                              direction: _selectionMode
+                                  ? DismissDirection.none
+                                  : DismissDirection.endToStart,
+                              background: Container(
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 20),
+                                decoration: BoxDecoration(
+                                  color: c.lossSoft,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: c.loss,
+                                ),
                               ),
-                              child: Icon(
-                                Icons.delete_outline_rounded,
-                                color: c.loss,
-                              ),
-                            ),
-                            onDismissed: (_) => _deleteWithUndo(trade),
-                            child: _TradeLogCard(
-                              trade: trade,
-                              onTap: () => context.push('/trades/${trade.id}'),
-                              onEdit: () =>
-                                  context.push('/trades/${trade.id}/edit'),
-                              onDuplicate: () async {
-                                final copy = await ref
-                                    .read(tradesActionsProvider)
-                                    .duplicate(trade);
-                                if (!mounted) return;
-                                ScaffoldMessenger.of(this.context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Duplicated ${copy.symbol}'),
+                              onDismissed: (_) => _deleteWithUndo(trade),
+                              child: Stack(
+                                children: [
+                                  DecoratedBox(
+                                    decoration: _selectedIds.contains(trade.id)
+                                        ? BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            border: Border.all(
+                                              color: c.accent,
+                                              width: 1.8,
+                                            ),
+                                          )
+                                        : const BoxDecoration(),
+                                    child: _TradeLogCard(
+                                      trade: trade,
+                                      onTap: _selectionMode
+                                          ? () => _toggleSelect(trade.id)
+                                          : () => context.push(
+                                              '/trades/${trade.id}',
+                                            ),
+                                      onEdit: () => context.push(
+                                        '/trades/${trade.id}/edit',
+                                      ),
+                                      onDuplicate: () async {
+                                        final copy = await ref
+                                            .read(tradesActionsProvider)
+                                            .duplicate(trade);
+                                        if (!mounted) return;
+                                        ScaffoldMessenger.of(
+                                          this.context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Duplicated ${copy.symbol}',
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      onDelete: () => _deleteWithUndo(trade),
+                                    ),
                                   ),
-                                );
-                              },
-                              onDelete: () => _deleteWithUndo(trade),
+                                  if (_selectedIds.contains(trade.id))
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 18,
+                                        color: c.accent,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ],

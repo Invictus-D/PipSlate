@@ -8,8 +8,8 @@ class AppCard extends StatelessWidget {
   const AppCard({
     required this.child,
     super.key,
-    this.padding = const EdgeInsets.all(16),
-    this.borderRadius = 20,
+    this.padding = const EdgeInsets.all(14),
+    this.borderRadius = 18,
     this.onTap,
   });
 
@@ -21,16 +21,25 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(borderRadius);
 
+    final content = Padding(padding: padding, child: child);
     return Material(
       color: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: radius),
-      child: InkWell(
-        onTap: onTap,
+      shape: RoundedRectangleBorder(
         borderRadius: radius,
-        child: Padding(padding: padding, child: child),
+        side: isDark
+            ? BorderSide.none
+            : BorderSide(color: c.border.withValues(alpha: 0.7), width: 0.7),
       ),
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: content,
+            ),
     );
   }
 }

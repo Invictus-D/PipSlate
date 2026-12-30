@@ -253,7 +253,6 @@ class GlobalAccountPill extends ConsumerWidget {
               .toList()
         : (ref.watch(bootstrapProvider).value ?? const <AccountItem>[]);
     final activeId = ref.watch(reportingAccountProvider);
-    final blur = ref.watch(dockBlurProvider);
     final activeName = activeId == null
         ? 'All Accounts'
         : accounts
@@ -263,7 +262,7 @@ class GlobalAccountPill extends ConsumerWidget {
               'All Accounts';
 
     return BlurPill(
-      sigma: blur ? 24 : 0,
+      sigma: 0,
       showBorder: false,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       onTap: () => _openAccountSheet(context, ref, accounts, activeId),
@@ -306,7 +305,7 @@ class _ExtraFiltersContent extends ConsumerWidget {
     final setups = ref.watch(availableSetupsProvider);
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -314,11 +313,13 @@ class _ExtraFiltersContent extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Text(
-                  'Dashboard Filters',
-                  style: Theme.of(context).textTheme.titleLarge,
+                Expanded(
+                  child: Text(
+                    'Dashboard Filters',
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
-                const Spacer(),
                 TextButton(
                   onPressed: filter.extraFilterCount > 0
                       ? notifier.resetExtras

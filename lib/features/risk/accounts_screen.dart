@@ -10,7 +10,9 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/labeled_field.dart';
 import '../analytics/application/analytics_controller.dart';
+import '../settings/theme_controller.dart';
 import '../trades/application/trades_controller.dart';
+import 'application/account_defaults_controller.dart';
 import 'application/risk_controller.dart';
 import 'domain/risk_models.dart';
 
@@ -109,7 +111,28 @@ class AccountsScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        tooltip: ref.watch(hideBalancesProvider)
+                            ? 'Show balances'
+                            : 'Hide balances',
+                        onPressed: () =>
+                            ref.read(hideBalancesProvider.notifier).toggle(),
+                        icon: Icon(
+                          ref.watch(hideBalancesProvider)
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 18,
+                          color: c.textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -132,7 +155,12 @@ class AccountsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    AppFormatters.amount(combined.totalLiveEquity),
+                    ref.watch(hideBalancesProvider)
+                        ? '••••••'
+                        : AppFormatters.money(
+                            combined.totalLiveEquity,
+                            currency: ref.watch(activeCurrencyProvider),
+                          ),
                     style: tabularStyle(
                       TextStyle(
                         fontSize: 30,
@@ -141,6 +169,39 @@ class AccountsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (ref.watch(hasMixedCurrenciesProvider)) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.warningSoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 15,
+                            color: c.warning,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Mixed currencies across accounts — view individual cards below.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: c.warning,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -438,6 +499,29 @@ class AccountsScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _confirmDeleteAccount(
+                                consumerCtx,
+                                sheetCtx,
+                                sheetRef,
+                                acc,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: c.loss,
+                                backgroundColor: c.lossSoft,
+                                side: BorderSide.none,
+                                shape: const StadiumBorder(),
+                              ),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 17,
+                              ),
+                              label: const Text('Delete Account'),
+                            ),
+                          ),
                           const SizedBox(height: 18),
                           Row(
                             children: [
@@ -549,26 +633,6 @@ class AccountsScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 6),
                             ],
-                          if (!acc.isArchived) ...[
-                            const SizedBox(height: 16),
-                            TextButton.icon(
-                              onPressed: () => _confirmDeleteAccount(
-                                consumerCtx,
-                                sheetCtx,
-                                sheetRef,
-                                acc,
-                              ),
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                color: c.loss,
-                                size: 18,
-                              ),
-                              label: Text(
-                                'Delete Account',
-                                style: TextStyle(color: c.loss),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -605,19 +669,27 @@ class AccountsScreen extends ConsumerWidget {
     WidgetRef ref,
     AccountModel acc,
   ) async {
+    final c = context.colors;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         title: const Text('Delete Account?'),
-        content: Text('Soft-delete "${acc.name}"?'),
+        content: Text(
+          'Delete "${acc.name}" and its trades/transactions? Your last active account cannot be deleted.',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: context.colors.loss),
-            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: c.loss,
+              foregroundColor: Theme.of(dialogCtx).brightness == Brightness.dark
+                  ? Colors.black
+                  : Colors.white,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
             child: const Text('Delete'),
           ),
         ],
@@ -627,7 +699,16 @@ class AccountsScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(accountActionsProvider).deleteAccount(acc.id);
+      if (ref.read(activeAccountIdProvider) == acc.id) {
+        ref.read(activeAccountIdProvider.notifier).select(null);
+      }
+      if (ref.read(dashboardFilterProvider).accountId == acc.id) {
+        ref.read(dashboardFilterProvider.notifier).setAccount(null);
+      }
       if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text('Deleted "${acc.name}"')),
+      );
     } on StateError catch (err) {
       if (context.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(err.message)));
@@ -1031,7 +1112,7 @@ class AccountsScreen extends ConsumerWidget {
   }
 }
 
-class _AccountCard extends StatelessWidget {
+class _AccountCard extends ConsumerWidget {
   const _AccountCard({
     required this.summary,
     required this.riskStatus,
@@ -1045,7 +1126,7 @@ class _AccountCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final acc = summary.account;
     final badgeColor = riskStatus == null
@@ -1053,7 +1134,8 @@ class _AccountCard extends StatelessWidget {
         : switch (riskStatus!.level) {
             DailyRiskLevel.breached => c.loss,
             DailyRiskLevel.warning => c.warning,
-            DailyRiskLevel.safe => c.profit,
+            DailyRiskLevel.safe =>
+              riskStatus!.hasAnyLimit ? c.profit : c.textMuted,
           };
     final badgeLabel = riskStatus == null
         ? 'ARCHIVED'
@@ -1127,12 +1209,25 @@ class _AccountCard extends StatelessWidget {
             children: [
               _MiniMetric(
                 label: 'Live Equity',
-                value: AppFormatters.amount(summary.liveEquity),
+                value: ref.watch(hideBalancesProvider)
+                    ? '••••'
+                    : AppFormatters.money(
+                        summary.liveEquity,
+                        currency: acc.currency,
+                      ),
               ),
               _MiniMetric(
                 label: 'Today P&L',
-                value: AppFormatters.amount(summary.todayPnl, showSign: true),
-                color: c.pnlColor(summary.todayPnl),
+                value: ref.watch(hideBalancesProvider)
+                    ? '••••'
+                    : AppFormatters.money(
+                        summary.todayPnl,
+                        currency: acc.currency,
+                        showSign: true,
+                      ),
+                color: ref.watch(hideBalancesProvider)
+                    ? c.textMuted
+                    : c.pnlColor(summary.todayPnl),
               ),
               _MiniMetric(
                 label: 'Today Trades',
@@ -1161,8 +1256,102 @@ class _AccountCard extends StatelessWidget {
               style: tabularStyle(TextStyle(fontSize: 10, color: c.textMuted)),
             ),
           ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              ),
+              onPressed: () => _openTradeDefaultsDialog(context, ref, acc),
+              icon: const Icon(Icons.tune_rounded, size: 15),
+              label: const Text(
+                'Trade defaults',
+                style: TextStyle(fontSize: 11.5),
+              ),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  Future<void> _openTradeDefaultsDialog(
+    BuildContext context,
+    WidgetRef ref,
+    AccountModel acc,
+  ) async {
+    final current = ref.read(accountDefaultsProvider)[acc.id];
+    final lotCtrl = TextEditingController(
+      text: current?.defaultLotSize == null
+          ? ''
+          : AppFormatters.price(current!.defaultLotSize!),
+    );
+    final feeCtrl = TextEditingController(
+      text: current?.defaultCommission == null
+          ? ''
+          : AppFormatters.price(current!.defaultCommission!),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${acc.name} Defaults'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LabeledField(
+              label: 'Default units per lot (optional)',
+              child: TextField(
+                controller: lotCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(hintText: 'e.g. 100000'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            LabeledField(
+              label: 'Default commission (${acc.currency})',
+              child: TextField(
+                controller: feeCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(hintText: 'e.g. 7.00'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final lot = double.tryParse(lotCtrl.text.trim());
+    final fee = double.tryParse(feeCtrl.text.trim());
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      lotCtrl.dispose();
+      feeCtrl.dispose();
+    });
+    if (saved != true || !context.mounted) return;
+    await ref.read(accountDefaultsProvider.notifier).setDefaults(
+      acc.id,
+      AccountTradeDefaults(
+        defaultLotSize: lot != null && lot.isFinite && lot > 0 ? lot : null,
+        defaultCommission: fee != null && fee.isFinite && fee >= 0 ? fee : null,
+      ),
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Saved trade defaults for ${acc.name}')),
     );
   }
 }

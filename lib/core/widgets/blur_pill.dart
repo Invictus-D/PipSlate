@@ -1,11 +1,9 @@
-import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-/// Performance-conscious frosted glass pill used selectively (max 2-4 active
-/// per screen) for floating navigation docks, account switchers, sticky filter
-/// chips, chart tooltips, screenshot overlays, and floating alerts.
+/// Clean solid pill surface optimized for Dark, AMOLED, and Light modes.
+/// Replaces glass/blur filters for crisp legibility and zero GPU overhead.
 class BlurPill extends StatelessWidget {
   const BlurPill({
     required this.child,
@@ -36,35 +34,25 @@ class BlurPill extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(borderRadius);
 
-    final useBlur =
-        sigma > 0 &&
-        !MediaQuery.disableAnimationsOf(context) &&
-        !MediaQuery.highContrastOf(context);
     final effectiveBorder = showBorder
-        ? (borderColor ?? (useBlur ? c.blurBorder : c.border))
+        ? (borderColor ?? c.border)
         : (borderColor != null && borderColor != c.blurBorder
               ? borderColor
-              : null);
+              : (elevated && !isDark ? c.border.withValues(alpha: 0.75) : null));
     final baseColor =
-        backgroundColor ?? (useBlur ? c.blurFill : c.surfaceElevated);
-    final body = DecoratedBox(
-      decoration: BoxDecoration(
-        color: baseColor,
-        borderRadius: radius,
-        border: effectiveBorder == null || effectiveBorder.a == 0
-            ? null
-            : Border.all(color: effectiveBorder, width: 0.9),
-      ),
-      child: Padding(padding: padding, child: child),
-    );
+        backgroundColor ?? (elevated ? c.surface : c.surfaceElevated);
     Widget content = ClipRRect(
       borderRadius: radius,
-      child: useBlur
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: body,
-            )
-          : body,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: baseColor,
+          borderRadius: radius,
+          border: effectiveBorder == null || effectiveBorder.a == 0
+              ? null
+              : Border.all(color: effectiveBorder, width: 0.8),
+        ),
+        child: Padding(padding: padding, child: child),
+      ),
     );
     if (onTap != null) {
       content = Material(
@@ -80,10 +68,10 @@ class BlurPill extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: isDark
-                  ? Colors.black.withValues(alpha: 0.35)
-                  : const Color(0xFF0F172A).withValues(alpha: 0.09),
-              blurRadius: isDark ? 18 : 16,
-              offset: const Offset(0, 6),
+                  ? Colors.black.withValues(alpha: 0.42)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.08),
+              blurRadius: isDark ? 16 : 14,
+              offset: const Offset(0, 5),
             ),
           ],
         ),

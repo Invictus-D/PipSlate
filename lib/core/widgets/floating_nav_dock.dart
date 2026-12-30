@@ -30,10 +30,9 @@ class FloatingNavDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelHeight = MediaQuery.textScalerOf(
-      context,
-    ).scale(10.5).clamp(10.5, 19.0);
-    final dockHeight = 36 + labelHeight;
+    final labelHeight = (MediaQuery.textScalerOf(context).scale(10.5) * 1.45)
+        .clamp(15.0, 32.0);
+    final dockHeight = 34 + labelHeight;
     final clampedIndex = currentIndex.clamp(0, tabs.length - 1);
     final alignX = tabs.length > 1
         ? -1.0 + (2.0 * clampedIndex / (tabs.length - 1))
@@ -51,9 +50,13 @@ class FloatingNavDock extends StatelessWidget {
               width: (box.maxWidth * .78).clamp(0.0, 320.0),
               child: RepaintBoundary(
                 child: BlurPill(
-                  sigma: blur ? 24 : 0,
+                  sigma: 0,
                   elevated: true,
-                  showBorder: false,
+                  showBorder: true,
+                  backgroundColor: isDark ? const Color(0xFF171A21) : c.surface,
+                  borderColor: isDark
+                      ? c.border.withValues(alpha: 0.9)
+                      : c.border,
                   padding: const EdgeInsets.all(4),
                   child: SizedBox(
                     height: dockHeight,
@@ -70,9 +73,7 @@ class FloatingNavDock extends StatelessWidget {
                             heightFactor: 1,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                color: isDark
-                                    ? c.capsuleActiveFill
-                                    : c.accent.withValues(alpha: 0.12),
+                                color: c.accentSoft,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                             ),

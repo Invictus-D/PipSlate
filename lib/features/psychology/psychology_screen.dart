@@ -11,6 +11,7 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/blur_pill.dart';
 import '../../core/widgets/compact_capsule_switcher.dart';
 import '../../core/widgets/labeled_field.dart';
+import '../analytics/application/analytics_controller.dart';
 import '../analytics/widgets/dashboard_filter_bar.dart';
 import '../settings/theme_controller.dart';
 import 'application/psychology_controller.dart';
@@ -136,7 +137,10 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        AppFormatters.amount(totalMistakeCost),
+                        AppFormatters.money(
+                          totalMistakeCost,
+                          currency: ref.watch(activeCurrencyProvider),
+                        ),
                         style: tabularStyle(
                           TextStyle(
                             fontSize: 22,
@@ -160,71 +164,7 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
           const SizedBox(height: 16),
 
           // Discipline Score vs P&L Trend.
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Discipline Trend vs P&L',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    BlurPill(
-                      sigma: 0,
-                      showBorder: false,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      child: Text(
-                        correlation == null
-                            ? 'r = —'
-                            : 'r = ${correlation >= 0 ? '+' : ''}${correlation.toStringAsFixed(2)}',
-                        style: tabularStyle(
-                          TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: correlation == null
-                                ? c.textMuted
-                                : correlation >= 0
-                                ? c.profit
-                                : c.loss,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  correlation == null
-                      ? 'Log at least 2 days with discipline scores to compute correlation.'
-                      : correlation >= 0.4
-                      ? 'Higher discipline strongly aligns with better P&L.'
-                      : correlation <= -0.4
-                      ? 'Review sizing/rules — negative score-to-P&L correlation.'
-                      : 'Moderate or neutral correlation across tracked days.',
-                  style: TextStyle(fontSize: 12, color: c.textMuted),
-                ),
-                const SizedBox(height: 16),
-                if (trend.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    child: Center(
-                      child: Text(
-                        'No discipline scores in the selected range.',
-                        style: TextStyle(fontSize: 13, color: c.textMuted),
-                      ),
-                    ),
-                  )
-                else
-                  _DisciplineTrendChart(points: trend),
-              ],
-            ),
-          ),
+          _DisciplineTrendCard(trend: trend, correlation: correlation),
           const SizedBox(height: 16),
 
           // Cost of Mistakes Report.
@@ -509,6 +449,12 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final descCtrl = TextEditingController(text: existing?.description ?? '');
     var selectedHex = existing?.colorHex ?? _palette.first;
+    String? inlineError;
+    final existingNames =
+        (ref.read(mistakesStreamProvider).value ?? const <MistakeModel>[])
+            .where((m) => m.id != existing?.id)
+            .map((m) => m.name.trim().toLowerCase())
+            .toSet();
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -525,8 +471,14 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                     label: 'Name',
                     child: TextField(
                       controller: nameCtrl,
-                      decoration: const InputDecoration(
+                      onChanged: (_) {
+                        if (inlineError != null) {
+                          setDialogState(() => inlineError = null);
+                        }
+                      },
+                      decoration: InputDecoration(
                         hintText: 'e.g. Chasing Entry, Early Exit',
+                        errorText: inlineError,
                       ),
                     ),
                   ),
@@ -587,7 +539,20 @@ class _PsychologyScreenState extends ConsumerState<PsychologyScreen> {
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: () => Navigator.of(dialogCtx).pop(true),
+                onPressed: () {
+                  final candidate = nameCtrl.text.trim();
+                  if (candidate.isEmpty) {
+                    setDialogState(() => inlineError = 'Enter a mistake name');
+                    return;
+                  }
+                  if (existingNames.contains(candidate.toLowerCase())) {
+                    setDialogState(
+                      () => inlineError = 'A mistake with this name exists',
+                    );
+                    return;
+                  }
+                  Navigator.of(dialogCtx).pop(true);
+                },
                 child: Text(existing == null ? 'Create' : 'Save'),
               ),
             ],
@@ -849,6 +814,13 @@ class _DisciplineTrendChart extends StatelessWidget {
                   if (idx < 0 || idx >= points.length) {
                     return const SizedBox.shrink();
                   }
+                  final step = points.length <= 6
+                      ? 1
+                      : (points.length / 5).ceil();
+                  if (idx != points.length - 1 &&
+                      points.length - 1 - idx < step * 0.65) {
+                    return const SizedBox.shrink();
+                  }
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
@@ -909,6 +881,135 @@ class _DisciplineTrendChart extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DisciplineTrendCard extends StatefulWidget {
+  const _DisciplineTrendCard({required this.trend, required this.correlation});
+
+  final List<DisciplinePoint> trend;
+  final double? correlation;
+
+  @override
+  State<_DisciplineTrendCard> createState() => _DisciplineTrendCardState();
+}
+
+class _DisciplineTrendCardState extends State<_DisciplineTrendCard> {
+  bool _smoothed = false;
+
+  List<DisciplinePoint> _displayPoints() {
+    final raw = widget.trend;
+    if (!_smoothed || raw.length < 3) return raw;
+    final out = <DisciplinePoint>[];
+    for (var i = 0; i < raw.length; i++) {
+      final start = (i - 6).clamp(0, i);
+      final window = raw.sublist(start, i + 1);
+      final avgScore =
+          window.fold<double>(0, (s, p) => s + p.avgScore) / window.length;
+      final sumPnl = window.fold<double>(0, (s, p) => s + p.netPnl);
+      out.add(
+        DisciplinePoint(
+          dateKey: raw[i].dateKey,
+          label: raw[i].label,
+          avgScore: avgScore,
+          netPnl: sumPnl,
+          tradeCount: window.fold<int>(0, (s, p) => s + p.tradeCount),
+        ),
+      );
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final correlation = widget.correlation;
+    final points = _displayPoints();
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Discipline Trend vs P&L',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              BlurPill(
+                sigma: 0,
+                showBorder: false,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Text(
+                  correlation == null
+                      ? 'r = —'
+                      : 'r = ${correlation >= 0 ? '+' : ''}${correlation.toStringAsFixed(2)}',
+                  style: tabularStyle(
+                    TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: correlation == null
+                          ? c.textMuted
+                          : correlation >= 0
+                          ? c.profit
+                          : c.loss,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            correlation == null
+                ? 'Log at least 2 days with discipline scores to compute correlation.'
+                : correlation >= 0.4
+                ? 'Higher discipline strongly aligns with better P&L.'
+                : correlation <= -0.4
+                ? 'Review sizing/rules — negative score-to-P&L correlation.'
+                : 'Moderate or neutral correlation across tracked days.',
+            style: TextStyle(fontSize: 12, color: c.textMuted),
+          ),
+          if (widget.trend.length >= 4) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('Daily'),
+                  selected: !_smoothed,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => setState(() => _smoothed = false),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('7d Avg'),
+                  selected: _smoothed,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => setState(() => _smoothed = true),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
+          if (points.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: Text(
+                  'No discipline scores in the selected range.',
+                  style: TextStyle(fontSize: 13, color: c.textMuted),
+                ),
+              ),
+            )
+          else
+            _DisciplineTrendChart(points: points),
+        ],
       ),
     );
   }

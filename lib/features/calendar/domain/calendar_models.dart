@@ -78,7 +78,8 @@ class DailyReviewModel {
       (lessons?.trim().isNotEmpty ?? false) ||
       (nextFocus?.trim().isNotEmpty ?? false) ||
       (marketCondition?.trim().isNotEmpty ?? false) ||
-      (mood?.trim().isNotEmpty ?? false);
+      (mood?.trim().isNotEmpty ?? false) ||
+      disciplineScore != null;
 
   /// Splits `nextFocus` lines into checklist items for weekly carry-forward.
   List<String> get focusChecklistItems {
@@ -237,9 +238,10 @@ class CalendarEngine {
   const CalendarEngine._();
 
   static String dateKey(DateTime dt) {
-    final y = dt.year.toString().padLeft(4, '0');
-    final m = dt.month.toString().padLeft(2, '0');
-    final d = dt.day.toString().padLeft(2, '0');
+    final local = dt.toLocal();
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
   }
 

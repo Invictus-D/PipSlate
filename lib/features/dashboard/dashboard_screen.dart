@@ -1,6 +1,8 @@
 import '../../core/widgets/floating_nav_dock.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +20,8 @@ import '../risk/application/risk_controller.dart';
 import '../risk/widgets/risk_alert_banner.dart';
 import '../calendar/application/calendar_controller.dart';
 import '../calendar/domain/calendar_models.dart';
+import '../settings/profile_controller.dart';
+import '../settings/reminders_controller.dart';
 import '../settings/theme_controller.dart';
 import '../trades/application/trades_controller.dart';
 import '../trades/domain/trade_models.dart';
@@ -53,7 +57,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final blur = ref.watch(dockBlurProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final labelHeight = MediaQuery.textScalerOf(
       context,
@@ -103,6 +106,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ? r'$'
           : currency == 'INR'
           ? '₹'
+          : currency == 'EUR'
+          ? '€'
+          : currency == 'GBP'
+          ? '£'
           : (currency.isEmpty ? '' : '$currency ');
       final prefix = isZero
           ? ''
@@ -135,26 +142,44 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       16,
                       14,
                       16,
-                      dockInset(context) + 16,
+                      dockInset(context) + 84,
                     ),
                     sliver: SliverList.list(
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: c.surfaceElevated,
-                                shape: BoxShape.circle,
-                              ),
-                              child: IconButton(
-                                tooltip: 'Cloud account',
-                                onPressed: () => context.push('/cloud'),
-                                icon: Icon(
-                                  Icons.person_rounded,
-                                  color: c.textPrimary,
-                                ),
-                              ),
+                            Builder(
+                              builder: (context) {
+                                final profile = ref.watch(traderProfileProvider);
+                                return Tooltip(
+                                  message: profile.displayName,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: () => context.push('/cloud'),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: c.surfaceElevated,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: profile.hasAvatarFile
+                                          ? Image.file(
+                                              File(profile.avatarPath!),
+                                              fit: BoxFit.cover,
+                                              cacheWidth: 132,
+                                              cacheHeight: 132,
+                                            )
+                                          : Icon(
+                                              Icons.person_rounded,
+                                              color: c.textPrimary,
+                                            ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                             const Expanded(
                               child: Padding(
@@ -171,7 +196,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 tooltip: 'Tools & settings',
                                 onPressed: () => context.push('/more'),
                                 icon: Icon(
-                                  Icons.tune_rounded,
+                                  Icons.settings_rounded,
                                   color: c.textPrimary,
                                 ),
                               ),
@@ -190,31 +215,70 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             builder: (context) {
                               final reduceMotion =
                                   MediaQuery.disableAnimationsOf(context);
-                              final balText = money(balance, sign: false);
-                              final pnlText = '${money(pnl)} today';
+                              final hideBalances = ref.watch(
+                                hideBalancesProvider,
+                              );
+                              final mixed =
+                                  ref.watch(hasMixedCurrenciesProvider) &&
+                                  ref.watch(
+                                        dashboardFilterProvider.select(
+                                          (f) => f.accountId,
+                                        ),
+                                      ) ==
+                                      null;
+                              final balText = hideBalances
+                                  ? '••••••'
+                                  : money(balance, sign: false);
+                              final pnlText = hideBalances
+                                  ? '•••• today'
+                                  : '${money(pnl)} today';
                               return Column(
                                 children: [
-                                  Center(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: AnimatedSwitcher(
-                                        duration: reduceMotion
-                                            ? Duration.zero
-                                            : const Duration(milliseconds: 180),
-                                        child: Text(
-                                          balText,
-                                          key: ValueKey(balText),
-                                          style: tabularStyle(
-                                            TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 42,
-                                              letterSpacing: -1.4,
-                                              color: c.textPrimary,
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Flexible(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: AnimatedSwitcher(
+                                            duration: reduceMotion
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 180,
+                                                  ),
+                                            child: Text(
+                                              balText,
+                                              key: ValueKey(balText),
+                                              style: tabularStyle(
+                                                TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 42,
+                                                  letterSpacing: -1.4,
+                                                  color: c.textPrimary,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 6),
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        tooltip: hideBalances
+                                            ? 'Show balances'
+                                            : 'Hide balances',
+                                        onPressed: () => ref
+                                            .read(hideBalancesProvider.notifier)
+                                            .toggle(),
+                                        icon: Icon(
+                                          hideBalances
+                                              ? Icons.visibility_off_outlined
+                                              : Icons.visibility_outlined,
+                                          size: 20,
+                                          color: c.textMuted,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   Center(
                                     child: AnimatedSwitcher(
@@ -228,12 +292,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                           TextStyle(
                                             fontWeight: FontWeight.w600,
                                             fontSize: 18,
-                                            color: c.pnlColor(pnl),
+                                            color: hideBalances
+                                                ? c.textMuted
+                                                : c.pnlColor(pnl),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
+                                  if (mixed) ...[
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: c.warningSoft,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Mixed currencies — showing $currency only',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.warning,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               );
                             },
@@ -298,6 +387,65 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             );
                           },
                         ),
+                        Builder(
+                          builder: (context) {
+                            final reminders = ref.watch(remindersProvider);
+                            final current = DateTime.now();
+                            final afterDailyTime =
+                                current.hour > reminders.dailyHour ||
+                                (current.hour == reminders.dailyHour &&
+                                    current.minute >= reminders.dailyMinute);
+                            final dailyDue =
+                                reminders.dailyEnabled &&
+                                afterDailyTime &&
+                                todayRows.isEmpty;
+                            final weeklyDue =
+                                reminders.weeklyEnabled &&
+                                current.weekday == reminders.weeklyWeekday;
+                            if (!dailyDue && !weeklyDue) {
+                              return const SizedBox.shrink();
+                            }
+                            final label = dailyDue
+                                ? 'No trade logged today — tap to log'
+                                : 'Weekly review due today — tap to open Calendar';
+                            final route = dailyDue ? '/trades/new' : '/calendar';
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: AppCard(
+                                onTap: () => context.push(route),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.notifications_active_outlined,
+                                      size: 18,
+                                      color: c.accent,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        label,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 18,
+                                      color: c.textMuted,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
 
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -349,53 +497,80 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               ),
                             ),
                           ),
-                        for (final t in todayRows.take(4))
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: SizedBox(
-                              width: 68,
-                              child: Text(
-                                TimeOfDay.fromDateTime(
-                                  (t.exitAt ?? t.entryAt).toLocal(),
-                                ).format(context),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: tabularStyle(
-                                  TextStyle(fontSize: 12, color: c.textMuted),
-                                ),
-                              ),
+                        if (todayRows.isNotEmpty)
+                          AppCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 4,
                             ),
-                            title: Text(
-                              t.symbol,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: Column(
+                              children: [
+                                for (final (idx, t)
+                                    in todayRows.take(4).indexed) ...[
+                                  if (idx > 0)
+                                    Divider(height: 1, color: c.border),
+                                  InkWell(
+                                    onTap: () => context.push('/trades/${t.id}'),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  t.symbol,
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  '${t.direction == TradeDirection.long ? 'Buy' : 'Sell'} • ${t.status == TradeStatus.open ? 'Open' : TimeOfDay.fromDateTime((t.exitAt ?? t.entryAt).toLocal()).format(context)}',
+                                                  style: tabularStyle(
+                                                    TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color:
+                                                          t.direction ==
+                                                              TradeDirection
+                                                                  .long
+                                                          ? c.profit
+                                                          : c.loss,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Text(
+                                            t.status == TradeStatus.open
+                                                ? 'Open'
+                                                : money(t.netPnl),
+                                            style: tabularStyle(
+                                              TextStyle(
+                                                fontSize: 14,
+                                                color:
+                                                    t.status == TradeStatus.open
+                                                    ? c.accent
+                                                    : c.pnlColor(t.netPnl),
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                            subtitle: Text(
-                              t.direction == TradeDirection.long
-                                  ? 'Buy'
-                                  : 'Sell',
-                              style: TextStyle(
-                                color: t.direction == TradeDirection.long
-                                    ? c.profit
-                                    : c.loss,
-                              ),
-                            ),
-                            trailing: Text(
-                              t.status == TradeStatus.open
-                                  ? 'Open'
-                                  : money(t.netPnl),
-                              style: tabularStyle(
-                                TextStyle(
-                                  fontSize: 14.5,
-                                  color: t.status == TradeStatus.open
-                                      ? c.accent
-                                      : c.pnlColor(t.netPnl),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            onTap: () => context.push('/trades/${t.id}'),
                           ),
                         const Divider(height: 24),
                         ListTile(
@@ -617,12 +792,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         subtitle: Text(
                           '${trade.status.label} · ${AppFormatters.shortDate((trade.exitAt ?? trade.entryAt).toLocal())}',
                         ),
-                        trailing: Text(
-                          money(trade.netPnl),
-                          style: tabularStyle(
-                            TextStyle(color: c.pnlColor(trade.netPnl)),
-                          ),
-                        ),
+                        trailing: trade.status == TradeStatus.open &&
+                                trade.totalExitQty <= 0
+                            ? Text(
+                                'Open',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: c.accent,
+                                ),
+                              )
+                            : Text(
+                                money(trade.netPnl),
+                                style: tabularStyle(
+                                  TextStyle(color: c.pnlColor(trade.netPnl)),
+                                ),
+                              ),
                       ),
                   ],
                 ],
@@ -656,22 +840,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       child: Tooltip(
                         message: 'Add Trade',
                         child: BlurPill(
-                          sigma: blur ? 24 : 0,
+                          sigma: 0,
                           elevated: true,
-                          showBorder: false,
+                          showBorder: true,
                           backgroundColor: isDark
-                              ? (blur
-                                    ? const Color(0xCC28333F)
-                                    : const Color(0xFF28333F))
-                              : c.accentSoft,
+                              ? const Color(0xFF171A21)
+                              : c.surface,
+                          borderColor: isDark
+                              ? c.border.withValues(alpha: 0.9)
+                              : c.border,
                           padding: EdgeInsets.zero,
                           onTap: () {
                             HapticFeedback.lightImpact();
                             context.push('/trades/new');
                           },
                           child: SizedBox(
-                            width: 52,
-                            height: 52,
+                            width: 50,
+                            height: 50,
                             child: Center(
                               child: _CustomPlusIcon(color: c.accent, size: 22),
                             ),
@@ -828,13 +1013,18 @@ class _KpiTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: tabularStyle(
-              TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: valueColor,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: tabularStyle(
+                TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor,
+                ),
               ),
             ),
           ),

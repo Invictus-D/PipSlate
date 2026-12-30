@@ -262,9 +262,9 @@ class GlassActionPill extends StatelessWidget {
       enabled: enabled,
       child: RepaintBoundary(
         child: BlurPill(
-          sigma: useBlur ? 24 : 0,
+          sigma: 0,
           elevated: true,
-          showBorder: false,
+          showBorder: !isDark,
           backgroundColor: effectiveBg,
           padding: EdgeInsets.zero,
           onTap: enabled

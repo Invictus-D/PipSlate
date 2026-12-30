@@ -159,8 +159,10 @@ final tradeByIdProvider = Provider.family<TradeRecord?, String>((ref, id) {
 /// Aggregated metrics across closed / partially exited trades.
 final dashboardMetricsProvider = Provider<PerformanceMetrics>((ref) {
   final trades = ref.watch(tradesStreamProvider).value ?? const [];
+  final ordered = trades.toList()
+    ..sort((a, b) => (a.exitAt ?? a.entryAt).compareTo(b.exitAt ?? b.entryAt));
   final summaries = <ClosedTradeSummary>[];
-  for (final t in trades) {
+  for (final t in ordered) {
     final s = t.toClosedSummary();
     if (s != null) summaries.add(s);
   }

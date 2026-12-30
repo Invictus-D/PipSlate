@@ -650,6 +650,7 @@ class DataIoService {
           final id = row['id']?.toString();
           final name = row['name']?.toString();
           if (id == null || name == null) continue;
+          if (!syncMerge && existingAccIds.contains(id)) continue;
           if (existingAccIds.add(id)) accountsAdded++;
           await _db
               .into(_db.accounts)
@@ -674,10 +675,15 @@ class DataIoService {
         }
 
         // Account Transactions.
+        final existingTxIds = (await _db.select(_db.accountTransactions).get())
+            .map((e) => e.id)
+            .toSet();
         for (final row in listOf('accountTransactions')) {
           final id = row['id']?.toString();
           final accId = row['accountId']?.toString();
           if (id == null || accId == null) continue;
+          if (!syncMerge && existingTxIds.contains(id)) continue;
+          existingTxIds.add(id);
           await _db
               .into(_db.accountTransactions)
               .insertOnConflictUpdate(
@@ -698,6 +704,7 @@ class DataIoService {
         // Tags (remap ID if same name already exists locally).
         final tagIdMap = <String, String>{};
         final localTags = await _db.select(_db.tags).get();
+        final localTagById = {for (final t in localTags) t.id: t};
         final localTagByName = {
           for (final t in localTags) t.name.toLowerCase(): t.id,
         };
@@ -708,10 +715,24 @@ class DataIoService {
           final existingByName = localTagByName[name.toLowerCase()];
           if (existingByName != null && existingByName != id) {
             tagIdMap[id] = existingByName;
+            final localTag = localTagById[existingByName];
+            if (localTag != null &&
+                localTag.deletedAt != null &&
+                row['deletedAt'] == null) {
+              await (_db.update(
+                _db.tags,
+              )..where((t) => t.id.equals(existingByName))).write(
+                TagsCompanion(
+                  deletedAt: const Value(null),
+                  updatedAt: Value(DateTime.now().toUtc()),
+                ),
+              );
+            }
             continue;
           }
           tagIdMap[id] = id;
-          if (!localTags.any((t) => t.id == id)) tagsAdded++;
+          if (!syncMerge && localTagById.containsKey(id)) continue;
+          if (!localTagById.containsKey(id)) tagsAdded++;
           await _db
               .into(_db.tags)
               .insertOnConflictUpdate(
@@ -729,6 +750,7 @@ class DataIoService {
         // Mistakes (remap ID if same name already exists locally).
         final mistakeIdMap = <String, String>{};
         final localMistakes = await _db.select(_db.mistakes).get();
+        final localMistakeById = {for (final m in localMistakes) m.id: m};
         final localMistakeByName = {
           for (final m in localMistakes) m.name.toLowerCase(): m.id,
         };
@@ -739,10 +761,24 @@ class DataIoService {
           final existingByName = localMistakeByName[name.toLowerCase()];
           if (existingByName != null && existingByName != id) {
             mistakeIdMap[id] = existingByName;
+            final localMistake = localMistakeById[existingByName];
+            if (localMistake != null &&
+                localMistake.deletedAt != null &&
+                row['deletedAt'] == null) {
+              await (_db.update(
+                _db.mistakes,
+              )..where((m) => m.id.equals(existingByName))).write(
+                MistakesCompanion(
+                  deletedAt: const Value(null),
+                  updatedAt: Value(DateTime.now().toUtc()),
+                ),
+              );
+            }
             continue;
           }
           mistakeIdMap[id] = id;
-          if (!localMistakes.any((m) => m.id == id)) mistakesAdded++;
+          if (!syncMerge && localMistakeById.containsKey(id)) continue;
+          if (!localMistakeById.containsKey(id)) mistakesAdded++;
           await _db
               .into(_db.mistakes)
               .insertOnConflictUpdate(
@@ -767,6 +803,7 @@ class DataIoService {
           final id = row['id']?.toString();
           final name = row['name']?.toString();
           if (id == null || name == null) continue;
+          if (!syncMerge && existingPbIds.contains(id)) continue;
           if (existingPbIds.add(id)) playbooksAdded++;
           await _db
               .into(_db.playbooks)
@@ -785,12 +822,19 @@ class DataIoService {
                 ),
               );
         }
+        final existingExIds = (await _db.select(_db.playbookExamples).get())
+            .map((e) => e.id)
+            .toSet();
         for (final row in listOf('playbookExamples')) {
           final id = row['id']?.toString();
           final pbId = row['playbookId']?.toString();
           final rawPath = row['filePath']?.toString() ?? '';
           if (id == null || pbId == null) continue;
-          final mappedPath = restoredFiles[p.basename(rawPath)] ?? rawPath;
+          if (!syncMerge && existingExIds.contains(id)) continue;
+          existingExIds.add(id);
+          final restored = restoredFiles[p.basename(rawPath)];
+          final mappedPath = restored ??
+              (rawPath.isNotEmpty && File(rawPath).existsSync() ? rawPath : '');
           await _db
               .into(_db.playbookExamples)
               .insertOnConflictUpdate(
@@ -814,10 +858,15 @@ class DataIoService {
             )..where((i) => i.templateId.equals(row['id'].toString()))).go();
           }
         }
+        final existingTplIds = (await _db.select(_db.checklistTemplates).get())
+            .map((e) => e.id)
+            .toSet();
         for (final row in listOf('checklistTemplates')) {
           final id = row['id']?.toString();
           final name = row['name']?.toString();
           if (id == null || name == null) continue;
+          if (!syncMerge && existingTplIds.contains(id)) continue;
+          existingTplIds.add(id);
           await _db
               .into(_db.checklistTemplates)
               .insertOnConflictUpdate(
@@ -970,7 +1019,9 @@ class DataIoService {
               skippedTradeIds.contains(tradeId)) {
             continue;
           }
-          final mappedPath = restoredFiles[p.basename(rawPath)] ?? rawPath;
+          final restored = restoredFiles[p.basename(rawPath)];
+          final mappedPath = restored ??
+              (rawPath.isNotEmpty && File(rawPath).existsSync() ? rawPath : '');
           await _db
               .into(_db.attachments)
               .insertOnConflictUpdate(
@@ -1055,6 +1106,7 @@ class DataIoService {
           final id = row['id']?.toString();
           final reviewDate = row['reviewDate']?.toString();
           if (id == null || reviewDate == null) continue;
+          if (!syncMerge && existingReviewIds.contains(id)) continue;
           if (existingReviewIds.add(id)) reviewsAdded++;
           await _db
               .into(_db.dailyReviews)
@@ -1078,12 +1130,16 @@ class DataIoService {
               );
         }
 
+        final existingSettingKeys = (await _db.select(_db.settings).get())
+            .map((e) => e.key)
+            .toSet();
         for (final row in listOf('settings')) {
           final key = row['key']?.toString();
           final value = row['value']?.toString();
           if (key == null || value == null || key.startsWith('cloud_')) {
             continue;
           }
+          if (!syncMerge && existingSettingKeys.contains(key)) continue;
           await _db
               .into(_db.settings)
               .insertOnConflictUpdate(

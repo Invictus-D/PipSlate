@@ -1,7 +1,8 @@
 name: Journal checks and optional APK
 on:
   push:
-    branches: [codex/quick-trade-entry]
+    branches: [main, ui-bug-fix]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

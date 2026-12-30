@@ -343,19 +343,37 @@ class ImportEngine {
     return match == null ? null : double.tryParse(match.group(0)!);
   }
 
+  static DateTime? _validLocalDate(
+    int year,
+    int month,
+    int day,
+    int hour,
+    int minute,
+    int second,
+  ) {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+      return null;
+    }
+    final dt = DateTime(year, month, day, hour, minute, second);
+    if (dt.year != year || dt.month != month || dt.day != day) return null;
+    return dt;
+  }
+
   /// Parses common broker timestamps: ISO-8601, `YYYY-MM-DD HH:mm:ss`,
   /// `YYYY.MM.DD HH:mm` (MT4/MT5), and `DD-MM-YYYY` / `DD/MM/YYYY` (Indian brokers).
   static DateTime? parseDate(String raw) {
     final s = raw.trim();
     if (s.isEmpty) return null;
-    final iso = DateTime.tryParse(s.replaceAll(' ', 'T'));
+    final isoCandidate = s.replaceFirst(RegExp(r' (?=\d{2}:\d{2})'), 'T');
+    final iso = DateTime.tryParse(isoCandidate);
     if (iso != null) return iso;
 
     final mt = RegExp(
       r'^(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
     ).firstMatch(s);
     if (mt != null) {
-      return DateTime(
+      return _validLocalDate(
         int.parse(mt.group(1)!),
         int.parse(mt.group(2)!),
         int.parse(mt.group(3)!),
@@ -369,7 +387,7 @@ class ImportEngine {
       r'^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
     ).firstMatch(s);
     if (dmy != null) {
-      return DateTime(
+      return _validLocalDate(
         int.parse(dmy.group(3)!),
         int.parse(dmy.group(2)!),
         int.parse(dmy.group(1)!),
@@ -594,7 +612,7 @@ class ImportEngine {
             exitPrice: trade.avgExitPrice,
             exitAt: trade.exitAt,
           );
-      if (!keepDistinctFills && !existingSigs.add(sig)) {
+      if (!keepDistinctFills && existingSigs.contains(sig)) {
         skippedDuplicates++;
         return;
       }
