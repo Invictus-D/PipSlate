@@ -33,11 +33,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     _curveController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1150),
+      duration: const Duration(milliseconds: 220),
     );
     _morphController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 620),
+      duration: const Duration(milliseconds: 180),
     );
 
     _curveProgress = CurvedAnimation(
@@ -89,9 +89,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       setupDone = prefs.getBool(kSetupCompleteKey) ?? false;
     } catch (_) {
       setupDone = false;
-    }
-    if (!setupDone) {
-      await Future<void>.delayed(const Duration(milliseconds: 420));
     }
     if (!mounted) return;
 
