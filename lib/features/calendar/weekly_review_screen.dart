@@ -177,16 +177,30 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
     return Scaffold(
       extendBody: true,
       appBar: AppBar(title: const Text('Weekly Review')),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: SizedBox(
-          width: double.infinity,
-          child: GlassPillButton(
-            height: 50,
-            isLoading: _saving,
-            label: _saving ? 'Saving...' : 'Save Weekly Review',
-            onPressed: _saving ? null : _save,
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              c.background.withValues(alpha: 0),
+              c.background,
+              c.background,
+            ],
+            stops: const [0.0, 0.34, 1.0],
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: GlassPillButton(
+              height: 50,
+              isLoading: _saving,
+              label: _saving ? 'Saving...' : 'Save Weekly Review',
+              onPressed: _saving ? null : _save,
+            ),
           ),
         ),
       ),

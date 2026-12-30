@@ -1087,7 +1087,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
     final blur = ref.watch(dockBlurProvider);
 
     final page = Scaffold(
-      extendBody: false,
+      extendBody: true,
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Trade' : 'Log Trade'),
         actions: [
@@ -1125,14 +1125,20 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
-          color: c.background,
-          border: Border(
-            top: BorderSide(color: c.border.withValues(alpha: 0.7), width: 0.6),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              c.background.withValues(alpha: 0),
+              c.background,
+              c.background,
+            ],
+            stops: const [0.0, 0.34, 1.0],
           ),
         ),
         child: SafeArea(
           top: false,
-          minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          minimum: const EdgeInsets.fromLTRB(16, 18, 16, 14),
           child: Row(
             children: [
               Expanded(
@@ -1161,7 +1167,7 @@ class _TradeFormScreenState extends ConsumerState<TradeFormScreen> {
         key: _formKey,
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
