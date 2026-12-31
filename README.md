@@ -52,7 +52,7 @@ Log your trades in seconds, track live account equity & daily risk limits, spot 
 
 ### Backup, Sync & Themes
 - **Import / Export**: CSV/XLSX import with column mapping, Excel (`.xlsx`) & PDF reports, and full `.zip` backups.
-- **Cloud Sync**: Optional Supabase sign-in and sync.
+- **Cloud Sync**: Optional Supabase sign-in and sync. [Step-by-step Supabase setup](docs/SUPABASE_SETUP.md).
 - **Themes**: Dark, AMOLED Black, and Light modes with custom accent colors.
 
 ---
@@ -75,6 +75,15 @@ dart run build_runner build --delete-conflicting-outputs
 flutter test
 flutter run
 ```
+
+---
+
+## Supabase Cloud Backup (Optional)
+
+Set up your own cloud backend without a computer:
+
+- [Mobile-friendly setup tutorial](docs/SUPABASE_SETUP.md) — project, authentication, sync, screenshots and restore.
+- [Complete SQL setup](docs/SUPABASE_SETUP.sql) — copy into Supabase SQL Editor once on a new project.
 
 ---
 
