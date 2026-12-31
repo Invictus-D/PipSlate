@@ -14,7 +14,7 @@ import '../../../core/seed/private_journal.dart';
 import '../domain/cloud_models.dart';
 
 /// Offline-safe Supabase Auth, Postgres bidirectional sync, and Storage
-/// screenshot sync service matching `docs/SUPABASE_SCHEMA.sql`.
+/// screenshot sync service matching `docs/SUPABASE_SETUP.sql`.
 class SupabaseSyncService {
   SupabaseSyncService(this._db);
 
