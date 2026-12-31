@@ -155,7 +155,7 @@ create policy "own_screenshots_storage" on storage.objects
     and auth.uid()::text = (storage.foldername(name))[1]
   );
 
--- Run after SUPABASE_SCHEMA.sql. Old tables remain available for reading.
+-- Sync V2: the tables created above remain available for reading.
 create table if not exists public.journal_records (
   user_id uuid not null references auth.users(id) on delete cascade,
   record_key text not null,
