@@ -28,7 +28,7 @@ PipSlate works offline by default. Connect your own Supabase project to sync you
 4. Open **Table Editor** (schema `public`) and confirm these tables exist: `journal_records`, `user_profiles`, `accounts`, `trades`, `account_transactions`, `playbooks`, and `attachments`.
 5. Open **Storage → Buckets** and confirm there is a private bucket named `screenshots`.
 
-The combined setup file is the original new-project script: it includes [SUPABASE_SCHEMA.sql](SUPABASE_SCHEMA.sql), [SYNC_V2.sql](SYNC_V2.sql), the required grants and the success check in one transaction. **Do not run the two separate files as well.** This script is not a migration for an existing project; some policies are created only once. If you already ran the setup successfully, skip this step. Do not drop tables or disable RLS to fix SQL errors.
+This is the only setup SQL needed for a new PipSlate project. It includes the full database schema, Sync V2, private screenshot storage, RLS policies, required grants and the success check in one transaction. This script is not a migration for an existing project; some policies are created only once. If you already ran the setup successfully, skip this step. Do not drop tables or disable RLS to fix SQL errors.
 
 ## 3. Get the Project URL and public API key
 
