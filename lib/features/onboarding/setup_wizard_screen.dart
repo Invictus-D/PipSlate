@@ -10,15 +10,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/widgets/app_card.dart';
-import '../../core/widgets/compact_capsule_switcher.dart';
+import '../../core/theme/app_theme.dart';
 import '../data_io/data_io_screen.dart';
 import '../risk/application/risk_controller.dart';
 import '../risk/domain/risk_models.dart';
 import '../settings/profile_controller.dart';
 import '../settings/theme_controller.dart';
-import '../settings/widgets/accent_swatch_row.dart';
 import '../splash/splash_screen.dart';
 import '../trades/application/trades_controller.dart';
 
@@ -30,63 +29,77 @@ class SetupWizardScreen extends ConsumerStatefulWidget {
 }
 
 class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
-  static const _styles = ['Scalper', 'Intraday', 'Swing', 'Positional'];
+  static const _styles = <(String, String)>[
+    ('Scalper', '1m–5m'),
+    ('Intraday', '15m–1h'),
+    ('Swing', '4h–1D'),
+    ('Positional', '1D–1W'),
+  ];
   static const _marketTypes = <String, String>{
-    'cfd': 'CFD',
     'forex': 'Forex',
+    'cfd': 'Indices',
     'crypto': 'Crypto',
   };
+  static const _perTradeOptions = <double>[0.5, 1.0, 1.5, 2.0];
+  static const _dailyCapOptions = <double>[2.0, 3.0, 5.0];
   static const _defaultBrokers = [
+    'MetaTrader 5',
+    'Interactive Brokers',
+    'TradingView',
+    'cTrader',
+    'Bybit',
     'Binance',
     'Exness',
-    'Bybit',
-    'Delta Exchange',
-    'Interactive Brokers',
-    'Pepperstone',
-    'IC Markets',
-    'MetaTrader 5',
   ];
   static const _defaultTags = [
-    'Breakout',
-    'Pullback',
-    'VWAP Bounce',
-    'Reversal',
-    'Momentum',
-    'ICT / SMC',
     'Opening Range',
-    'Swing Base',
+    'Pullback',
+    'Liquidity Sweep',
+    'Mean Reversion',
+    'Breakout',
+    'VWAP Bounce',
   ];
 
-  int _step = 1;
+  // Step 0 = Welcome entry screen; Steps 1..4 = Guided setup flow.
+  int _step = 0;
   static const _totalSteps = 4;
   bool _saving = false;
 
   final _nameCtrl = TextEditingController();
   final _accountCtrl = TextEditingController(text: 'Main Trading Account');
   final _capitalCtrl = TextEditingController(text: '10000');
-  final _customBrokerCtrl = TextEditingController();
+  final _customSetupCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
 
   String? _avatarPath;
   String _style = 'Intraday';
-  String _marketType = 'cfd';
+  String _marketType = 'forex';
   String _currency = 'USD';
   double _capital = 10000;
-  double _dailyLossPct = 2.0;
+  double _dailyLossPct = 3.0;
   double _tradeRiskPct = 1.0;
-  String? _backupFileName;
+  bool _lossLockout = true;
 
-  final List<String> _allBrokers = List<String>.from(_defaultBrokers);
-  final Set<String> _selectedBrokers = {'Binance', 'Exness'};
-  final Set<String> _customBrokers = {};
-  final Set<String> _selectedTags = {'Breakout', 'Pullback', 'VWAP Bounce'};
+  final Set<String> _selectedBrokers = {'MetaTrader 5', 'TradingView'};
+  final List<String> _allTags = List<String>.from(_defaultTags);
+  final Set<String> _selectedTags = {'Opening Range', 'Pullback'};
+  final Set<String> _customTags = {};
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _accountCtrl.dispose();
     _capitalCtrl.dispose();
-    _customBrokerCtrl.dispose();
+    _customSetupCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  void _goToStep(int next) {
+    setState(() => _step = next);
+    if (_scrollCtrl.hasClients) {
+      _scrollCtrl.jumpTo(0);
+    }
   }
 
   String _formatMoney(double amount) {
@@ -105,14 +118,34 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
     ).format(rounded);
   }
 
-  String get _riskBadgeText {
-    if (_dailyLossPct <= 2.5 && _tradeRiskPct <= 1.25) {
-      return 'Disciplined Profile';
+  String get _displayName {
+    final trimmed = _nameCtrl.text.trim();
+    return trimmed.isEmpty ? 'Trader' : trimmed;
+  }
+
+  String get _firstName {
+    final parts = _displayName.split(RegExp(r'\s+'));
+    return parts.first;
+  }
+
+  String get _initials {
+    final trimmed = _nameCtrl.text.trim();
+    if (trimmed.isEmpty) return 'PS';
+    final parts = trimmed
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.length == 1) {
+      return parts.first
+          .substring(0, parts.first.length.clamp(1, 2))
+          .toUpperCase();
     }
-    if (_dailyLossPct <= 5.0 && _tradeRiskPct <= 2.5) {
-      return 'Balanced Risk';
-    }
-    return 'Aggressive Risk';
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  int get _maxTradesPerDay {
+    if (_tradeRiskPct <= 0) return 1;
+    return (_dailyLossPct / _tradeRiskPct).floor().clamp(1, 99);
   }
 
   Future<void> _pickAvatarFromGallery() async {
@@ -142,10 +175,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
         allowedExtensions: const ['zip', 'json'],
       );
       if (picked == null) return;
-      setState(() {
-        _saving = true;
-        _backupFileName = picked.name;
-      });
+      setState(() => _saving = true);
       final bytes = await picked.readAsBytes();
       await ref
           .read(dataIoServiceProvider)
@@ -163,22 +193,48 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
     }
   }
 
-  void _addCustomBroker() {
-    final name = _customBrokerCtrl.text.trim();
+  void _addCustomSetup() {
+    final name = _customSetupCtrl.text.trim();
     if (name.isEmpty) return;
-    final existing = _allBrokers.firstWhere(
-      (b) => b.toLowerCase() == name.toLowerCase(),
+    final existing = _allTags.firstWhere(
+      (t) => t.toLowerCase() == name.toLowerCase(),
       orElse: () => '',
     );
     setState(() {
       if (existing.isNotEmpty) {
-        _selectedBrokers.add(existing);
+        _selectedTags.add(existing);
       } else {
-        _allBrokers.add(name);
-        _customBrokers.add(name);
-        _selectedBrokers.add(name);
+        _allTags.add(name);
+        _customTags.add(name);
+        _selectedTags.add(name);
       }
-      _customBrokerCtrl.clear();
+      _customSetupCtrl.clear();
+    });
+  }
+
+  Future<void> _openCapitalSheet(AppColors c) async {
+    final result = await showModalBottomSheet<
+      ({String currency, String accountName, double capital})
+    >(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      showDragHandle: true,
+      builder: (_) => _CapitalSheet(
+        colors: c,
+        initialCurrency: _currency,
+        initialAccountName: _accountCtrl.text,
+        initialCapitalText: _capitalCtrl.text,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _currency = result.currency;
+      _accountCtrl.text = result.accountName;
+      _capital = result.capital;
+      _capitalCtrl.text = result.capital == result.capital.roundToDouble()
+          ? result.capital.round().toString()
+          : result.capital.toString();
     });
   }
 
@@ -189,9 +245,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
       await prefs.setBool(kSetupCompleteKey, true);
       if (!skipWithDefaults) {
         await ref.read(traderProfileProvider.notifier).save(
-              name: _nameCtrl.text.trim().isEmpty
-                  ? 'Trader'
-                  : _nameCtrl.text.trim(),
+              name: _displayName,
               style: _style,
               avatarPath: _avatarPath,
             );
@@ -204,8 +258,6 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
           _selectedTags.toList(),
         );
 
-        // Ensure initial seeding completes before creating/updating account
-        // so bootstrap never races and adds extra accounts afterward.
         await ref.read(bootstrapProvider.future);
         final existingAccounts = await ref
             .read(accountRepositoryProvider)
@@ -215,14 +267,11 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
             ? null
             : existingAccounts.first;
 
-        // Create or update the trader's primary account in Drift DB.
         final now = DateTime.now().toUtc();
         final accountName = _accountCtrl.text.trim().isEmpty
             ? 'Main Trading Account'
             : _accountCtrl.text.trim();
-        final maxTrades = _tradeRiskPct <= 0
-            ? 1
-            : (_dailyLossPct / _tradeRiskPct).floor().clamp(1, 99);
+        final maxTrades = _lossLockout ? _maxTradesPerDay : 99;
         final dailyLossAmount = (_capital * _dailyLossPct) / 100.0;
         final account = AccountModel(
           id: existingPrimary?.id ?? const Uuid().v4(),
@@ -249,9 +298,7 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
     } catch (e) {
       if (mounted) _showSnack('Could not save setup: $e');
     } finally {
-      if (mounted) {
-        setState(() => _saving = false);
-      }
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -267,162 +314,1308 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
     final brightness = Theme.of(context).brightness;
     final accent = ref.watch(accentColorProvider);
     final onAccent = accent.onColorFor(brightness);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return PopScope(
-      canPop: _step == 1,
+      canPop: _step == 0 && !_saving,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _step > 1) {
-          setState(() => _step--);
+        if (!didPop && !_saving && _step > 0) {
+          _goToStep(_step - 1);
         }
       },
       child: Scaffold(
-      backgroundColor: c.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: _step > 1
-                        ? IconButton(
-                            onPressed: () => setState(() => _step--),
-                            icon: Icon(
-                              Icons.arrow_back_rounded,
-                              color: c.textPrimary,
-                            ),
-                          )
-                        : null,
+        backgroundColor: c.background,
+        body: SafeArea(
+          child: AnimatedSwitcher(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: _step == 0
+                ? KeyedSubtree(
+                    key: const ValueKey('welcome'),
+                    child: _buildWelcome(c, onAccent),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey('wizard'),
+                    child: _buildWizardShell(c, onAccent, accent, reduceMotion),
                   ),
-                  Row(
-                    children: List.generate(_totalSteps, (idx) {
-                      final n = idx + 1;
-                      final isActive = n == _step;
-                      final isDone = n < _step;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 240),
-                        margin: const EdgeInsets.symmetric(horizontal: 3.5),
-                        height: 6,
-                        width: isActive ? 24 : 6,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          color: isActive
-                              ? c.accent
-                              : isDone
-                                  ? c.accent.withValues(alpha: 0.55)
-                                  : c.border,
-                        ),
-                      );
-                    }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Entry Welcome Screen (Step 0)
+  // ---------------------------------------------------------------------------
+
+  Widget _buildWelcome(AppColors c, Color onAccent) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+          // Brand row + Offline badge
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: c.surfaceElevated,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Image.asset(
+                    'assets/images/pipslate_logo.png',
+                    fit: BoxFit.contain,
                   ),
-                  SizedBox(
-                    width: 38,
-                    child: Text(
-                      '$_step / $_totalSteps',
-                      textAlign: TextAlign.right,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'PIPSLATE',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                        color: c.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      'Local-First Journal',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
                         color: c.textMuted,
                       ),
                     ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: c.accent.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.shield_outlined, size: 13, color: c.accent),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Offline',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          Text(
+            'Your calm\ntrading journal.',
+            style: TextStyle(
+              fontSize: 36,
+              fontWeight: FontWeight.w800,
+              height: 1.08,
+              letterSpacing: -0.9,
+              color: c.textPrimary,
+            ),
+          ),
+
+          const Spacer(),
+
+          // Feature highlights card
+          Container(
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: c.border),
+            ),
+            child: Column(
+              children: [
+                _featureRow(
+                  c,
+                  icon: Icons.edit_note_rounded,
+                  title: '20-Second Logs',
+                  subtitle: 'Setups, R-multiples & mood',
+                ),
+                Divider(height: 1, color: c.border),
+                _featureRow(
+                  c,
+                  icon: Icons.shield_outlined,
+                  title: 'Risk Guardrails',
+                  subtitle: 'Daily & per-trade loss caps',
+                ),
+                Divider(height: 1, color: c.border),
+                _featureRow(
+                  c,
+                  icon: Icons.folder_outlined,
+                  title: 'Private Backups',
+                  subtitle: 'Offline .zip & .json export',
+                ),
+              ],
+            ),
+          ),
+
+          const Spacer(),
+
+          // Primary CTA
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _saving ? null : () => _goToStep(1),
+              style: FilledButton.styleFrom(
+                backgroundColor: c.accent,
+                foregroundColor: onAccent,
+                minimumSize: const Size.fromHeight(54),
+                shape: const StadiumBorder(),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Get Started',
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
                   ),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_rounded, size: 18),
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+          // Secondary Restore Backup CTA
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _saving ? null : _restoreBackup,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: c.surface,
+                foregroundColor: c.textPrimary,
+                minimumSize: const Size.fromHeight(52),
+                side: BorderSide(color: c.border),
+                shape: const StadiumBorder(),
+              ),
+              child: _saving
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: c.accent,
+                      ),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.upload_file_outlined,
+                          size: 18,
+                          color: c.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Restore Backup',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
-            // Body
+  Widget _featureRow(
+    AppColors c, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 19, color: c.accent),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 12.5, color: c.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Guided Setup Shell (Steps 1..4)
+  // ---------------------------------------------------------------------------
+
+  Widget _buildWizardShell(
+    AppColors c,
+    Color onAccent,
+    AppAccent accent,
+    bool reduceMotion,
+  ) {
+    return Column(
+      children: [
+        // Top progress header
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+          child: Row(
+            children: [
+              Semantics(
+                button: true,
+                label: 'Back',
+                child: Material(
+                  color: c.surfaceElevated,
+                  shape: CircleBorder(side: BorderSide(color: c.border)),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _saving ? null : () => _goToStep(_step - 1),
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: Icon(
+                        Icons.arrow_back_rounded,
+                        size: 19,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Semantics(
+                  label: 'Setup progress',
+                  value: 'Step $_step of $_totalSteps',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: SizedBox(
+                      height: 4,
+                      child: Stack(
+                        children: [
+                          Container(color: c.border),
+                          FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: (_step / _totalSteps).clamp(0.0, 1.0),
+                            child: AnimatedContainer(
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              color: c.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Text(
+                '$_step / $_totalSteps',
+                style: tabularStyle(
+                  TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: c.textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Step content
+        Expanded(
+          child: SingleChildScrollView(
+            controller: _scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+            child: AnimatedSwitcher(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  ...previousChildren,
+                  if (currentChild != null) currentChild,
+                ],
+              ),
+              child: KeyedSubtree(
+                key: ValueKey(_step),
+                child: switch (_step) {
+                  1 => _buildStep1(c),
+                  2 => _buildStep2(c),
+                  3 => _buildStep3(c),
+                  _ => _buildStep4(c, accent),
+                },
+              ),
+            ),
+          ),
+        ),
+
+        // Bottom footer
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
+          child: _step == _totalSteps
+              ? SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _saving ? null : _finishAndOpenApp,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: c.accent,
+                      foregroundColor: onAccent,
+                      minimumSize: const Size.fromHeight(54),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: _saving
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: onAccent,
+                            ),
+                          )
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Launch PipSlate',
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Icon(Icons.arrow_forward_rounded, size: 18),
+                            ],
+                          ),
+                  ),
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (_step == 1)
+                      Text(
+                        '1 of $_totalSteps',
+                        style: tabularStyle(
+                          TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: c.textMuted,
+                          ),
+                        ),
+                      )
+                    else
+                      TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () => _finishAndOpenApp(skipWithDefaults: true),
+                        style: TextButton.styleFrom(
+                          foregroundColor: c.textMuted,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                        ),
+                        child: const Text(
+                          'Skip',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    FilledButton(
+                      onPressed: _saving
+                          ? null
+                          : () => _goToStep(_step + 1),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.textPrimary,
+                        foregroundColor: c.background,
+                        minimumSize: const Size(118, 50),
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _step == 3 ? 'Review' : 'Next',
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.arrow_forward_rounded, size: 17),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Step 1: Identity
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStep1(AppColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _eyebrow(c, 'STEP 01'),
+        const SizedBox(height: 12),
+        Text(
+          'Name your desk.',
+          style: TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+            color: c.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 28),
+        _sectionLabel(c, 'DESK NAME'),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  child: KeyedSubtree(
-                    key: ValueKey(_step),
-                    child: switch (_step) {
-                      1 => _buildStep1(c, onAccent),
-                      2 => _buildStep2(c),
-                      3 => _buildStep3(c, onAccent),
-                      _ => _buildStep4(c),
-                    },
+              child: TextField(
+                controller: _nameCtrl,
+                onChanged: (_) => setState(() {}),
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                  letterSpacing: -0.3,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Your name',
+                  hintStyle: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w600,
+                    color: c.textMuted.withValues(alpha: 0.6),
+                  ),
+                  filled: false,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: UnderlineInputBorder(
+                    borderSide: BorderSide(color: c.border, width: 1.5),
+                  ),
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: c.textPrimary, width: 1.4),
+                  ),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: c.accent, width: 2),
                   ),
                 ),
               ),
             ),
-
-            // Bottom CTA
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
-              child: Column(
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _saving
-                          ? null
-                          : () {
-                              if (_step < _totalSteps) {
-                                setState(() => _step++);
-                              } else {
-                                _finishAndOpenApp();
-                              }
-                            },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: c.accent,
-                        foregroundColor: onAccent,
-                        minimumSize: const Size.fromHeight(50),
-                        shape: const StadiumBorder(),
+            const SizedBox(width: 14),
+            Semantics(
+              button: true,
+              label: 'Pick profile photo',
+              child: GestureDetector(
+                onTap: _pickAvatarFromGallery,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: c.accent.withValues(alpha: 0.45),
+                        ),
                       ),
-                      child: _saving
-                          ? SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: onAccent,
+                      clipBehavior: Clip.antiAlias,
+                      child: _avatarPath != null
+                          ? Image.file(
+                              File(_avatarPath!),
+                              fit: BoxFit.cover,
+                              cacheWidth:
+                                  (50 * MediaQuery.devicePixelRatioOf(context))
+                                      .ceil(),
+                              errorBuilder: (_, _, _) => Center(
+                                child: Text(
+                                  _initials,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: c.accent,
+                                  ),
+                                ),
                               ),
                             )
-                          : Text(
-                              _step == _totalSteps
-                                  ? 'Launch PipSlate →'
-                                  : 'Continue →',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                          : Center(
+                              child: Text(
+                                _initials,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: c.accent,
+                                ),
                               ),
                             ),
                     ),
-                  ),
-                  if (_step < _totalSteps) ...[
-                    const SizedBox(height: 6),
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => _finishAndOpenApp(skipWithDefaults: true),
-                      child: Text(
-                        'Skip setup & open app',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: c.textMuted,
+                    Positioned(
+                      right: -4,
+                      bottom: -4,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: c.surfaceElevated,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: c.border),
+                        ),
+                        child: Icon(
+                          Icons.photo_camera_outlined,
+                          size: 11,
+                          color: c.textPrimary,
                         ),
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 26),
+        _sectionLabel(c, 'STYLE'),
+        const SizedBox(height: 10),
+        Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: _styleCard(c, _styles[0])),
+                const SizedBox(width: 10),
+                Expanded(child: _styleCard(c, _styles[1])),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: _styleCard(c, _styles[2])),
+                const SizedBox(width: 10),
+                Expanded(child: _styleCard(c, _styles[3])),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _sectionLabel(c, 'MARKET'),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final entry in _marketTypes.entries)
+              _selectPill(
+                c,
+                label: entry.value,
+                selected: _marketType == entry.key,
+                inGroup: true,
+                onTap: () => setState(() => _marketType = entry.key),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _styleCard(AppColors c, (String, String) item) {
+    final (label, timeframe) = item;
+    final selected = _style == label;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          onTap: () => setState(() => _style = label),
+          child: AnimatedContainer(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 140),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            decoration: BoxDecoration(
+              color: selected ? c.accentSoft : c.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? c.accent : c.border,
+                width: selected ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? c.accent : c.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  timeframe,
+                  style: tabularStyle(
+                    TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: selected
+                          ? c.accent.withValues(alpha: 0.85)
+                          : c.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Step 2: Risk Limits
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStep2(AppColors c) {
+    final tradeRisk = (_capital * _tradeRiskPct) / 100.0;
+    final dailyLoss = (_capital * _dailyLossPct) / 100.0;
+    String fmtPct(double v) => '${v.toStringAsFixed(1)}%';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _eyebrow(c, 'STEP 02'),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Semantics(
+                button: true,
+                label: 'Edit starting capital and currency',
+                child: Material(
+                  color: c.surfaceElevated,
+                  shape: StadiumBorder(side: BorderSide(color: c.border)),
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: () => _openCapitalSheet(c),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${_formatMoney(_capital)} $_currency',
+                              overflow: TextOverflow.ellipsis,
+                              style: tabularStyle(
+                                TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.swap_horiz_rounded,
+                            size: 14,
+                            color: c.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Set your risk limits.',
+          style: TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+            color: c.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 28),
+
+        // Per trade
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _sectionLabel(c, 'PER TRADE'),
+            Text(
+              '${_formatMoney(tradeRisk)} (${fmtPct(_tradeRiskPct)})',
+              style: tabularStyle(
+                TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: c.accent,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (var i = 0; i < _perTradeOptions.length; i++) ...[
+              Expanded(
+                child: _selectPill(
+                  c,
+                  label: fmtPct(_perTradeOptions[i]),
+                  selected: _tradeRiskPct == _perTradeOptions[i],
+                  borderRadius: 12,
+                  centerText: true,
+                  inGroup: true,
+                  onTap: () =>
+                      setState(() => _tradeRiskPct = _perTradeOptions[i]),
+                ),
+              ),
+              if (i < _perTradeOptions.length - 1) const SizedBox(width: 8),
+            ],
+          ],
+        ),
+
+        const SizedBox(height: 24),
+
+        // Daily cap
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _sectionLabel(c, 'DAILY CAP'),
+            Text(
+              '${_formatMoney(dailyLoss)} (${fmtPct(_dailyLossPct)})',
+              style: tabularStyle(
+                TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: c.accent,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (var i = 0; i < _dailyCapOptions.length; i++) ...[
+              Expanded(
+                child: _selectPill(
+                  c,
+                  label: fmtPct(_dailyCapOptions[i]),
+                  selected: _dailyLossPct == _dailyCapOptions[i],
+                  borderRadius: 12,
+                  centerText: true,
+                  inGroup: true,
+                  onTap: () =>
+                      setState(() => _dailyLossPct = _dailyCapOptions[i]),
+                ),
+              ),
+              if (i < _dailyCapOptions.length - 1) const SizedBox(width: 8),
+            ],
+          ],
+        ),
+
+        const SizedBox(height: 26),
+
+        // Loss Lockout card
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.lock_outline_rounded, size: 19, color: c.accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Loss Lockout',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      'Alert after $_maxTradesPerDay loss${_maxTradesPerDay == 1 ? '' : 'es'}',
+                      style: TextStyle(fontSize: 12, color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _lossLockout,
+                onChanged: (v) => setState(() => _lossLockout = v),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Step 3: Brokers & Setups
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStep3(AppColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _eyebrow(c, 'STEP 03'),
+        const SizedBox(height: 12),
+        Text(
+          'Pick brokers & setups.',
+          style: TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+            color: c.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 26),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _sectionLabel(c, 'BROKERS'),
+            Text(
+              '${_selectedBrokers.length} selected',
+              style: tabularStyle(
+                TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.accent,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _defaultBrokers.map((broker) {
+            final selected = _selectedBrokers.contains(broker);
+            return _selectPill(
+              c,
+              label: broker,
+              selected: selected,
+              showCheck: selected,
+              onTap: () {
+                setState(() {
+                  if (selected) {
+                    _selectedBrokers.remove(broker);
+                  } else {
+                    _selectedBrokers.add(broker);
+                  }
+                });
+              },
+            );
+          }).toList(),
+        ),
+
+        const SizedBox(height: 26),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _sectionLabel(c, 'SETUPS'),
+            Text(
+              '${_selectedTags.length} selected',
+              style: tabularStyle(
+                TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.accent,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _allTags.map((tag) {
+            final selected = _selectedTags.contains(tag);
+            final isCustom = _customTags.contains(tag);
+            return _selectPill(
+              c,
+              label: tag,
+              selected: selected,
+              showCheck: selected,
+              onTap: () {
+                setState(() {
+                  if (selected) {
+                    _selectedTags.remove(tag);
+                  } else {
+                    _selectedTags.add(tag);
+                  }
+                });
+              },
+              onRemove: isCustom
+                  ? () {
+                      setState(() {
+                        _allTags.remove(tag);
+                        _customTags.remove(tag);
+                        _selectedTags.remove(tag);
+                      });
+                    }
+                  : null,
+            );
+          }).toList(),
+        ),
+
+        const SizedBox(height: 22),
+
+        // Inline custom setup input
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _customSetupCtrl,
+                onSubmitted: (_) => _addCustomSetup(),
+                style: TextStyle(fontSize: 14, color: c.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'Custom setup...',
+                  hintStyle: TextStyle(color: c.textMuted),
+                  filled: false,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: UnderlineInputBorder(
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: c.border),
+                  ),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: c.accent, width: 1.6),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            OutlinedButton(
+              onPressed: _addCustomSetup,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: c.surfaceElevated,
+                foregroundColor: c.textPrimary,
+                minimumSize: const Size(0, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                side: BorderSide(color: c.border),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text(
+                '+ Add',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Step 4: Ready
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStep4(AppColors c, AppAccent accent) {
+    final brightness = Theme.of(context).brightness;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: c.accentSoft,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.check_circle_outline_rounded, size: 13, color: c.accent),
+              const SizedBox(width: 5),
+              Text(
+                'READY',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: c.accent,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'All set, $_firstName.',
+          style: TextStyle(
+            fontSize: 32,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
+            color: c.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // Summary Card
+        Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            children: [
+              _summaryRow(c, 'Desk', '$_displayName · $_style'),
+              Divider(height: 1, color: c.border),
+              _summaryRow(
+                c,
+                'Capital',
+                '${_formatMoney(_capital)} $_currency',
+                tabular: true,
+              ),
+              Divider(height: 1, color: c.border),
+              _summaryRow(
+                c,
+                'Risk',
+                '${_tradeRiskPct.toStringAsFixed(1)}% / trade · ${_dailyLossPct.toStringAsFixed(1)}% / day',
+                valueColor: c.accent,
+                tabular: true,
+              ),
+              Divider(height: 1, color: c.border),
+              _summaryRow(
+                c,
+                'Playbook',
+                '${_selectedBrokers.length} broker${_selectedBrokers.length == 1 ? '' : 's'} · ${_selectedTags.length} setup${_selectedTags.length == 1 ? '' : 's'}',
+              ),
+              Divider(height: 1, color: c.border),
+              // Accent swatch selector row
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        accent.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final preset in AppAccent.values) ...[
+                          Semantics(
+                            button: true,
+                            selected: accent == preset,
+                            label: preset.label,
+                            inMutuallyExclusiveGroup: true,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => ref
+                                  .read(accentColorProvider.notifier)
+                                  .setAccent(preset),
+                              child: Padding(
+                                padding: const EdgeInsets.all(5),
+                                child: AnimatedContainer(
+                                  duration: MediaQuery.disableAnimationsOf(
+                                    context,
+                                  )
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 140),
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: preset.colorFor(brightness),
+                                    border: Border.all(
+                                      color: accent == preset
+                                          ? c.textPrimary
+                                          : Colors.transparent,
+                                      width: 2.2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _summaryRow(
+    AppColors c,
+    String label,
+    String value, {
+    Color? valueColor,
+    bool tabular = false,
+  }) {
+    final style = TextStyle(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w700,
+      color: valueColor ?? c.textPrimary,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: c.textMuted,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: tabular ? tabularStyle(style) : style,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shared Atoms
+  // ---------------------------------------------------------------------------
 
   Widget _eyebrow(AppColors c, String text) {
     return Container(
@@ -433,963 +1626,307 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
       ),
       child: Text(
         text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.5,
-          color: c.accent,
+        style: tabularStyle(
+          TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.7,
+            color: c.accent,
+          ),
         ),
       ),
     );
   }
 
-  Widget _avatarWidget(AppColors c, {double size = 68}) {
-    final fallback = Icon(
-      Icons.person_outline_rounded,
-      size: size * 0.44,
-      color: c.textMuted,
-    );
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.34),
-        color: c.surfaceElevated,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: _avatarPath != null
-          ? Image.file(
-              File(_avatarPath!),
-              fit: BoxFit.cover,
-              cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
-              errorBuilder: (_, _, _) => fallback,
-            )
-          : fallback,
-    );
-  }
-
-  Widget _buildStep1(AppColors c, Color onAccent) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _eyebrow(c, 'Step 1 • Identity'),
-        const SizedBox(height: 10),
-        Text(
-          'Welcome to PipSlate',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: c.textPrimary,
-            letterSpacing: -0.6,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Set up your profile in 30 seconds, or restore your existing backup.',
-          style: TextStyle(fontSize: 13, color: c.textMuted, height: 1.45),
-        ),
-        const SizedBox(height: 16),
-
-        // Avatar (+ badge) side-by-side with Trader Name
-        AppCard(
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: _pickAvatarFromGallery,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    _avatarWidget(c, size: 68),
-                    Positioned(
-                      right: -3,
-                      bottom: -3,
-                      child: Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: c.accent,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: c.surface, width: 2.5),
-                        ),
-                        child: Icon(
-                          Icons.add_rounded,
-                          size: 14,
-                          color: onAccent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Trader Name',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: c.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _nameCtrl,
-                      decoration: const InputDecoration(
-                        hintText: 'e.g. Aarav',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Trading Style',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: c.textMuted,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _styles.map((s) {
-                  return _pillChip(
-                    c,
-                    label: s,
-                    selected: _style == s,
-                    onTap: () => setState(() => _style = s),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Restore Backup (Step 1 only — borderless matte AppCard matching app theme)
-        AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: c.accentSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.cloud_download_outlined,
-                  size: 19,
-                  color: c.accent,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Have a PipSlate backup?',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: c.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      _backupFileName ?? 'Restore .zip or .json file',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: c.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: _saving ? null : _restoreBackup,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.accent,
-                  backgroundColor: c.accentSoft,
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  shape: const StadiumBorder(),
-                  side: BorderSide.none,
-                ),
-                child: const Text(
-                  'Restore',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStep2(AppColors c) {
-    final dailyLoss = (_capital * _dailyLossPct) / 100.0;
-    final tradeRisk = (_capital * _tradeRiskPct) / 100.0;
-    final badgeColor = _riskBadgeText == 'Disciplined Profile'
-        ? c.accent
-        : _riskBadgeText == 'Balanced Risk'
-            ? c.warning
-            : c.loss;
-    final badgeBg = _riskBadgeText == 'Disciplined Profile'
-        ? c.accentSoft
-        : _riskBadgeText == 'Balanced Risk'
-            ? c.warningSoft
-            : c.lossSoft;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _eyebrow(c, 'Step 2 • Risk Rules'),
-        const SizedBox(height: 10),
-        Text(
-          'Set your safety rails',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: c.textPrimary,
-            letterSpacing: -0.6,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Your daily loss limit and risk per trade update live as you tune these numbers.',
-          style: TextStyle(fontSize: 13, color: c.textMuted, height: 1.45),
-        ),
-        const SizedBox(height: 16),
-
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Account Name',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: c.textMuted,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _accountCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'e.g. Main Account',
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Primary Market',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: c.textMuted,
-                ),
-              ),
-              const SizedBox(height: 8),
-              CompactCapsuleSwitcher<String>(
-                height: 40,
-                useBlur: ref.watch(dockBlurProvider),
-                segments: [
-                  for (final entry in _marketTypes.entries)
-                    CapsuleSegment(value: entry.key, label: entry.value),
-                ],
-                selected: _marketType,
-                onChanged: (m) => setState(() => _marketType = m),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Currency',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: c.textMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        CompactCapsuleSwitcher<String>(
-                          height: 44,
-                          useBlur: ref.watch(dockBlurProvider),
-                          segments: const [
-                            CapsuleSegment(value: 'USD', label: '\$ USD'),
-                            CapsuleSegment(value: 'INR', label: '₹ INR'),
-                          ],
-                          selected: _currency,
-                          onChanged: (cur) => setState(() => _currency = cur),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Initial Balance',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: c.textMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _capitalCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.,]'),
-                            ),
-                          ],
-                          onChanged: (v) {
-                            final clean = v.replaceAll(',', '');
-                            final parsed = double.tryParse(clean);
-                            setState(
-                              () => _capital =
-                                  (parsed != null && parsed.isFinite && parsed >= 0)
-                                      ? parsed
-                                      : 0,
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Max Daily Loss Limit',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: c.textMuted,
-                    ),
-                  ),
-                  Text(
-                    '${_dailyLossPct.toStringAsFixed(1)}%',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: c.loss,
-                    ),
-                  ),
-                ],
-              ),
-              Slider(
-                min: 0.5,
-                max: 10.0,
-                divisions: 19,
-                value: _dailyLossPct,
-                activeColor: c.loss,
-                onChanged: (v) => setState(() => _dailyLossPct = v),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Risk Per Trade',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: c.textMuted,
-                    ),
-                  ),
-                  Text(
-                    '${_tradeRiskPct.toStringAsFixed(2).replaceAll(RegExp(r'\.00$'), '.0')}%',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: c.accent,
-                    ),
-                  ),
-                ],
-              ),
-              Slider(
-                min: 0.25,
-                max: 5.0,
-                divisions: 19,
-                value: _tradeRiskPct,
-                onChanged: (v) => setState(() => _tradeRiskPct = v),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: c.lossSoft,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'LIVE DAILY LOSS LIMIT',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: c.textMuted,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        _formatMoney(dailyLoss),
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: c.loss,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'RISK / TRADE',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: c.textMuted,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        _formatMoney(tradeRisk),
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: c.accent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: badgeBg,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              _riskBadgeText,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: badgeColor,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStep3(AppColors c, Color onAccent) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _eyebrow(c, 'Step 3 • Defaults'),
-        const SizedBox(height: 10),
-        Text(
-          'Choose brokers & setups',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: c.textPrimary,
-            letterSpacing: -0.6,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Pick global brokers or add your own custom broker name below.',
-          style: TextStyle(fontSize: 13, color: c.textMuted, height: 1.45),
-        ),
-        const SizedBox(height: 16),
-
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'DEFAULT BROKERS',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: c.textMuted,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _allBrokers.map((broker) {
-                  final selected = _selectedBrokers.contains(broker);
-                  final isCustom = _customBrokers.contains(broker);
-                  return _pillChip(
-                    c,
-                    label: broker,
-                    selected: selected,
-                    onTap: () {
-                      setState(() {
-                        if (selected) {
-                          _selectedBrokers.remove(broker);
-                        } else {
-                          _selectedBrokers.add(broker);
-                        }
-                      });
-                    },
-                    onRemove: isCustom
-                        ? () {
-                            setState(() {
-                              _allBrokers.remove(broker);
-                              _customBrokers.remove(broker);
-                              _selectedBrokers.remove(broker);
-                            });
-                          }
-                        : null,
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _customBrokerCtrl,
-                      onSubmitted: (_) => _addCustomBroker(),
-                      decoration: const InputDecoration(
-                        hintText: 'Add your broker name',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _addCustomBroker,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.accent,
-                      foregroundColor: onAccent,
-                      minimumSize: const Size(0, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: const Text(
-                      '+ Add',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'STRATEGY & SETUP TAGS',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: c.textMuted,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _defaultTags.map((tag) {
-                  final selected = _selectedTags.contains(tag);
-                  return _pillChip(
-                    c,
-                    label: tag,
-                    selected: selected,
-                    onTap: () {
-                      setState(() {
-                        if (selected) {
-                          _selectedTags.remove(tag);
-                        } else {
-                          _selectedTags.add(tag);
-                        }
-                      });
-                    },
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        AppCard(
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Selected defaults',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: c.textMuted,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  '${_selectedBrokers.length} broker${_selectedBrokers.length == 1 ? '' : 's'} • ${_selectedTags.length} tag${_selectedTags.length == 1 ? '' : 's'}',
-                  textAlign: TextAlign.right,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: c.accent,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStep4(AppColors c) {
-    final name = _nameCtrl.text.trim().isEmpty ? 'Trader' : _nameCtrl.text.trim();
-    final account = _accountCtrl.text.trim().isEmpty
-        ? 'Main Trading Account'
-        : _accountCtrl.text.trim();
-    final dailyLoss = (_capital * _dailyLossPct) / 100.0;
-    final tradeRisk = (_capital * _tradeRiskPct) / 100.0;
-    final maxTrades = _tradeRiskPct <= 0
-        ? 1
-        : (_dailyLossPct / _tradeRiskPct).floor().clamp(1, 99);
-    final accent = ref.watch(accentColorProvider);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _eyebrow(c, 'Step 4 • Preview'),
-        const SizedBox(height: 10),
-        Text(
-          'First trade ready',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: c.textPrimary,
-            letterSpacing: -0.6,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Review your PipSlate setup before launching your full trading journal.',
-          style: TextStyle(fontSize: 13, color: c.textMuted, height: 1.45),
-        ),
-        const SizedBox(height: 16),
-
-        AppCard(
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  _avatarWidget(c, size: 50),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "$name's Desk",
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$account • $_style',
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Divider(color: c.border, height: 1),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _metricBox(
-                      c,
-                      'Starting Capital',
-                      _formatMoney(_capital),
-                      c.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _metricBox(
-                      c,
-                      'Daily Loss Limit',
-                      _formatMoney(dailyLoss),
-                      c.loss,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _metricBox(
-                      c,
-                      'Risk / Trade',
-                      _formatMoney(tradeRisk),
-                      c.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _metricBox(
-                      c,
-                      'Max Trades / Day',
-                      '$maxTrades trade${maxTrades == 1 ? '' : 's'}',
-                      c.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'CONFIGURED & READY',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: c.textMuted,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _checkRow(
-                c,
-                'Brokers: ${_selectedBrokers.isEmpty ? 'None selected' : _selectedBrokers.join(', ')}',
-              ),
-              const SizedBox(height: 9),
-              _checkRow(
-                c,
-                'Tags: ${_selectedTags.isEmpty ? 'None selected' : _selectedTags.join(', ')}',
-              ),
-              const SizedBox(height: 9),
-              _checkRow(c, 'Theme: ${accent.label}'),
-              const SizedBox(height: 9),
-              _checkRow(c, 'Risk alerts active before daily limit breach'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Accent Color Chooser (Step 4 — live theme preview)
-        AppCard(
-          child: AccentSwatchRow(
-            selected: accent,
-            onChanged: (next) =>
-                ref.read(accentColorProvider.notifier).setAccent(next),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _metricBox(
-    AppColors c,
-    String label,
-    String value,
-    Color valueColor,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: c.surfaceElevated,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: c.textMuted,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: valueColor,
-            ),
-          ),
-        ],
+  Widget _sectionLabel(AppColors c, String text) {
+    return Text(
+      text.toUpperCase(),
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
+        color: c.textMuted,
       ),
     );
   }
 
-  Widget _checkRow(AppColors c, String text) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 20,
-          height: 20,
-          decoration: BoxDecoration(
-            color: c.accentSoft,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(Icons.check_rounded, size: 13, color: c.accent),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(fontSize: 13, color: c.textPrimary),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _pillChip(
+  Widget _selectPill(
     AppColors c, {
     required String label,
     required bool selected,
     required VoidCallback onTap,
+    bool showCheck = false,
+    bool centerText = false,
+    bool inGroup = false,
+    double borderRadius = 999,
     VoidCallback? onRemove,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? c.accentSoft : c.surfaceElevated,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: selected ? c.accent : c.textPrimary,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: inGroup,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(borderRadius),
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            padding: EdgeInsets.symmetric(
+              horizontal: centerText ? 8 : 14,
+              vertical: centerText ? 12 : 9,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? c.accentSoft : c.surface,
+              borderRadius: BorderRadius.circular(borderRadius),
+              border: Border.all(
+                color: selected ? c.accent : c.border,
+                width: selected ? 1.3 : 1,
               ),
             ),
-            if (onRemove != null) ...[
-              const SizedBox(width: 2),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onRemove,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 14,
-                    color: selected ? c.accent : c.textMuted,
+            child: Row(
+              mainAxisSize: centerText ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: centerText
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              children: [
+                if (showCheck) ...[
+                  Icon(Icons.check_rounded, size: 14, color: c.accent),
+                  const SizedBox(width: 5),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tabularStyle(
+                      TextStyle(
+                        fontSize: 13,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: selected ? c.accent : c.textPrimary,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ],
+                if (onRemove != null) ...[
+                  const SizedBox(width: 4),
+                  Semantics(
+                    button: true,
+                    label: 'Remove $label',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onRemove,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: selected ? c.accent : c.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _CapitalSheet extends StatefulWidget {
+  const _CapitalSheet({
+    required this.colors,
+    required this.initialCurrency,
+    required this.initialAccountName,
+    required this.initialCapitalText,
+  });
+
+  final AppColors colors;
+  final String initialCurrency;
+  final String initialAccountName;
+  final String initialCapitalText;
+
+  @override
+  State<_CapitalSheet> createState() => _CapitalSheetState();
+}
+
+class _CapitalSheetState extends State<_CapitalSheet> {
+  late String _currency = widget.initialCurrency;
+  late final TextEditingController _accountCtrl = TextEditingController(
+    text: widget.initialAccountName,
+  );
+  late final TextEditingController _capitalCtrl = TextEditingController(
+    text: widget.initialCapitalText,
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _accountCtrl.dispose();
+    _capitalCtrl.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final clean = _capitalCtrl.text.replaceAll(',', '').trim();
+    final parsed = double.tryParse(clean);
+    if (parsed == null || !parsed.isFinite || parsed < 0) {
+      setState(() => _error = 'Enter a valid starting balance');
+      return;
+    }
+    final name = _accountCtrl.text.trim();
+    Navigator.of(context).pop((
+      currency: _currency,
+      accountName: name.isEmpty ? 'Main Trading Account' : name,
+      capital: parsed,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        4,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Capital & Account',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: c.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'ACCOUNT NAME',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: c.textMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _accountCtrl,
+            decoration: const InputDecoration(hintText: 'Main Trading Account'),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'CURRENCY',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: c.textMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final cur in const ['USD', 'INR']) ...[
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: _currency == cur,
+                    inMutuallyExclusiveGroup: true,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(() => _currency = cur),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _currency == cur
+                                ? c.accentSoft
+                                : c.surfaceElevated,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _currency == cur ? c.accent : c.border,
+                              width: _currency == cur ? 1.3 : 1,
+                            ),
+                          ),
+                          child: Text(
+                            cur == 'USD' ? '\$ USD' : '₹ INR',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: _currency == cur
+                                  ? c.accent
+                                  : c.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (cur == 'USD') const SizedBox(width: 10),
+              ],
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'STARTING CAPITAL',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: c.textMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _capitalCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+            ],
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            decoration: InputDecoration(
+              prefixText: _currency == 'INR' ? '₹ ' : '\$ ',
+              errorText: _error,
+            ),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _apply,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text(
+                'Apply',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
