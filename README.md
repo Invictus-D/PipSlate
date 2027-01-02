@@ -11,6 +11,7 @@
 [![Database](https://img.shields.io/badge/Database-Drift%20(SQLite)-2563EB)](https://drift.simonbinder.eu)
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://www.android.com)
 [![Release](https://img.shields.io/github/v/release/Invictus-D/PipSlate?color=C4FA04&label=Download%20APK)](https://github.com/Invictus-D/PipSlate/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 </div>
 
@@ -95,6 +96,12 @@ Set up your own cloud backend without a computer:
 
 - [Mobile-friendly setup tutorial](docs/SUPABASE_SETUP.md) — project, authentication, sync, screenshots and restore.
 - [Complete SQL setup](docs/SUPABASE_SETUP.sql) — copy into Supabase SQL Editor once on a new project.
+
+---
+
+## License
+
+This project is licensed under the **[MIT License](LICENSE)** — Copyright (c) 2027 Invictus-D.
 
 ---
 
