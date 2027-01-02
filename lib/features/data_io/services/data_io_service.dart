@@ -54,8 +54,13 @@ class DataIoService {
     required String fileName,
   }) async {
     checkInputSize(bytes.length);
-    return Isolate.run(() => _decodeRows(bytes, fileName));
+    return _decodeRowsInIsolate(bytes, fileName);
   }
+
+  static Future<List<List<String>>> _decodeRowsInIsolate(
+    Uint8List bytes,
+    String fileName,
+  ) => Isolate.run(() => _decodeRows(bytes, fileName));
 
   static List<List<String>> _decodeRows(Uint8List bytes, String fileName) {
     final ext = p.extension(fileName).toLowerCase();
@@ -105,16 +110,21 @@ class DataIoService {
     return value.toString();
   }
 
+  static Future<Uint8List> _encodeCsvBytes(
+    List<TradeRecord> trades,
+    Map<String, String> accountNames,
+  ) => Isolate.run(
+    () => utf8.encode(
+      ExportEngine.tradesToCsv(trades, accountNames: accountNames),
+    ),
+  );
+
   /// Writes and shares a CSV file containing [trades].
   Future<void> exportAndShareCsv({
     required List<TradeRecord> trades,
     required Map<String, String> accountNames,
   }) async {
-    final bytes = await Isolate.run(
-      () => utf8.encode(
-        ExportEngine.tradesToCsv(trades, accountNames: accountNames),
-      ),
-    );
+    final bytes = await _encodeCsvBytes(trades, accountNames);
     final dir = await getTemporaryDirectory();
     final stamp = _fileStamp(DateTime.now());
     final file = File(p.join(dir.path, 'trading_journal_$stamp.csv'));
@@ -581,19 +591,11 @@ class DataIoService {
     }
 
     final file = File(p.join(dir.path, 'trading_journal_backup_$stamp.zip'));
-    await Isolate.run(() async {
-      final zip = ZipFileEncoder()..create(file.path);
-      try {
-        zip.addArchiveFile(
-          ArchiveFile('backup.json', jsonBytes.length, jsonBytes),
-        );
-        for (final image in images) {
-          await zip.addFile(image, 'screenshots/${p.basename(image.path)}');
-        }
-      } finally {
-        await zip.close();
-      }
-    });
+    await _writeZipArchive(
+      outputPath: file.path,
+      jsonBytes: jsonBytes,
+      imagePaths: [for (final image in images) image.path],
+    );
     checkInputSize(await file.length(), zip: true);
     await SharePlus.instance.share(
       ShareParams(
@@ -602,6 +604,61 @@ class DataIoService {
       ),
     );
   }
+
+  static Future<void> _writeZipArchive({
+    required String outputPath,
+    required Uint8List jsonBytes,
+    required List<String> imagePaths,
+  }) => Isolate.run(() async {
+    final zip = ZipFileEncoder()..create(outputPath);
+    try {
+      zip.addArchiveFile(
+        ArchiveFile('backup.json', jsonBytes.length, jsonBytes),
+      );
+      for (final imagePath in imagePaths) {
+        await zip.addFile(
+          File(imagePath),
+          'screenshots/${p.basename(imagePath)}',
+        );
+      }
+      await zip.close();
+    } catch (_) {
+      try {
+        await zip.close();
+      } catch (_) {}
+      final partial = File(outputPath);
+      if (partial.existsSync()) {
+        try {
+          partial.deleteSync();
+        } catch (_) {}
+      }
+      rethrow;
+    }
+  });
+
+  static Future<({List<int>? backupBytes, Map<String, List<int>> images})>
+  _extractZipBackup(Uint8List bytes) => Isolate.run(() {
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true);
+    List<int>? backupBytes;
+    final images = <String, List<int>>{};
+    var totalUnpacked = 0;
+    for (final file in archive) {
+      if (!file.isFile) continue;
+      totalUnpacked = checkArchiveSize(totalUnpacked, file.size);
+      final normalized = file.name.replaceAll('\\', '/');
+      if (normalized == 'backup.json' ||
+          normalized.endsWith('/backup.json')) {
+        backupBytes = file.content as List<int>;
+        continue;
+      }
+      if (normalized.startsWith('screenshots/')) {
+        final safeBase = p.basename(normalized);
+        if (safeBase.isEmpty || safeBase == '.' || safeBase == '..') continue;
+        images[safeBase] = file.content as List<int>;
+      }
+    }
+    return (backupBytes: backupBytes, images: images);
+  });
 
   /// Safely restores & merges a `.zip` or `.json` backup with schema version check.
   Future<RestoreSummary> restoreFromBackupBytes({
@@ -622,34 +679,13 @@ class DataIoService {
 
     final ext = p.extension(fileName).toLowerCase();
     if (ext == '.zip') {
-      final archive = await Isolate.run(
-        () => ZipDecoder().decodeBytes(bytes, verify: true),
-      );
-      ArchiveFile? backupEntry;
-      var totalUnpacked = 0;
-      for (final file in archive) {
-        if (!file.isFile) continue;
-        totalUnpacked = checkArchiveSize(totalUnpacked, file.size);
-        final normalized = file.name.replaceAll('\\', '/');
-        if (normalized == 'backup.json' ||
-            normalized.endsWith('/backup.json')) {
-          backupEntry = file;
-          continue;
-        }
-        if (normalized.startsWith('screenshots/')) {
-          final safeBase = p.basename(normalized);
-          if (safeBase.isEmpty || safeBase == '.' || safeBase == '..') continue;
-          pendingImages[safeBase] = file.content as List<int>;
-        }
-      }
-
-      if (backupEntry == null) {
+      final extracted = await _extractZipBackup(bytes);
+      final backupBytes = extracted.backupBytes;
+      if (backupBytes == null) {
         throw const FormatException('ZIP archive is missing backup.json.');
       }
-      rawJson = utf8.decode(
-        backupEntry.content as List<int>,
-        allowMalformed: true,
-      );
+      pendingImages.addAll(extracted.images);
+      rawJson = utf8.decode(backupBytes, allowMalformed: true);
     } else {
       rawJson = utf8.decode(bytes, allowMalformed: true);
     }
