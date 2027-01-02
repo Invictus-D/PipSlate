@@ -160,14 +160,18 @@ class _EditTradeLoader extends ConsumerWidget {
     if (initialTrade != null) {
       return TradeFormScreen(existingTrade: initialTrade);
     }
-    final tradesAsync = ref.watch(allTradesStreamProvider);
-    if (tradesAsync.isLoading) {
+    final loadState = ref.watch(
+      allTradesStreamProvider.select(
+        (s) => (isLoading: s.isLoading, hasError: s.hasError),
+      ),
+    );
+    if (loadState.isLoading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Edit Trade')),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
-    if (tradesAsync.hasError) {
+    if (loadState.hasError) {
       return Scaffold(
         appBar: AppBar(title: const Text('Edit Trade')),
         body: const Center(child: Text('Could not load trade.')),

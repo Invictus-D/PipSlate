@@ -280,8 +280,18 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
               const <AccountModel>[])
         a.id: a.currency,
     };
-    final tradesAsync = ref.watch(allTradesStreamProvider);
-    final hasAnyTrades = tradesAsync.value?.isNotEmpty ?? false;
+    final tradesState = ref.watch(
+      allTradesStreamProvider.select(
+        (s) => (
+          isLoading: s.isLoading,
+          hasValue: s.hasValue,
+          hasError: s.hasError,
+          error: s.error,
+          hasAnyTrades: s.value?.isNotEmpty ?? false,
+        ),
+      ),
+    );
+    final hasAnyTrades = tradesState.hasAnyTrades;
     final filter = ref.watch(tradeFilterProvider);
     final notifier = ref.read(tradeFilterProvider.notifier);
     final rawFiltered = ref.watch(filteredTradesProvider);
@@ -319,19 +329,21 @@ class _TradesScreenState extends ConsumerState<TradesScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: tradesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Could not load trades: $err',
-              style: TextStyle(color: c.loss),
-            ),
-          ),
-        ),
-        data: (allTrades) {
-          if (allTrades.isEmpty) {
+      body: tradesState.isLoading && !tradesState.hasValue
+          ? const Center(child: CircularProgressIndicator())
+          : tradesState.hasError && !tradesState.hasValue
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Could not load trades: ${tradesState.error}',
+                  style: TextStyle(color: c.loss),
+                ),
+              ),
+            )
+          : Builder(
+              builder: (_) {
+                if (!hasAnyTrades) {
             return LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(16, 16, 16, dockInset(context)),

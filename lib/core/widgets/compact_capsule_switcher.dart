@@ -31,6 +31,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.slidePosition,
+    this.slideAnimation,
     this.height = 38,
     this.maxWidth,
     this.useBlur = false,
@@ -49,6 +50,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T>? onChanged;
   final double? slidePosition;
+  final Animation<double>? slideAnimation;
   final double height;
   final double? maxWidth;
   final bool useBlur;
@@ -116,7 +118,22 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
                 child: FractionallySizedBox(
                   widthFactor: 1 / segments.length,
                   heightFactor: 1,
-                  child: clampedSlide != null
+                  child: slideAnimation != null
+                      ? AnimatedBuilder(
+                          animation: slideAnimation!,
+                          child: capsule,
+                          builder: (_, child) {
+                            final raw = slideAnimation!.value;
+                            final clamped = raw.isFinite
+                                ? raw.clamp(0.0, maxIndex.toDouble())
+                                : selectedIndex.toDouble();
+                            return FractionalTranslation(
+                              translation: Offset(clamped, 0),
+                              child: child,
+                            );
+                          },
+                        )
+                      : clampedSlide != null
                       ? FractionalTranslation(
                           translation: Offset(clampedSlide, 0),
                           child: capsule,
@@ -367,17 +384,44 @@ class CapsuleTabBar extends StatefulWidget implements PreferredSizeWidget {
 
 class _CapsuleTabBarState extends State<CapsuleTabBar> {
   TabController? _controller;
+  Animation<double>? _animation;
+  int _selectedIndex = 0;
+
+  void _onAnimationTick() {
+    if (widget.tabs.isEmpty) return;
+    final maxIdx = widget.tabs.length - 1;
+    final value = _animation?.value ?? _controller?.index.toDouble() ?? 0.0;
+    final raw = value.isFinite ? value.clamp(0.0, maxIdx.toDouble()) : 0.0;
+    final next = raw.round().clamp(0, maxIdx);
+    if (next != _selectedIndex && mounted) {
+      setState(() => _selectedIndex = next);
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final next = DefaultTabController.maybeOf(context);
     if (next != _controller) {
+      _animation?.removeListener(_onAnimationTick);
       _controller = next;
+      _animation = next?.animation;
+      _animation?.addListener(_onAnimationTick);
+      _selectedIndex = (next?.index ?? 0).clamp(
+        0,
+        widget.tabs.isEmpty ? 0 : widget.tabs.length - 1,
+      );
     }
   }
 
-  Widget _buildSwitcher(double position, int selectedIndex) {
+  @override
+  void dispose() {
+    _animation?.removeListener(_onAnimationTick);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
       child: CompactCapsuleSwitcher<int>(
@@ -386,12 +430,15 @@ class _CapsuleTabBarState extends State<CapsuleTabBar> {
         elevated: true,
         showBorder: true,
         fontSize: 13,
-        slidePosition: position,
+        slideAnimation: _animation,
         segments: [
           for (var i = 0; i < widget.tabs.length; i++)
             CapsuleSegment(value: i, label: widget.tabs[i]),
         ],
-        selected: selectedIndex,
+        selected: _selectedIndex.clamp(
+          0,
+          widget.tabs.isEmpty ? 0 : widget.tabs.length - 1,
+        ),
         onChanged: (i) {
           final controller = _controller;
           if (controller != null && i != controller.index) {
@@ -403,24 +450,6 @@ class _CapsuleTabBarState extends State<CapsuleTabBar> {
           }
         },
       ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = _controller;
-    if (controller == null || widget.tabs.isEmpty) {
-      return _buildSwitcher(0, 0);
-    }
-    final maxIdx = widget.tabs.length - 1;
-    final listenable = controller.animation ?? controller;
-    return AnimatedBuilder(
-      animation: listenable,
-      builder: (_, _) {
-        final raw = (controller.animation?.value ?? controller.index.toDouble())
-            .clamp(0.0, maxIdx.toDouble());
-        return _buildSwitcher(raw, raw.round().clamp(0, maxIdx));
-      },
     );
   }
 }

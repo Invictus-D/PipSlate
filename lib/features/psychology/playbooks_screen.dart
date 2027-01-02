@@ -430,6 +430,40 @@ class PlaybooksScreen extends ConsumerWidget {
   }
 }
 
+final _playbookLinkedStatsProvider = Provider.autoDispose
+    .family<
+      ({
+        List<TradeRecord> linked,
+        int closedCount,
+        double netPnl,
+        double winRate,
+      }),
+      String
+    >((ref, playbookId) {
+      final allTrades =
+          ref.watch(allTradesStreamProvider).value ?? const <TradeRecord>[];
+      final linked =
+          allTrades.where((t) => t.playbookId == playbookId).toList()
+            ..sort((a, b) => b.entryAt.compareTo(a.entryAt));
+      var closedCount = 0;
+      var netPnl = 0.0;
+      var wins = 0;
+      for (final t in linked) {
+        if (t.status == TradeStatus.closed) {
+          closedCount++;
+          netPnl += t.netPnl;
+          if (t.netPnl > 0) wins++;
+        }
+      }
+      final winRate = closedCount == 0 ? 0.0 : (wins / closedCount) * 100.0;
+      return (
+        linked: linked,
+        closedCount: closedCount,
+        netPnl: netPnl,
+        winRate: winRate,
+      );
+    });
+
 class _PlaybookLinkedTradesSheet extends ConsumerWidget {
   const _PlaybookLinkedTradesSheet({
     required this.playbookId,
@@ -444,16 +478,11 @@ class _PlaybookLinkedTradesSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final allTrades =
-        ref.watch(allTradesStreamProvider).value ?? const <TradeRecord>[];
+    final stats = ref.watch(_playbookLinkedStatsProvider(playbookId));
     final currency = ref.watch(activeCurrencyProvider);
-    final linked =
-        allTrades.where((t) => t.playbookId == playbookId).toList()
-          ..sort((a, b) => b.entryAt.compareTo(a.entryAt));
-    final closed = linked.where((t) => t.status == TradeStatus.closed).toList();
-    final netPnl = closed.fold<double>(0, (s, t) => s + t.netPnl);
-    final wins = closed.where((t) => t.netPnl > 0).length;
-    final winRate = closed.isEmpty ? 0.0 : (wins / closed.length) * 100.0;
+    final linked = stats.linked;
+    final netPnl = stats.netPnl;
+    final winRate = stats.winRate;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -506,7 +535,7 @@ class _PlaybookLinkedTradesSheet extends ConsumerWidget {
                 children: [
                   Text(
                     '${linked.length} trade${linked.length == 1 ? '' : 's'}'
-                    '  •  ${closed.length} closed'
+                    '  •  ${stats.closedCount} closed'
                     '  •  Win ${AppFormatters.pct(winRate, decimals: 0)}',
                     style: TextStyle(fontSize: 12, color: c.textMuted),
                   ),

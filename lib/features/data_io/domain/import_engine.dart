@@ -327,6 +327,23 @@ class ImportEngine {
     );
   }
 
+  static final _numberPattern = RegExp(r'-?\d+(?:\.\d+)?');
+  static final _isoSpaceTime = RegExp(r' (?=\d{2}:\d{2})');
+  static final _ymdDatePattern = RegExp(
+    r'^(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
+  );
+  static final _dmyDatePattern = RegExp(
+    r'^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
+  );
+  static final _nonAlphaPattern = RegExp('[^A-Z]');
+  static final _cfdSymbolPattern = RegExp(
+    r'^(XAUUSD|XAGUSD|NAS100|US30|US500|USOIL)',
+  );
+  static final _cryptoSymbolPattern = RegExp(r'^(BTC|ETH|SOL)(USD|USDC|USDT)$');
+  static final _forexSymbolPattern = RegExp(
+    r'^(USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD)(USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD)$',
+  );
+
   /// Parses messy broker numeric strings (strips currency symbols, commas, units like `USDT`).
   static double? parseNumber(String raw) {
     final cleaned = raw
@@ -339,7 +356,7 @@ class ImportEngine {
     if (cleaned.isEmpty) return null;
     final direct = double.tryParse(cleaned);
     if (direct != null) return direct;
-    final match = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(cleaned);
+    final match = _numberPattern.firstMatch(cleaned);
     return match == null ? null : double.tryParse(match.group(0)!);
   }
 
@@ -365,13 +382,11 @@ class ImportEngine {
   static DateTime? parseDate(String raw) {
     final s = raw.trim();
     if (s.isEmpty) return null;
-    final isoCandidate = s.replaceFirst(RegExp(r' (?=\d{2}:\d{2})'), 'T');
+    final isoCandidate = s.replaceFirst(_isoSpaceTime, 'T');
     final iso = DateTime.tryParse(isoCandidate);
     if (iso != null) return iso;
 
-    final mt = RegExp(
-      r'^(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
-    ).firstMatch(s);
+    final mt = _ymdDatePattern.firstMatch(s);
     if (mt != null) {
       return _validLocalDate(
         int.parse(mt.group(1)!),
@@ -383,9 +398,7 @@ class ImportEngine {
       );
     }
 
-    final dmy = RegExp(
-      r'^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
-    ).firstMatch(s);
+    final dmy = _dmyDatePattern.firstMatch(s);
     if (dmy != null) {
       return _validLocalDate(
         int.parse(dmy.group(3)!),
@@ -406,23 +419,19 @@ class ImportEngine {
   ) {
     final m = (rawMarket ?? '').toLowerCase();
     final sym = symbol.toUpperCase();
-    final pair = sym.replaceAll(RegExp('[^A-Z]'), '');
+    final pair = sym.replaceAll(_nonAlphaPattern, '');
     if (m.contains('cfd') || m.contains('contract for difference')) {
       return TradeMarket.cfd;
     }
     if (m.trim() == 'forex' || m.trim() == 'fx') return TradeMarket.forex;
     if (m.trim() == 'crypto') return TradeMarket.crypto;
-    if (RegExp(
-      r'^(XAUUSD|XAGUSD|NAS100|US30|US500|USOIL)',
-    ).hasMatch(sym.replaceAll('/', ''))) {
+    if (_cfdSymbolPattern.hasMatch(sym.replaceAll('/', ''))) {
       return TradeMarket.cfd;
     }
-    if (RegExp(r'^(BTC|ETH|SOL)(USD|USDC|USDT)$').hasMatch(pair)) {
+    if (_cryptoSymbolPattern.hasMatch(pair)) {
       return TradeMarket.crypto;
     }
-    if (RegExp(
-      r'^(USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD)(USD|EUR|GBP|JPY|CHF|AUD|NZD|CAD)$',
-    ).hasMatch(pair)) {
+    if (_forexSymbolPattern.hasMatch(pair)) {
       return TradeMarket.forex;
     }
     if (template == BrokerTemplateId.binance ||

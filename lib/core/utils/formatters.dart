@@ -3,6 +3,9 @@
 class AppFormatters {
   const AppFormatters._();
 
+  static final _trailingZeros = RegExp(r'0+$');
+  static final _trailingDot = RegExp(r'\.$');
+
   /// Formats [amount] using Indian digit grouping (e.g., `123456` -> `₹1,23,456`).
   static String inr(double amount, {bool showSign = false, int decimals = 0}) {
     if (!amount.isFinite) return '₹0';
@@ -52,8 +55,8 @@ class AppFormatters {
       return value.toString();
     }
     return fixed
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '');
+        .replaceFirst(_trailingZeros, '')
+        .replaceFirst(_trailingDot, '');
   }
 
   /// Formats [digits] using standard 3-digit comma grouping (`37347` -> `37,347`).
