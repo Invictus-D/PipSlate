@@ -1,7 +1,7 @@
 name: trading_journal
 description: "Offline-first Flutter Trading Journal app with analytics, P&L calendar, psychology tracking, playbooks, and risk management."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: '>=3.12.0 <4.0.0'

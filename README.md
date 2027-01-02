@@ -10,8 +10,19 @@
 [![State](https://img.shields.io/badge/State-Riverpod%203-00A8E8)](https://riverpod.dev)
 [![Database](https://img.shields.io/badge/Database-Drift%20(SQLite)-2563EB)](https://drift.simonbinder.eu)
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://www.android.com)
+[![Release](https://img.shields.io/github/v/release/Invictus-D/PipSlate?color=C4FA04&label=Download%20APK)](https://github.com/Invictus-D/PipSlate/releases/latest)
 
 </div>
+
+---
+
+## Download (Android)
+
+Download the latest APK directly from **[GitHub Releases](https://github.com/Invictus-D/PipSlate/releases/latest)**:
+
+1. Download `PipSlate-vX.Y.Z-arm64-v8a.apk`.
+2. *(Optional)* Verify the file checksum against `SHA256SUMS.txt`.
+3. Open the APK on your Android phone and allow installing from your browser/file manager.
 
 ---
 
