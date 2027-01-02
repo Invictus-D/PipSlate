@@ -190,8 +190,18 @@ class AppTheme {
       chipTheme: ChipThemeData(
         side: BorderSide.none,
         shape: const StadiumBorder(),
-        backgroundColor: c.surfaceElevated,
-        selectedColor: c.accentSoft,
+        elevation: 0,
+        pressElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        color: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return c.surfaceElevated.withValues(alpha: 0.48);
+          }
+          if (states.contains(WidgetState.selected)) {
+            return c.accentSoft;
+          }
+          return c.surfaceElevated;
+        }),
         checkmarkColor: c.accent,
         labelStyle: TextStyle(
           fontSize: 12.5,

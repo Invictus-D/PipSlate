@@ -26,6 +26,27 @@ final dataIoServiceProvider = Provider<DataIoService>((ref) {
 /// - Tab 1: CSV / XLSX Import wizard with Forex, CFD and crypto templates, column mapping, preview & FIFO pairing
 /// - Tab 2: Export filtered or all trades to CSV, Excel (`.xlsx`), and PDF Performance Report
 /// - Tab 3: Full local ZIP / JSON backup & safe schema-versioned restore/merge
+Future<TradeImportSummary> _pairAndBuildTradesInIsolate({
+  required List<List<String>> dataRows,
+  required ColumnMapping mapping,
+  required String targetAccountId,
+  required BrokerTemplateId template,
+  required List<TradeRecord> existingTrades,
+  double? unitsPerLot,
+  double quoteRate = 1,
+}) => Isolate.run(
+  () => ImportEngine.pairAndBuildTrades(
+    dataRows: dataRows,
+    mapping: mapping,
+    targetAccountId: targetAccountId,
+    template: template,
+    supportedOnly: true,
+    existingTrades: existingTrades,
+    unitsPerLot: unitsPerLot,
+    quoteRate: quoteRate,
+  ),
+);
+
 Future<Uint8List> _readBounded(PlatformFile file) async {
   final zip = file.name.toLowerCase().endsWith('.zip');
   DataIoService.checkInputSize(file.lengthSync() ?? 0, zip: zip);
@@ -174,17 +195,14 @@ class _ImportTabState extends ConsumerState<_ImportTab>
       final repo = ref.read(tradeRepositoryProvider);
       final existing = await ref.read(allTradesStreamProvider.future);
       if (!mounted) return;
-      final summary = await Isolate.run(
-        () => ImportEngine.pairAndBuildTrades(
-          dataRows: rows,
-          mapping: mapping,
-          targetAccountId: targetId,
-          template: template,
-          supportedOnly: true,
-          existingTrades: existing,
-          unitsPerLot: size,
-          quoteRate: rate,
-        ),
+      final summary = await _pairAndBuildTradesInIsolate(
+        dataRows: rows,
+        mapping: mapping,
+        targetAccountId: targetId,
+        template: template,
+        existingTrades: existing,
+        unitsPerLot: size,
+        quoteRate: rate,
       );
       await repo.saveAll(summary.importedTrades);
       if (!mounted) return;

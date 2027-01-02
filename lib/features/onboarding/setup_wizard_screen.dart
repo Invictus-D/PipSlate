@@ -462,7 +462,6 @@ class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
               File(_avatarPath!),
               fit: BoxFit.cover,
               cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
-              cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
               errorBuilder: (_, _, _) => fallback,
             )
           : fallback,
