@@ -30,6 +30,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onChanged,
+    this.slidePosition,
     this.height = 38,
     this.maxWidth,
     this.useBlur = false,
@@ -47,6 +48,7 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
   final List<CapsuleSegment<T>> segments;
   final T selected;
   final ValueChanged<T>? onChanged;
+  final double? slidePosition;
   final double height;
   final double? maxWidth;
   final bool useBlur;
@@ -85,6 +87,18 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
     final defaultBorder = isDark
         ? c.border.withValues(alpha: 0.9)
         : c.border;
+    final maxIndex = segments.isEmpty ? 0 : segments.length - 1;
+    final clampedSlide = slidePosition == null
+        ? null
+        : (slidePosition!.isFinite
+              ? slidePosition!.clamp(0.0, maxIndex.toDouble())
+              : selectedIndex.toDouble());
+    final capsule = DecoratedBox(
+      decoration: BoxDecoration(
+        color: capsuleColor,
+        borderRadius: BorderRadius.circular(999),
+      ),
+    );
     final pillContent = BlurPill(
       sigma: 0,
       elevated: elevated,
@@ -102,19 +116,19 @@ class CompactCapsuleSwitcher<T> extends StatelessWidget {
                 child: FractionallySizedBox(
                   widthFactor: 1 / segments.length,
                   heightFactor: 1,
-                  child: AnimatedSlide(
-                    offset: Offset(selectedIndex.toDouble(), 0),
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: capsuleColor,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ),
+                  child: clampedSlide != null
+                      ? FractionalTranslation(
+                          translation: Offset(clampedSlide, 0),
+                          child: capsule,
+                        )
+                      : AnimatedSlide(
+                          offset: Offset(selectedIndex.toDouble(), 0),
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: capsule,
+                        ),
                 ),
               ),
             Row(
@@ -353,35 +367,17 @@ class CapsuleTabBar extends StatefulWidget implements PreferredSizeWidget {
 
 class _CapsuleTabBarState extends State<CapsuleTabBar> {
   TabController? _controller;
-  int _index = 0;
-
-  void _onControllerTick() {
-    final next = _controller?.index ?? 0;
-    if (next != _index && mounted) {
-      setState(() => _index = next);
-    }
-  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final next = DefaultTabController.maybeOf(context);
     if (next != _controller) {
-      _controller?.removeListener(_onControllerTick);
       _controller = next;
-      _controller?.addListener(_onControllerTick);
-      _index = _controller?.index ?? 0;
     }
   }
 
-  @override
-  void dispose() {
-    _controller?.removeListener(_onControllerTick);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildSwitcher(double position, int selectedIndex) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
       child: CompactCapsuleSwitcher<int>(
@@ -390,17 +386,41 @@ class _CapsuleTabBarState extends State<CapsuleTabBar> {
         elevated: true,
         showBorder: true,
         fontSize: 13,
+        slidePosition: position,
         segments: [
           for (var i = 0; i < widget.tabs.length; i++)
             CapsuleSegment(value: i, label: widget.tabs[i]),
         ],
-        selected: _index.clamp(0, widget.tabs.isEmpty ? 0 : widget.tabs.length - 1),
+        selected: selectedIndex,
         onChanged: (i) {
-          if (i != _index) {
-            _controller?.animateTo(i);
+          final controller = _controller;
+          if (controller != null && i != controller.index) {
+            final reduceMotion = MediaQuery.disableAnimationsOf(context);
+            controller.animateTo(
+              i,
+              duration: reduceMotion ? Duration.zero : kTabScrollDuration,
+            );
           }
         },
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null || widget.tabs.isEmpty) {
+      return _buildSwitcher(0, 0);
+    }
+    final maxIdx = widget.tabs.length - 1;
+    final listenable = controller.animation ?? controller;
+    return AnimatedBuilder(
+      animation: listenable,
+      builder: (_, _) {
+        final raw = (controller.animation?.value ?? controller.index.toDouble())
+            .clamp(0.0, maxIdx.toDouble());
+        return _buildSwitcher(raw, raw.round().clamp(0, maxIdx));
+      },
     );
   }
 }

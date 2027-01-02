@@ -310,7 +310,13 @@ class _AccountAuthTabState extends ConsumerState<_AccountAuthTab>
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        session.statusMessage,
+                        session.email != null &&
+                                (session.statusMessage ==
+                                        'Connected as ${session.email}' ||
+                                    session.statusMessage ==
+                                        'Signed in as ${session.email}')
+                            ? 'Connected'
+                            : session.statusMessage,
                         style: TextStyle(fontSize: 11, color: c.textMuted),
                       ),
                     ],

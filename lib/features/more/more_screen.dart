@@ -289,10 +289,54 @@ class MoreScreen extends ConsumerWidget {
                         runSpacing: 8,
                         children: _styles.map((s) {
                           final selected = style == s;
-                          return ChoiceChip(
-                            label: Text(s),
+                          final reduceMotion =
+                              MediaQuery.disableAnimationsOf(ctx);
+                          return Semantics(
+                            button: true,
                             selected: selected,
-                            onSelected: (_) => setSheetState(() => style = s),
+                            inMutuallyExclusiveGroup: true,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                splashFactory: NoSplash.splashFactory,
+                                splashColor: Colors.transparent,
+                                highlightColor: Colors.transparent,
+                                onTap: () {
+                                  if (style != s) {
+                                    setSheetState(() => style = s);
+                                  }
+                                },
+                                child: AnimatedContainer(
+                                  duration: reduceMotion
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 140),
+                                  curve: Curves.easeOutCubic,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 11,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? c.accentSoft
+                                        : c.surfaceElevated,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    s,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: selected
+                                          ? c.accent
+                                          : c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           );
                         }).toList(),
                       ),

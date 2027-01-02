@@ -275,6 +275,7 @@ class CloudSessionNotifier extends Notifier<CloudSessionState> {
     }
     if (!ref.mounted) return;
     ref.invalidate(bootstrapProvider);
+    ref.invalidate(syncLogsProvider);
     state = const CloudSessionState(statusMessage: 'Journal cleanup complete.');
   }
 }
@@ -285,11 +286,87 @@ final cloudSessionProvider =
     );
 
 class SyncLogsNotifier extends Notifier<List<CloudSyncLogEntry>> {
+  static const _prefKey = 'phase8_sync_logs_v1';
+  static const _maxEntries = 25;
+  final List<CloudSyncLogEntry> _pendingBeforeLoad = [];
+  bool _loaded = false;
+  Future<void>? _loadFuture;
+  Future<void> _writeChain = Future.value();
+
   @override
-  List<CloudSyncLogEntry> build() => const [];
+  List<CloudSyncLogEntry> build() {
+    _loadFuture = _load();
+    return const [];
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_prefKey);
+      final saved = <CloudSyncLogEntry>[];
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          saved.addAll(
+            decoded
+                .whereType<Map<String, dynamic>>()
+                .map(CloudSyncLogEntry.fromJson),
+          );
+        }
+      }
+      final hadPending = _pendingBeforeLoad.isNotEmpty;
+      final merged = [..._pendingBeforeLoad, ...saved]
+          .take(_maxEntries)
+          .toList();
+      _pendingBeforeLoad.clear();
+      _loaded = true;
+      if (!ref.mounted) return;
+      state = merged;
+      if (hadPending) {
+        _enqueuePersist(merged);
+      }
+    } catch (_) {
+      // Ignore corrupt cached sync logs gracefully.
+      final fallback = [..._pendingBeforeLoad].take(_maxEntries).toList();
+      _pendingBeforeLoad.clear();
+      _loaded = true;
+      if (!ref.mounted) return;
+      if (fallback.isNotEmpty) {
+        state = fallback;
+        _enqueuePersist(fallback);
+      }
+    }
+  }
 
   void add(CloudSyncLogEntry entry) {
-    state = [entry, ...state].take(25).toList();
+    final next = [entry, ...state].take(_maxEntries).toList();
+    state = next;
+    if (!_loaded) {
+      _pendingBeforeLoad.insert(0, entry);
+      if (_pendingBeforeLoad.length > _maxEntries) {
+        _pendingBeforeLoad.removeRange(_maxEntries, _pendingBeforeLoad.length);
+      }
+      return;
+    }
+    _enqueuePersist(next);
+  }
+
+  void _enqueuePersist(List<CloudSyncLogEntry> entries) {
+    final snapshot = List<CloudSyncLogEntry>.from(entries);
+    _writeChain = _writeChain.then((_) async {
+      await _loadFuture;
+      if (!ref.mounted) return;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (!ref.mounted) return;
+        await prefs.setString(
+          _prefKey,
+          jsonEncode(snapshot.map((e) => e.toJson()).toList()),
+        );
+      } catch (_) {
+        // Persistence errors must not become unhandled async exceptions.
+      }
+    });
   }
 }
 

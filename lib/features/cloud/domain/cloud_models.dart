@@ -114,6 +114,34 @@ class CloudSyncLogEntry {
   final int downloadedCount;
   final int skippedCount;
   final int conflictCount;
+
+  Map<String, dynamic> toJson() => {
+    'timestamp': timestamp.toIso8601String(),
+    'source': source,
+    'success': success,
+    'message': message,
+    'uploaded_count': uploadedCount,
+    'downloaded_count': downloadedCount,
+    'skipped_count': skippedCount,
+    'conflict_count': conflictCount,
+  };
+
+  factory CloudSyncLogEntry.fromJson(Map<String, dynamic> json) {
+    int asInt(Object? v) =>
+        v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);
+    return CloudSyncLogEntry(
+      timestamp:
+          DateTime.tryParse(json['timestamp']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      source: json['source']?.toString() ?? 'Cloud Sync',
+      success: json['success'] == true,
+      message: json['message']?.toString() ?? '',
+      uploadedCount: asInt(json['uploaded_count']),
+      downloadedCount: asInt(json['downloaded_count']),
+      skippedCount: asInt(json['skipped_count']),
+      conflictCount: asInt(json['conflict_count']),
+    );
+  }
 }
 
 class SyncResultSummary {
