@@ -14,8 +14,6 @@ Initial public GitHub release of **PipSlate**, an offline-first Flutter trading 
 | `PipSlate-v1.0.0-universal.apk` | Works on all Android devices (if unsure which ABI you need) |
 | `SHA256SUMS.txt` | Verify APK integrity with `sha256sum -c SHA256SUMS.txt` |
 
-> **Security & Signing:** Signed with the permanent PipSlate release keystore (future updates install directly over `v1.0.0` without uninstalling).
-
 ---
 
 ### Full Feature List
