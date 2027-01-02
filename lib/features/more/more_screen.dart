@@ -199,7 +199,6 @@ class MoreScreen extends ConsumerWidget {
                                       ? Image.file(
                                           File(avatarPath!),
                                           cacheWidth: 192,
-                                          cacheHeight: 192,
                                           fit: BoxFit.cover,
                                           errorBuilder: (_, _, _) => Icon(
                                             Icons.person_rounded,
@@ -393,7 +392,6 @@ class MoreScreen extends ConsumerWidget {
                           File(profile.avatarPath!),
                           fit: BoxFit.cover,
                           cacheWidth: 156,
-                          cacheHeight: 156,
                           errorBuilder: (_, _, _) => Icon(
                             Icons.person_rounded,
                             size: 26,
